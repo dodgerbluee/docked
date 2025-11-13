@@ -23,27 +23,27 @@
 }
 
 .returnHomeButton {
-  background: var(--bg-primary) !important;
-  color: var(--dodger-blue) !important;
-  border-color: var(--dodger-blue) !important;
+  background: transparent !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-color) !important;
 }
 
 .returnHomeButton:hover:not(:disabled) {
-  background: rgba(30, 144, 255, 0.1) !important;
-  border-color: var(--dodger-blue) !important;
-  color: var(--dodger-blue) !important;
+  background: var(--bg-secondary) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark-mode .returnHomeButton {
-  background: var(--bg-primary) !important;
-  color: var(--dodger-blue-light) !important;
-  border-color: var(--dodger-blue-light) !important;
+  background: transparent !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-color) !important;
 }
 
 body.dark-mode .returnHomeButton:hover:not(:disabled) {
-  background: rgba(30, 136, 229, 0.15) !important;
-  border-color: var(--dodger-blue-light) !important;
-  color: var(--dodger-blue-light) !important;
+  background: var(--bg-secondary) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-primary) !important;
 }
 
 .contentTabPanel {
