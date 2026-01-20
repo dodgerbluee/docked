@@ -28,6 +28,10 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
+body.dark-mode .statCard:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
 .statIcon {
   color: var(--dodger-blue);
   flex-shrink: 0;
@@ -100,6 +104,11 @@
   box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.1);
 }
 
+.searchInput::placeholder {
+  color: var(--text-tertiary);
+  opacity: 0.7;
+}
+
 .filterGroup {
   display: flex;
   align-items: center;
@@ -122,6 +131,16 @@
   font-size: 0.95rem;
   cursor: pointer;
   outline: none;
+}
+
+.filterSelect option {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+body.dark-mode .filterSelect option {
+  background: #1e1e1e;
+  color: var(--text-primary);
 }
 
 .sortButton {
@@ -162,6 +181,10 @@
   border-color: var(--dodger-blue);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+body.dark-mode .historyCard:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 .historyCardFailed {
@@ -280,6 +303,16 @@
 
 .emptyState {
   margin-top: 60px;
+}
+
+/* Dark mode specific overrides */
+body.dark-mode .instanceBadge {
+  background: rgba(30, 144, 255, 0.15);
+}
+
+body.dark-mode .imageVersion {
+  color: var(--text-secondary);
+  opacity: 0.9;
 }
 
 @media (max-width: 768px) {
