@@ -274,3 +274,34 @@ body.dark-mode .opBtn:hover:not(:disabled) {
     font-weight: 700;
   }
 }
+
+.card.selected {
+  background: color-mix(in srgb, var(--dodger-blue) 9%, var(--bg-secondary));
+  border-color: var(--dodger-blue);
+  border-left-color: #f59e0b;
+}
+.bulkCheck {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--dodger-blue);
+  cursor: pointer;
+}
+.bulkCheck:disabled {
+  cursor: not-allowed;
+}
+.previewOp {
+  pointer-events: none;
+}
+.assigned {
+  border-color: var(--dodger-blue);
+  color: var(--dodger-blue);
+  background: rgba(30, 144, 255, 0.12);
+}
+:global(body.dark-mode) .assigned {
+  color: #90caff;
+}
+.skipReason {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}

@@ -566,6 +566,8 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 			r.Get("/runners/{runnerId}/operations", handlers.RunnerOperations(database))
 			r.With(apimiddleware.RateLimit(writeLimiter, apimiddleware.RESTTooManyRequests)).
 				Post("/runners/{runnerId}/operations/{name}/run", handlers.RunRunnerOperation(database))
+			r.With(apimiddleware.RateLimit(writeLimiter, apimiddleware.RESTTooManyRequests)).
+				Post("/runners/apps/batch", handlers.RunAppBatch(database))
 			r.Get("/runners/{runnerId}/apps", handlers.RunnerApps(database))
 			r.Get("/runners/{runnerId}/apps/history", handlers.RunnerAppsHistory(database))
 			r.With(apimiddleware.RateLimit(writeLimiter, apimiddleware.RESTTooManyRequests)).

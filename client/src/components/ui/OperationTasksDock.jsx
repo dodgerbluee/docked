@@ -20,8 +20,13 @@ export default function OperationTasksDock({ tasks, onOpen }) {
   const active = tasks.filter(
     (t) => t.status === STATUS.RUNNING || t.status === STATUS.RECONNECTING
   ).length;
+  const queued = tasks.filter((t) => t.status === STATUS.QUEUED).length;
   const failed = tasks.filter((t) => t.status === STATUS.ERROR).length;
-  const label = active ? `${active} running` : `${tasks.length} task${tasks.length > 1 ? "s" : ""}`;
+  const label = queued
+    ? `${active} running · ${queued} queued`
+    : active
+      ? `${active} running`
+      : `${tasks.length} task${tasks.length > 1 ? "s" : ""}`;
 
   return (
     <div className={styles.dock}>

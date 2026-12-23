@@ -714,3 +714,102 @@ body.dark-mode .confirmRunBtn {
 .loadError {
   margin-bottom: 16px;
 }
+
+.bulkBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: color-mix(in srgb, var(--dodger-blue) 7%, var(--bg-secondary));
+  border: 1px solid color-mix(in srgb, var(--dodger-blue) 48%, var(--border-color));
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+}
+.bulkBar select {
+  font: inherit;
+  background: var(--bg-primary);
+  color: inherit;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  padding: 8px 12px;
+}
+.bulkBar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.bulkBar input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--dodger-blue);
+}
+.bulkBar > span {
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-size: 0.81rem;
+}
+.bulkBar b {
+  color: var(--dodger-blue);
+}
+:global(body.dark-mode) .bulkBar b {
+  color: #90caff;
+}
+.bulkReview {
+  display: grid;
+  gap: 14px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.reviewItem {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+}
+.reviewItem > div:nth-child(2) {
+  text-align: right;
+  color: var(--dodger-blue);
+}
+:global(body.dark-mode) .reviewItem > div:nth-child(2) {
+  color: #90caff;
+}
+.reviewItem small {
+  display: block;
+  color: var(--text-secondary);
+  margin-top: 3px;
+}
+.reviewItem details {
+  grid-column: 1/-1;
+  font-size: 0.8rem;
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+.reviewItem pre {
+  white-space: pre-wrap;
+  padding: 8px;
+  background: var(--bg-secondary);
+}
+.bulkReview .confirmFooter {
+  padding: 14px 0 0;
+}
+@media (max-width: 768px) {
+  .bulkBar {
+    padding: 10px;
+    gap: 10px;
+  }
+  .bulkBar > span {
+    margin: 0;
+    width: 100%;
+  }
+  .bulkBar > button {
+    width: 100%;
+  }
+  .mobileActionRow {
+    flex-wrap: wrap;
+  }
+}

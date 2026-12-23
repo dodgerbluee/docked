@@ -150,8 +150,10 @@ func RunnerApps(database *sql.DB) http.HandlerFunc {
 			runnerUpstreamFail(w, err)
 			return
 		}
+		apps := runnerList(data, "apps")
+		annotateAppActions(apps)
 		runnerOK(w, http.StatusOK, map[string]any{
-			"apps": enrichWithVersions(r.Context(), runnerList(data, "apps")),
+			"apps": enrichWithVersions(r.Context(), apps),
 		})
 	}
 }
