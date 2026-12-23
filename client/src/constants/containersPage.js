@@ -8,6 +8,7 @@ export const CONTAINERS_CONTENT_TABS = {
   UNUSED: "unused",
   ALL: "all",
   HISTORY: "history",
+  STARRED: "starred",
 };
 
 export const CONTAINERS_CONTENT_TAB_LABELS = {
@@ -16,6 +17,7 @@ export const CONTAINERS_CONTENT_TAB_LABELS = {
   [CONTAINERS_CONTENT_TABS.UNUSED]: "Unused",
   [CONTAINERS_CONTENT_TABS.ALL]: "All",
   [CONTAINERS_CONTENT_TABS.HISTORY]: "History",
+  [CONTAINERS_CONTENT_TABS.STARRED]: "Starred",
 };
 
 export const CONTAINERS_IMAGE_SOURCE_FILTERS = {

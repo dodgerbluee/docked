@@ -1,6 +1,15 @@
 import React from "react";
 import PropTypes from "prop-types";
-import { History, Zap, ArrowUpCircle, Layers, CheckCircle, Archive, Settings } from "lucide-react";
+import {
+  Star,
+  History,
+  Zap,
+  ArrowUpCircle,
+  Layers,
+  CheckCircle,
+  Archive,
+  Settings,
+} from "lucide-react";
 import {
   CONTAINERS_CONTENT_TABS,
   CONTAINERS_CONTENT_TAB_LABELS,
@@ -8,6 +17,15 @@ import {
   CONTAINERS_IMAGE_SOURCE_FILTER_LABELS,
 } from "../../constants/containersPage";
 import styles from "./SourcesSidebar.module.css";
+
+const containerViews = [
+  [CONTAINERS_CONTENT_TABS.UPDATES, ArrowUpCircle],
+  [CONTAINERS_CONTENT_TABS.ALL, Layers],
+  [CONTAINERS_CONTENT_TABS.CURRENT, CheckCircle],
+  [CONTAINERS_CONTENT_TABS.UNUSED, Archive],
+  [CONTAINERS_CONTENT_TABS.HISTORY, History],
+  [CONTAINERS_CONTENT_TABS.STARRED, Star],
+];
 
 /**
  * SourcesSidebar Component
@@ -82,61 +100,18 @@ const SourcesSidebar = React.memo(function SourcesSidebar({
     <div className={styles.sidebar}>
       {/* Views Toolbar */}
       <div className={styles.viewsToolbar}>
-        <button
-          className={`${styles.sidebarItem} ${
-            contentTab === CONTAINERS_CONTENT_TABS.UPDATES ? styles.active : ""
-          }`}
-          onClick={() => onContentTabChange(CONTAINERS_CONTENT_TABS.UPDATES)}
-        >
-          <ArrowUpCircle size={16} className={styles.sidebarIcon} />
-          <span className={styles.sidebarItemName}>
-            {CONTAINERS_CONTENT_TAB_LABELS[CONTAINERS_CONTENT_TABS.UPDATES]}
-          </span>
-        </button>
-        <button
-          className={`${styles.sidebarItem} ${
-            contentTab === CONTAINERS_CONTENT_TABS.ALL ? styles.active : ""
-          }`}
-          onClick={() => onContentTabChange(CONTAINERS_CONTENT_TABS.ALL)}
-        >
-          <Layers size={16} className={styles.sidebarIcon} />
-          <span className={styles.sidebarItemName}>
-            {CONTAINERS_CONTENT_TAB_LABELS[CONTAINERS_CONTENT_TABS.ALL]}
-          </span>
-        </button>
-        <button
-          className={`${styles.sidebarItem} ${
-            contentTab === CONTAINERS_CONTENT_TABS.CURRENT ? styles.active : ""
-          }`}
-          onClick={() => onContentTabChange(CONTAINERS_CONTENT_TABS.CURRENT)}
-        >
-          <CheckCircle size={16} className={styles.sidebarIcon} />
-          <span className={styles.sidebarItemName}>
-            {CONTAINERS_CONTENT_TAB_LABELS[CONTAINERS_CONTENT_TABS.CURRENT]}
-          </span>
-        </button>
-        <button
-          className={`${styles.sidebarItem} ${
-            contentTab === CONTAINERS_CONTENT_TABS.UNUSED ? styles.active : ""
-          }`}
-          onClick={() => onContentTabChange(CONTAINERS_CONTENT_TABS.UNUSED)}
-        >
-          <Archive size={16} className={styles.sidebarIcon} />
-          <span className={styles.sidebarItemName}>
-            {CONTAINERS_CONTENT_TAB_LABELS[CONTAINERS_CONTENT_TABS.UNUSED]}
-          </span>
-        </button>
-        <button
-          className={`${styles.sidebarItem} ${
-            contentTab === CONTAINERS_CONTENT_TABS.HISTORY ? styles.active : ""
-          }`}
-          onClick={() => onContentTabChange(CONTAINERS_CONTENT_TABS.HISTORY)}
-        >
-          <History size={16} className={styles.sidebarIcon} />
-          <span className={styles.sidebarItemName}>
-            {CONTAINERS_CONTENT_TAB_LABELS[CONTAINERS_CONTENT_TABS.HISTORY]}
-          </span>
-        </button>
+        {containerViews.map(([tab, Icon]) => (
+          <button
+            key={tab}
+            type="button"
+            className={`${styles.sidebarItem} ${contentTab === tab ? styles.active : ""}`}
+            aria-current={contentTab === tab ? "page" : undefined}
+            onClick={() => onContentTabChange(tab)}
+          >
+            <Icon size={16} className={styles.sidebarIcon} aria-hidden="true" />
+            <span className={styles.sidebarItemName}>{CONTAINERS_CONTENT_TAB_LABELS[tab]}</span>
+          </button>
+        ))}
       </div>
 
       {/* Instance Filter */}

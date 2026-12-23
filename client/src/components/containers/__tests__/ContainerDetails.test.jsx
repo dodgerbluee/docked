@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { useContainerStars } from "../../../pages/ContainersPage/hooks/useContainerStars";
 import { useContainersSearch } from "../../../pages/ContainersPage/hooks/useContainersSearch";
+import SourcesSidebar from "../SourcesSidebar";
 import SourceContainerCard from "../SourceContainerCard";
 import ContainersTab from "../ContainersTab";
 import ContainerDebugModal from "../ContainerDebugModal";
@@ -210,4 +211,33 @@ it("starts in place and offers repull separately in the details header", async (
   expect(onRepull).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Repull & Start" }));
   expect(onRepull).toHaveBeenCalledOnce();
+});
+
+it("places Starred after History and lets All clear the filter", () => {
+  const change = vi.fn();
+  render(
+    <SourcesSidebar
+      sourceInstances={[]}
+      contentTab="starred"
+      onContentTabChange={change}
+      selectedSourceInstances={new Set()}
+      onSelectedSourceInstancesChange={vi.fn()}
+      selectedImageSourceFilters={new Set()}
+      onSelectedImageSourceFiltersChange={vi.fn()}
+    />
+  );
+  const buttons = screen.getAllByRole("button");
+  expect(buttons.slice(0, 6).map((button) => button.textContent)).toEqual([
+    "Updates",
+    "All",
+    "Up to date",
+    "Unused",
+    "History",
+    "Starred",
+  ]);
+  expect(buttons[5]).toHaveAttribute("aria-current", "page");
+  fireEvent.click(buttons[5]);
+  expect(change).toHaveBeenLastCalledWith("starred");
+  fireEvent.click(buttons[1]);
+  expect(change).toHaveBeenLastCalledWith("all");
 });
