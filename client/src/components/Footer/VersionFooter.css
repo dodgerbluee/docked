@@ -72,18 +72,10 @@ body.dark-mode .version-footer-link:hover {
 .version-footer-wrapper {
   display: flex;
   justify-content: flex-end;
-  width: 100%;
-  max-width: 1600px;
-  margin: 0;
-  padding-right: 20px;
 }
 
 @media (max-width: 768px) {
   .version-footer-wrapper {
-    position: static;
-    padding: 0;
-    justify-content: center;
-    pointer-events: auto;
     margin-bottom: calc(64px + env(safe-area-inset-bottom));
     padding-bottom: 8px;
   }
