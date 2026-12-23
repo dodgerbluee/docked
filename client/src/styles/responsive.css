@@ -10,22 +10,30 @@
  * - Global prefers-reduced-motion rule
  */
 
-/* ============================================
-   Container Queries for responsive layouts
-   ============================================ */
-.homepage-container {
+/* Keep the version footer aligned with the content inside the table panel. */
+.homepage-container,
+.version-footer-wrapper {
   width: 100%;
   max-width: 1500px;
-  margin: 0 auto;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+
+.homepage-container {
   background: var(--bg-primary);
   border-radius: 12px;
-  padding: 20px;
+  padding-block: 20px;
   box-shadow: 0 4px 20px var(--shadow);
 }
 
 @media (max-width: 767px) {
+  .homepage-container,
+  .version-footer-wrapper {
+    padding-inline: 16px;
+  }
+
   .homepage-container {
-    padding: 10px 16px;
+    padding-block: 10px;
     border-radius: 0;
     box-shadow: none;
   }
