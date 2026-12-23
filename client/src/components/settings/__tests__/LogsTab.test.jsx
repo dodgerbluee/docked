@@ -1,0 +1,35 @@
+import React from "react";
+import { it, expect, vi, afterEach } from "vitest";
+import { act, screen, render, fireEvent } from "@testing-library/react";
+import LogsTab from "../LogsTab";
+import { graphqlClient } from "../../../graphql/client";
+
+vi.mock("../../../graphql/client", () => ({ graphqlClient: { query: vi.fn() } }));
+afterEach(() => vi.useRealTimers());
+
+it("tails Go JSON logs by byte offset until auto refresh is paused", async () => {
+  vi.useFakeTimers();
+  const read = (msg, fileSize) => ({
+    toPromise: async () => ({
+      data: {
+        logs: {
+          logs: JSON.stringify({ msg, level: "INFO", time: "2026-01-01T01:00:00Z" }),
+          fileSize,
+        },
+      },
+    }),
+  });
+  graphqlClient.query
+    .mockReturnValueOnce(read("first", 70))
+    .mockReturnValueOnce(read("second", 141));
+  await act(async () => {
+    render(<LogsTab />);
+  });
+  expect(screen.getByText("first")).toBeInTheDocument();
+  await act(async () => vi.advanceTimersByTimeAsync(5000));
+  expect(graphqlClient.query).toHaveBeenLastCalledWith(expect.anything(), { offset: 70 });
+  expect(screen.getByText("second")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Auto Refresh On" }));
+  await act(async () => vi.advanceTimersByTimeAsync(6000));
+  expect(graphqlClient.query).toHaveBeenCalledTimes(2);
+});

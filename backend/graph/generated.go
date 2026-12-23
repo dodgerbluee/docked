@@ -397,6 +397,7 @@ type ComplexityRoot struct {
 		SetSSOSettings               func(childComplexity int, allowLocalLogin bool) int
 		SetUserPassword              func(childComplexity int, userID string, newPassword string) int
 		SetUserRole                  func(childComplexity int, userID string, role model.Role, instanceAdmin *bool) int
+		StartContainer               func(childComplexity int, containerID string, runnerID string) int
 		TestDiscordWebhook           func(childComplexity int, id string) int
 		TestDiscordWebhookURL        func(childComplexity int, webhookURL string) int
 		TestSSOProvider              func(childComplexity int, issuerURL string) int
@@ -871,6 +872,7 @@ type MutationResolver interface {
 	SetUserRole(ctx context.Context, userID string, role model.Role, instanceAdmin *bool) (*model.SuccessResult, error)
 	DeleteUser(ctx context.Context, userID string) (*model.SuccessResult, error)
 	PullContainers(ctx context.Context, runnerID *string) (*model.Operation, error)
+	StartContainer(ctx context.Context, containerID string, runnerID string) (*model.SuccessResult, error)
 	UpgradeContainer(ctx context.Context, input model.UpgradeContainerInput) (*model.Operation, error)
 	BatchUpgrade(ctx context.Context, input model.BatchUpgradeInput) (*model.Operation, error)
 	ClearContainerData(ctx context.Context) (*model.SuccessResult, error)
@@ -2762,6 +2764,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.SetUserRole(childComplexity, args["userId"].(string), args["role"].(model.Role), args["instanceAdmin"].(*bool)), true
+	case "Mutation.startContainer":
+		if e.ComplexityRoot.Mutation.StartContainer == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_startContainer_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.StartContainer(childComplexity, args["containerId"].(string), args["runnerId"].(string)), true
 	case "Mutation.testDiscordWebhook":
 		if e.ComplexityRoot.Mutation.TestDiscordWebhook == nil {
 			break
@@ -6341,6 +6354,7 @@ type Mutation {
   # ── Containers ────────────────────────────────────────────────────────────
   # Returns an Operation for tracking long-running pull
   pullContainers(runnerId: ID): Operation!
+  startContainer(containerId: ID!, runnerId: ID!): SuccessResult!
   upgradeContainer(input: UpgradeContainerInput!): Operation!
   batchUpgrade(input: BatchUpgradeInput!): Operation!
   clearContainerData: SuccessResult!
@@ -8578,6 +8592,28 @@ func (ec *executionContext) field_Mutation_setUserRole_args(ctx context.Context,
 		return nil, err
 	}
 	args["instanceAdmin"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_startContainer_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "containerId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["containerId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "runnerId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["runnerId"] = arg1
 	return args, nil
 }
 
@@ -15450,6 +15486,50 @@ func (ec *executionContext) fieldContext_Mutation_pullContainers(ctx context.Con
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_pullContainers_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_startContainer(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_startContainer(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().StartContainer(ctx, fc.Args["containerId"].(string), fc.Args["runnerId"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SuccessResult) graphql.Marshaler {
+			return ec.marshalNSuccessResult2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐSuccessResult(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_startContainer(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SuccessResult(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_startContainer_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -30643,6 +30723,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "pullContainers":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_pullContainers(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "startContainer":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_startContainer(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
