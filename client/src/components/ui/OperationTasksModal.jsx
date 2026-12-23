@@ -10,7 +10,7 @@
 
 import React, { useEffect, useRef } from "react";
 import PropTypes from "prop-types";
-import { X, CheckCircle, AlertCircle, RefreshCw } from "lucide-react";
+import { X, Clock, CheckCircle, AlertCircle, RefreshCw } from "lucide-react";
 import { STATUS } from "../../utils/operationLog";
 import { useDialogSemantics } from "../../hooks/useDialogSemantics";
 import styles from "./OperationTasksModal.module.css";
@@ -25,6 +25,7 @@ function formatAge(ts) {
 }
 
 function StatusChip({ status }) {
+  if (status === STATUS.QUEUED) return <Clock size={15} aria-label="Queued" />;
   if (status === STATUS.RUNNING) return <span className={styles.spinner} title="Running" />;
   if (status === STATUS.RECONNECTING)
     return (
@@ -144,6 +145,12 @@ export default function OperationTasksModal({
                             : ""
                   }`}
                 >
+                  {selected.status === STATUS.QUEUED && (
+                    <>
+                      {" "}
+                      <Clock size={15} /> Queued…
+                    </>
+                  )}
                   {selected.status === STATUS.RUNNING && (
                     <>
                       <span className={styles.spinner} /> Running…

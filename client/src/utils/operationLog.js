@@ -7,6 +7,7 @@
  */
 
 export const STATUS = {
+  QUEUED: "queued",
   IDLE: "idle",
   RUNNING: "running",
   RECONNECTING: "reconnecting",

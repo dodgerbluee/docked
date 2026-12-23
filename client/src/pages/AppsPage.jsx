@@ -7,7 +7,16 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef, memo } from "react";
 import axios from "axios";
-import { RefreshCw, SlidersHorizontal, Search, X, Cpu, ArrowUpCircle, Loader } from "lucide-react";
+import {
+  ListChecks,
+  RefreshCw,
+  SlidersHorizontal,
+  Search,
+  X,
+  Cpu,
+  ArrowUpCircle,
+  Loader,
+} from "lucide-react";
 import { API_BASE_URL } from "../constants/api";
 import { useIsMobile } from "../hooks/useIsMobile";
 import ErrorBoundary from "../components/ErrorBoundary";
@@ -21,6 +30,7 @@ import OperationTasksDock from "../components/ui/OperationTasksDock";
 import { useOperationTasks } from "../hooks/useOperationTasks";
 import { useDialogSemantics } from "../hooks/useDialogSemantics";
 import { STATUS } from "../utils/operationLog";
+import BulkAppGrid from "../components/apps/BulkAppGrid";
 import AppCard from "../components/apps/AppCard";
 import AppsSidebar, { APPS_VIEWS } from "../components/apps/AppsSidebar";
 import AppsHistoryTab from "../components/apps/AppsHistoryTab";
@@ -152,6 +162,8 @@ const AppsHeader = memo(function AppsHeader({
   refreshing,
   mobileSidebarOpen,
   onMobileSidebarOpen,
+  bulkButton,
+  isMobile,
 }) {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
@@ -185,6 +197,7 @@ const AppsHeader = memo(function AppsHeader({
         <div className={styles.headerActions}>
           <div className={styles.desktopActionGroup}>
             <div className={styles.buttonContainer}>
+              {!isMobile && bulkButton}
               <Button
                 onClick={onRefresh}
                 disabled={refreshing}
@@ -225,6 +238,7 @@ const AppsHeader = memo(function AppsHeader({
               <span className="sr-only">Search</span>
             </Button>
 
+            {isMobile && bulkButton}
             <Button
               onClick={onRefresh}
               disabled={refreshing}
@@ -397,6 +411,7 @@ export default function AppsPage({
   const [selectedRunners, setSelectedRunners] = useState(new Set());
   const [collapsedSections, setCollapsedSections] = useState(new Set());
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [bulkMode, setBulkMode] = useState(false);
   const [pendingRun, setPendingRun] = useState(null); // { runner, app, op } — confirmation
   const [tasksOpen, setTasksOpen] = useState(false); // unified tasks modal open
   const [activeTaskId, setActiveTaskId] = useState(null); // task selected in the modal
@@ -405,7 +420,8 @@ export default function AppsPage({
   // scheduled after an await — the mount cleanup would already have run by then.
   const updateTimersRef = useRef(new Set());
   const mountedRef = useRef(true);
-  const { tasks, startTask, runningKeys, dismissTask, dismissAll } = useOperationTasks();
+  const { tasks, startTask, startTasks, runningKeys, dismissTask, dismissAll } =
+    useOperationTasks();
 
   /* ── Data fetching ──────────────────────────────────────────────────── */
 
@@ -575,6 +591,18 @@ export default function AppsPage({
     });
   }, []);
 
+  const changeView = (next) => {
+    if (next !== view) setBulkMode(false);
+    setView(next);
+  };
+
+  const handleBulkRun = (items, action) => {
+    const id = startTasks(items, action);
+    setBulkMode(false);
+    setActiveTaskId(id);
+    setTasksOpen(true);
+  };
+
   const handleRun = useCallback((runner, app, op) => {
     setPendingRun({ runner, app, op });
   }, []);
@@ -605,9 +633,12 @@ export default function AppsPage({
     );
     if (newly.length) {
       newly.forEach((t) => seenFinishedRef.current.add(t.id));
-      fetchAll(true);
+      // Several operations can finish together. Refresh only affected hosts,
+      // once each, rather than reloading the entire fleet per completion.
+      const affected = new Set(newly.map((t) => t.runnerId));
+      enabledRunners.filter((r) => affected.has(r.id)).forEach(fetchAppsForRunner);
     }
-  }, [tasks, fetchAll]);
+  }, [tasks, enabledRunners, fetchAppsForRunner]);
 
   const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
   const openMobileSidebar = useCallback(() => setMobileSidebarOpen(true), []);
@@ -824,7 +855,7 @@ export default function AppsPage({
         return !q || app.name.toLowerCase().includes(q) || runner.name.toLowerCase().includes(q);
       });
 
-      if (updateItems.length === 0) {
+      if (!bulkMode && updateItems.length === 0) {
         return (
           <>
             {failedRunnerNotice}
@@ -837,7 +868,21 @@ export default function AppsPage({
         );
       }
 
-      return <div className={styles.appsContainer}>{renderGrid(updateItems)}</div>;
+      return (
+        <div className={styles.appsContainer}>
+          {failedRunnerNotice}
+          {bulkMode ? (
+            <BulkAppGrid
+              items={updateItems}
+              runningKeys={runningKeys}
+              onRun={handleBulkRun}
+              refreshing={refreshing || !!runnersError}
+            />
+          ) : (
+            renderGrid(updateItems)
+          )}
+        </div>
+      );
     }
 
     if (allApps.length === 0 && search) {
@@ -883,7 +928,7 @@ export default function AppsPage({
   const sidebar = (
     <AppsSidebar
       view={view}
-      onViewChange={setView}
+      onViewChange={changeView}
       runners={enabledRunners}
       selectedRunners={selectedRunners}
       onSelectedRunnersChange={setSelectedRunners}
@@ -897,6 +942,21 @@ export default function AppsPage({
   return (
     <div className={styles.appsPage}>
       <AppsHeader
+        isMobile={isMobile}
+        bulkButton={
+          view === APPS_VIEWS.UPDATES && (
+            <Button
+              size="sm"
+              variant="outline"
+              icon={bulkMode ? X : ListChecks}
+              aria-expanded={bulkMode}
+              disabled={!bulkMode && (loading || !appsWithUpdatesList.length || !!runnersError)}
+              onClick={() => setBulkMode((value) => !value)}
+            >
+              {bulkMode ? "Cancel" : "Bulk actions"}
+            </Button>
+          )
+        }
         searchQuery={search}
         onSearchChange={(e) => setSearch(e.target.value)}
         onRefresh={() => fetchAll(true)}
@@ -926,7 +986,7 @@ export default function AppsPage({
             <AppsSidebar
               view={view}
               onViewChange={(v) => {
-                setView(v);
+                changeView(v);
                 closeMobileSidebar();
               }}
               runners={enabledRunners}

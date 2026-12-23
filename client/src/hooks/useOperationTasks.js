@@ -53,7 +53,7 @@ function runKey(runnerId, appName, opName) {
 // A task is "active" (occupying its operation, not dismissable) while running or
 // reconnecting — in both cases the operation is still going on the runner.
 function isActiveStatus(status) {
-  return status === STATUS.RUNNING || status === STATUS.RECONNECTING;
+  return status === STATUS.QUEUED || status === STATUS.RUNNING || status === STATUS.RECONNECTING;
 }
 
 // Decide whether the runner's persisted `lastRun` belongs to this attempt, and
@@ -79,6 +79,21 @@ export function reconcileOutcome(task, lastRun) {
   return lastRun.exitCode ?? 1;
 }
 
+function failedTask(task, error) {
+  return { ...task, status: STATUS.ERROR, error, finishedAt: new Date().toISOString() };
+}
+
+function disconnectedTask(task) {
+  if (task.status === STATUS.QUEUED)
+    return failedTask(task, "Connection lost before start was confirmed. Check runner history.");
+  return {
+    ...task,
+    status: STATUS.RECONNECTING,
+    reconnectingAt: new Date().toISOString(),
+    lines: [...task.lines, "[connection lost — waiting for the run to finish on the runner…]"],
+  };
+}
+
 export function useOperationTasks() {
   const [tasks, setTasks] = useState([]);
   const controllersRef = useRef({}); // taskId -> AbortController
@@ -92,183 +107,178 @@ export function useOperationTasks() {
     setTasks((prev) => prev.map((t) => (t.id === id ? updater(t) : t)));
   }, []);
 
-  const startTask = useCallback(
-    (runner, app, op) => {
-      const id = makeId();
-      const appName = app?.name ?? null;
-      const task = {
-        id,
-        runnerId: runner.id,
-        runnerName: runner.name,
-        appName,
-        operationName: op.name,
-        operationLabel: op.label || op.name,
-        status: STATUS.RUNNING,
-        exitCode: null,
-        error: "",
-        lines: [],
-        startedAt: new Date().toISOString(),
-        finishedAt: null,
-        // The run this operation had before we started, used to tell our own
-        // result apart from an older one if the stream drops.
-        priorRunId: op.lastRun?.id ?? null,
-        reconnectingAt: null,
-      };
-      setTasks((prev) => [task, ...prev]);
-
-      const url = appName
-        ? `${API_BASE_URL}/api/runners/${runner.id}/apps/${encodeURIComponent(appName)}/operations/${encodeURIComponent(op.name)}/run`
-        : `${API_BASE_URL}/api/runners/${runner.id}/operations/${encodeURIComponent(op.name)}/run`;
-
+  // A batch shares one HTTP stream. Indexes refer to the immutable list
+  // confirmed by the user, never the current order of the cards or task tabs.
+  const startTasks = useCallback(
+    (items, action) => {
+      const batch = Boolean(action);
+      const created = items.map(({ runner, app, op }) => {
+        const id = makeId();
+        const appName = app?.name ?? null;
+        return {
+          id,
+          runnerId: runner.id,
+          runnerName: runner.name,
+          appName,
+          operationName: op.name,
+          operationLabel: op.label || op.name,
+          status: batch ? STATUS.QUEUED : STATUS.RUNNING,
+          exitCode: null,
+          error: "",
+          lines: [],
+          startedAt: new Date().toISOString(),
+          finishedAt: null,
+          // The run this operation had before we started, used to tell our own
+          // result apart from an older one if the stream drops.
+          priorRunId: op.lastRun?.id ?? null,
+          reconnectingAt: null,
+        };
+      });
+      setTasks((prev) => [...created, ...prev]);
+      const first = created[0];
       const controller = new AbortController();
-      controllersRef.current[id] = controller;
+      controllersRef.current[first.id] = controller;
+      const finished = new Set();
+      const receive = (index, eventLine, dataLine) => {
+        const id = created[index]?.id;
+        if (!id || finished.has(id)) return;
+        if (eventLine === "started") {
+          updateTask(id, (t) => ({
+            ...t,
+            status: STATUS.RUNNING,
+            startedAt: new Date().toISOString(),
+          }));
+          return;
+        }
+        if (eventLine === "rejected" || eventLine === "disconnected") {
+          finished.add(id);
+          updateTask(id, (t) =>
+            eventLine === "rejected" ? failedTask(t, dataLine) : disconnectedTask(t)
+          );
+          return;
+        }
+        if (eventLine === "log") {
+          const { shouldClear, lines: newLines } = processRawLog(dataLine);
+          updateTask(id, (t) => {
+            const base = shouldClear ? [] : t.lines;
+            let next = [...base, ...newLines];
+            if (next.length > MAX_LINES) next = next.slice(next.length - MAX_LINES);
+            return { ...t, lines: next };
+          });
+        } else if (eventLine === "done") {
+          // Authoritative terminal event.
+          finished.add(id);
+          // A done event we cannot read is not proof of success. The old
+          // fallback to 0 turned a truncated or malformed frame into a
+          // green "completed" for an operation that may have failed.
+          let exitCode = null;
+          try {
+            const parsed = JSON.parse(dataLine);
+            if (Number.isInteger(parsed.exitCode)) exitCode = parsed.exitCode;
+          } catch {
+            exitCode = null;
+          }
+          if (exitCode === null) {
+            updateTask(id, (t) => ({
+              ...t,
+              status: STATUS.ERROR,
+              error: t.error || "The operation ended with an unreadable result",
+              finishedAt: new Date().toISOString(),
+            }));
+            return;
+          }
+          updateTask(id, (t) => ({
+            ...t,
+            status: exitCode === 0 ? STATUS.DONE : STATUS.ERROR,
+            exitCode,
+            error: exitCode !== 0 ? t.error || `Exited with code ${exitCode}` : "",
+            finishedAt: new Date().toISOString(),
+          }));
+        } else if (eventLine === "error") {
+          // dockhand always follows a genuine error with done(1); a lone
+          // error event means the connection dropped mid-error. Record the
+          // message but don't treat it as terminal — reconcile instead.
+          let msg = dataLine;
+          try {
+            msg = JSON.parse(dataLine).message || dataLine;
+          } catch {
+            msg = dataLine;
+          }
+          updateTask(id, (t) => ({ ...t, error: msg }));
+        }
+      };
 
       (async () => {
-        // Distinguishes a real HTTP error (409 already-running, 404 unknown op,
-        // 500) — terminal — from a dropped connection (docked down / network),
-        // which we reconcile instead of failing.
-        let httpFailed = false;
-        let sawDone = false;
-
+        let failure;
         try {
-          const resp = await fetch(url, {
-            method: "POST",
-            signal: controller.signal,
-            headers: {
-              Accept: "text/event-stream",
-              Authorization: `Bearer ${localStorage.getItem("authToken") || ""}`,
-            },
-          });
-
-          if (!resp.ok) {
-            const text = await resp.text();
-            httpFailed = true;
-            throw new Error(`Server error ${resp.status}: ${text}`);
+          const headers = {
+            Authorization: `Bearer ${localStorage.getItem("authToken") || ""}`,
+            Accept: batch ? "application/x-ndjson" : "text/event-stream",
+          };
+          const options = { method: "POST", signal: controller.signal, headers };
+          let path;
+          if (batch) {
+            path = "/api/runners/apps/batch";
+            headers["Content-Type"] = "application/json";
+            options.body = JSON.stringify({
+              action,
+              targets: items.map(({ runner, app, op }) => ({
+                runnerId: runner.id,
+                app: app.name,
+                operation: op.name,
+                command: op.command || "",
+              })),
+            });
+          } else {
+            const appPath = first.appName ? `/apps/${encodeURIComponent(first.appName)}` : "";
+            path = `/api/runners/${first.runnerId}${appPath}/operations/${encodeURIComponent(first.operationName)}/run`;
           }
-
+          const resp = await fetch(API_BASE_URL + path, options);
+          if (!resp.ok) {
+            failure = `Server error ${resp.status}`;
+            failure += " " + (await resp.text());
+            return;
+          }
           const reader = resp.body.getReader();
           const decoder = new TextDecoder();
           let buffer = "";
-
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
             buffer += decoder.decode(value, { stream: true });
-
-            const parts = buffer.split("\n\n");
+            const parts = buffer.split(batch ? /\r?\n/ : /\r?\n\r?\n/);
             buffer = parts.pop() ?? "";
-
             for (const part of parts) {
-              const eventLine = part.match(/^event:\s*(.+)$/m)?.[1]?.trim();
-              const dataLine = part.match(/^data:\s*(.+)$/ms)?.[1]?.trim();
-              if (!dataLine) continue;
-
-              if (eventLine === "log") {
-                const { shouldClear, lines: newLines } = processRawLog(dataLine);
-                updateTask(id, (t) => {
-                  const base = shouldClear ? [] : t.lines;
-                  let next = [...base, ...newLines];
-                  if (next.length > MAX_LINES) next = next.slice(next.length - MAX_LINES);
-                  return { ...t, lines: next };
-                });
-              } else if (eventLine === "done") {
-                // Authoritative terminal event.
-                sawDone = true;
-                // A done event we cannot read is not proof of success. The old
-                // fallback to 0 turned a truncated or malformed frame into a
-                // green "completed" for an operation that may have failed.
-                let exitCode = null;
-                try {
-                  const parsed = JSON.parse(dataLine);
-                  if (Number.isInteger(parsed.exitCode)) exitCode = parsed.exitCode;
-                } catch {
-                  exitCode = null;
-                }
-                if (exitCode === null) {
-                  updateTask(id, (t) => ({
-                    ...t,
-                    status: STATUS.ERROR,
-                    error: t.error || "The operation ended with an unreadable result",
-                    finishedAt: new Date().toISOString(),
-                  }));
-                  continue;
-                }
-                updateTask(id, (t) => ({
-                  ...t,
-                  status: exitCode === 0 ? STATUS.DONE : STATUS.ERROR,
-                  exitCode,
-                  error: exitCode !== 0 ? t.error || `Exited with code ${exitCode}` : "",
-                  finishedAt: new Date().toISOString(),
-                }));
-              } else if (eventLine === "error") {
-                // dockhand always follows a genuine error with done(1); a lone
-                // error event means the connection dropped mid-error. Record the
-                // message but don't treat it as terminal — reconcile instead.
-                let msg = dataLine;
-                try {
-                  msg = JSON.parse(dataLine).message || dataLine;
-                } catch {
-                  msg = dataLine;
-                }
-                updateTask(id, (t) => ({ ...t, error: msg }));
+              if (!part) continue;
+              if (batch) {
+                const { index, event, data } = JSON.parse(part);
+                receive(index, event, data);
+              } else {
+                const event = part.match(/^event:\s*(.+)$/m)?.[1]?.trim();
+                const data = part.match(/^data:\s*(.+)$/ms)?.[1]?.trim();
+                if (data && ["log", "done", "error"].includes(event)) receive(0, event, data);
               }
-              // "start" event — operation name echoed back, ignore
             }
           }
-
-          // Stream ended without a `done` event: the connection dropped (e.g.
-          // docked restarted). Don't fail the task — reconcile from the runner.
-          if (!sawDone) {
-            updateTask(id, (t) =>
-              t.status === STATUS.RUNNING
-                ? {
-                    ...t,
-                    status: STATUS.RECONNECTING,
-                    reconnectingAt: new Date().toISOString(),
-                    lines: [
-                      ...t.lines,
-                      "[connection lost — waiting for the run to finish on the runner…]",
-                    ],
-                  }
-                : t
-            );
-          }
-        } catch (err) {
-          if (err.name === "AbortError") return;
-          if (sawDone) return;
-          if (httpFailed) {
-            // A real HTTP response error (already-running, unknown op, server
-            // error) is terminal.
-            updateTask(id, (t) => ({
-              ...t,
-              status: STATUS.ERROR,
-              error: err.message || "Request failed",
-              finishedAt: new Date().toISOString(),
-            }));
-          } else {
-            // Connection dropped before/while streaming — reconcile.
-            updateTask(id, (t) =>
-              t.status === STATUS.RUNNING
-                ? {
-                    ...t,
-                    status: STATUS.RECONNECTING,
-                    reconnectingAt: new Date().toISOString(),
-                    lines: [
-                      ...t.lines,
-                      "[connection lost — waiting for the run to finish on the runner…]",
-                    ],
-                  }
-                : t
-            );
-          }
+        } catch {
+          // Interrupted responses are reconciled below, never replayed.
         } finally {
-          delete controllersRef.current[id];
+          delete controllersRef.current[first.id];
+          if (!controller.signal.aborted) {
+            for (const { id } of created) {
+              if (!finished.has(id))
+                updateTask(id, (t) => (failure ? failedTask(t, failure) : disconnectedTask(t)));
+            }
+          }
         }
       })();
-
-      return id;
+      return first.id;
     },
     [updateTask]
+  );
+  const startTask = useCallback(
+    (runner, app, op) => startTasks([{ runner, app, op }]),
+    [startTasks]
   );
 
   // Reconcile reconnecting tasks: poll the runner for each operation's live
@@ -397,5 +407,5 @@ export function useOperationTasks() {
     };
   }, []);
 
-  return { tasks, startTask, isRunning, runningKeys, dismissTask, dismissAll };
+  return { tasks, startTask, startTasks, isRunning, runningKeys, dismissTask, dismissAll };
 }
