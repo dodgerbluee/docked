@@ -1871,11 +1871,16 @@ func (r *mutationResolver) runnerUpgradePipeline(ctx context.Context, uid int64,
 	}
 
 	setPhase(phase, model.UpgradePhaseStopping)
-	if err := runner.StopContainer(ctx, *rr, targetID); err != nil {
-		restore()
-		return fmt.Errorf("stop container: %w", err)
+	switch inspectStatus(details) {
+	case "exited", "created", "stopped":
+		// Already stopped. Some runners reject a second stop.
+	default:
+		if err := runner.StopContainer(ctx, *rr, targetID); err != nil {
+			restore()
+			return fmt.Errorf("stop container: %w", err)
+		}
+		waitForContainerStop(ctx, *rr, targetID, cleanName)
 	}
-	waitForContainerStop(ctx, *rr, targetID, cleanName)
 
 	setPhase(phase, model.UpgradePhasePulling)
 	if err := runner.PullImage(ctx, *rr, newImage); err != nil {

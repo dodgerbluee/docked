@@ -56,9 +56,9 @@ function LogsTab() {
   const [logLines, setLogLines] = useState([]); // array of raw log line strings
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [autoRefresh, setAutoRefresh] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(true);
   const [expandedLogs, setExpandedLogs] = useState(new Set());
-  const [isInitialLoad, setIsInitialLoad] = useState(true);
+  const hasTail = useRef(false);
   const [levelFilters, setLevelFilters] = useState(() => new Set());
   const [tailLines, setTailLines] = useState(DEFAULT_TAIL_LINES);
   const [tailLinesInput, setTailLinesInput] = useState(String(DEFAULT_TAIL_LINES));
@@ -115,7 +115,7 @@ function LogsTab() {
         setError(null);
         if (!incremental) setLoading(true);
 
-        wasAtBottomRef.current = checkIfAtBottom();
+        wasAtBottomRef.current = !incremental || checkIfAtBottom();
 
         const vars = incremental ? { offset: lastFileSizeRef.current } : { lines: tailLines };
 
@@ -151,7 +151,7 @@ function LogsTab() {
           setLogLines(applyRollingWindow(incoming, tailLines));
         }
 
-        setIsInitialLoad(false);
+        hasTail.current = true;
 
         if (wasAtBottomRef.current) {
           setTimeout(scrollToBottom, 0);
@@ -162,7 +162,7 @@ function LogsTab() {
           setError(err.response?.data?.error || err.message || "Failed to fetch logs");
         }
       } finally {
-        setLoading(false);
+        if (generation === logsGenerationRef.current) setLoading(false);
       }
     },
     [tailLines, applyRollingWindow]
@@ -173,7 +173,9 @@ function LogsTab() {
       if (!incremental) logsGenerationRef.current += 1;
       const generation = logsGenerationRef.current;
       logsQueueRef.current = logsQueueRef.current
-        .then(() => runFetchLogs(incremental, generation))
+        .then(
+          () => generation === logsGenerationRef.current && runFetchLogs(incremental, generation)
+        )
         .catch(() => {});
       return logsQueueRef.current;
     },
@@ -181,19 +183,31 @@ function LogsTab() {
   );
   fetchLogsRef.current = fetchLogs;
 
-  // Initial load
+  // A new line limit needs a fresh tail. Retire pending reads on unmount.
   useEffect(() => {
+    hasTail.current = false;
     fetchLogs(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    return () => {
+      logsGenerationRef.current += 1;
+    };
+  }, [fetchLogs]);
 
-  // Auto-refresh interval (5 s, incremental byte-offset fetch)
+  // Wait for the previous read before scheduling another. Retry the full
+  // tail after an initial error so a slow connection never queues a backlog.
   useEffect(() => {
-    if (autoRefresh && !isInitialLoad) {
-      const id = setInterval(() => fetchLogs(true), 5000);
-      return () => clearInterval(id);
-    }
-  }, [autoRefresh, isInitialLoad, fetchLogs]);
+    if (!autoRefresh) return;
+    let cancelled = false;
+    let timer;
+    const schedule = () => {
+      if (cancelled) return;
+      timer = setTimeout(() => fetchLogs(hasTail.current).then(schedule), 5000);
+    };
+    logsQueueRef.current.then(schedule);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [autoRefresh, fetchLogs]);
 
   const handleRefresh = useCallback(() => {
     fetchLogs(logLines.length > 0);
@@ -237,14 +251,6 @@ function LogsTab() {
     });
   };
 
-  // Re-fetch when tailLines changes (triggered via blur)
-  useEffect(() => {
-    if (!isInitialLoad) {
-      fetchLogs(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tailLines]);
-
   const formattedLogs = useMemo(() => {
     if (!logLines.length) return null;
 
@@ -268,9 +274,11 @@ function LogsTab() {
 
       if (logEntry && typeof logEntry === "object") {
         const {
-          timestamp,
+          time,
+          timestamp = time,
           level,
-          message,
+          msg,
+          message = msg,
           module,
           service,
           requestId,

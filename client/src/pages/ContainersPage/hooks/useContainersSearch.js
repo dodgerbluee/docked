@@ -10,9 +10,14 @@ import { CONTAINERS_IMAGE_SOURCE_FILTERS } from "../../../constants/containersPa
  * Hook to manage search query and filtered results
  * @param {Array} groupedStacks - Grouped container stacks
  * @param {Set} selectedImageSourceFilters - Selected image source filters
+ * @param {Function|null} isStarred - Optional predicate for the All view
  * @returns {Object} Search state and filtered results
  */
-export const useContainersSearch = (groupedStacks, selectedImageSourceFilters = new Set()) => {
+export const useContainersSearch = (
+  groupedStacks,
+  selectedImageSourceFilters = new Set(),
+  isStarred = null
+) => {
   const [searchQuery, setSearchQuery] = useState("");
 
   // Debounce search query to avoid excessive filtering
@@ -21,6 +26,12 @@ export const useContainersSearch = (groupedStacks, selectedImageSourceFilters = 
   // Filter containers based on image source and search query
   const filteredGroupedStacks = useMemo(() => {
     let filtered = groupedStacks;
+
+    if (isStarred) {
+      filtered = filtered
+        .map((stack) => ({ ...stack, containers: stack.containers.filter(isStarred) }))
+        .filter((stack) => stack.containers.length > 0);
+    }
 
     // Filter by image source
     if (selectedImageSourceFilters.size > 0) {
@@ -66,7 +77,7 @@ export const useContainersSearch = (groupedStacks, selectedImageSourceFilters = 
     }
 
     return filtered;
-  }, [groupedStacks, debouncedSearchQuery, selectedImageSourceFilters]);
+  }, [groupedStacks, debouncedSearchQuery, selectedImageSourceFilters, isStarred]);
 
   return {
     searchQuery,

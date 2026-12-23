@@ -1247,6 +1247,7 @@ type Mutation {
   # ── Containers ────────────────────────────────────────────────────────────
   # Returns an Operation for tracking long-running pull
   pullContainers(runnerId: ID): Operation!
+  startContainer(containerId: ID!, runnerId: ID!): SuccessResult!
   upgradeContainer(input: UpgradeContainerInput!): Operation!
   batchUpgrade(input: BatchUpgradeInput!): Operation!
   clearContainerData: SuccessResult!

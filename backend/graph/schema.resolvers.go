@@ -687,6 +687,51 @@ func (r *mutationResolver) PullContainers(ctx context.Context, runnerID *string)
 	}, nil
 }
 
+// StartContainer is the resolver for the startContainer field.
+func (r *mutationResolver) StartContainer(ctx context.Context, containerID string, runnerID string) (*model.SuccessResult, error) {
+	uid, err := requireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rid, err := strconv.ParseInt(runnerID, 10, 64)
+	if err != nil || rid <= 0 || containerID == "" {
+		return nil, fmt.Errorf("valid container and runner IDs are required")
+	}
+	rr, err := db.GetRunnerByID(ctx, r.DB, rid, uid)
+	if err != nil {
+		return nil, err
+	}
+	if rr == nil || !rr.Enabled {
+		return nil, fmt.Errorf("runner unavailable")
+	}
+	containers, err := runnerclient.FetchContainers(ctx, *rr)
+	if err != nil {
+		return nil, fmt.Errorf("list runner containers: %w", err)
+	}
+	for _, c := range containers {
+		if !dockerIDMatches(c.ID, containerID) {
+			continue
+		}
+		key := upgradeLockKey(&rid, c.Name)
+		op := "start-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+		locked, err := db.AcquireUpgradeLock(ctx, r.DB, key, op)
+		if err != nil {
+			return nil, err
+		}
+		if !locked {
+			return nil, fmt.Errorf("container operation already in progress")
+		}
+		defer db.ReleaseUpgradeLock(context.Background(), r.DB, key, op)
+		if !strings.EqualFold(c.State, "running") {
+			if err := runnerclient.StartContainer(ctx, *rr, c.ID); err != nil {
+				return nil, fmt.Errorf("start container: %w", err)
+			}
+		}
+		return &model.SuccessResult{Success: true}, nil
+	}
+	return nil, fmt.Errorf("container not found on runner")
+}
+
 // UpgradeContainer is the resolver for the upgradeContainer field.
 func (r *mutationResolver) UpgradeContainer(ctx context.Context, input model.UpgradeContainerInput) (*model.Operation, error) {
 	uid, err := requireUser(ctx)
