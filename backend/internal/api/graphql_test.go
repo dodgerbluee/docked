@@ -2298,3 +2298,35 @@ func TestPullContainersReturnsPollableOperation(t *testing.T) {
 		t.Fatalf("the pull operation id cannot be polled: %+v", poll.Errors)
 	}
 }
+
+func TestStartContainerScopedToRunner(t *testing.T) {
+	env := newTestEnv(t, true)
+	started := make(chan string, 2)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Method + " " + r.URL.Path {
+		case "GET /containers":
+			fmt.Fprint(w, `{"containers":[{"id":"web123","name":"web","state":"exited","image":"nginx:latest"}]}`)
+		case "POST /containers/web123/start":
+			started <- r.URL.Path
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected request %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	res, err := env.database.Exec("INSERT INTO runners (user_id,name,url,api_key,enabled) VALUES (?, 'start-test', ?, 'k',1)", env.adminID, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rid, _ := res.LastInsertId()
+	q := `mutation($rid:ID!){startContainer(containerId:"web123",runnerId:$rid){success}}`
+	vars := map[string]any{"rid": strconv.FormatInt(rid, 10)}
+	if result := env.gql(t, env.token(t, env.memberID, "member"), q, vars); len(result.Errors) == 0 || len(started) != 0 {
+		t.Fatalf("foreign start allowed: %+v", result)
+	}
+	if result := env.gql(t, env.token(t, env.adminID, "admin"), q, vars); len(result.Errors) != 0 || len(started) != 1 {
+		t.Fatalf("start failed: %+v", result)
+	}
+}

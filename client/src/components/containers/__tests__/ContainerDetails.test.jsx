@@ -1,13 +1,17 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { renderHook, render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { useContainerStars } from "../../../pages/ContainersPage/hooks/useContainerStars";
+import { useContainersSearch } from "../../../pages/ContainersPage/hooks/useContainersSearch";
 import SourceContainerCard from "../SourceContainerCard";
 import ContainersTab from "../ContainersTab";
 import ContainerDebugModal from "../ContainerDebugModal";
 import TrackedAppCard from "../../TrackedAppCard";
 import { graphqlClient } from "../../../graphql/client";
 
-vi.mock("../../../graphql/client", () => ({ graphqlClient: { query: vi.fn() } }));
+vi.mock("../../../graphql/client", () => ({
+  graphqlClient: { query: vi.fn(), mutation: vi.fn() },
+}));
 const container = {
   id: "docker-id",
   runnerId: 7,
@@ -28,7 +32,10 @@ const cardProps = {
 };
 
 beforeEach(() => vi.clearAllMocks());
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe("restored Container Details", () => {
   it.each(["all", "updates", "current"])("passes the details action through the %s tab", (view) => {
@@ -143,4 +150,64 @@ it("tracked apps still open the editor on hold without also upgrading", () => {
   expect(onEdit).toHaveBeenCalledWith(image);
   expect(onUpgrade).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Edit app" })).toBeInTheDocument();
+});
+
+it("stars survive recreation and filter by runner without opening an upgrade", () => {
+  const storage = new Map([["username", "alice"]]);
+  vi.stubGlobal("localStorage", {
+    getItem: (key) => storage.get(key),
+    setItem: (key, value) => storage.set(key, value),
+  });
+  const stars = renderHook(useContainerStars);
+  render(
+    <SourceContainerCard
+      {...cardProps}
+      showUpdates
+      onToggleStar={stars.result.current.toggleStar}
+    />
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Star web" }));
+  expect(cardProps.onUpgrade).not.toHaveBeenCalled();
+  stars.unmount();
+  const restored = renderHook(useContainerStars);
+  const replacement = { ...container, id: "new" };
+  const stacks = [{ containers: [replacement, { ...container, runnerId: 8 }] }];
+  const search = renderHook(() =>
+    useContainersSearch(stacks, new Set(), restored.result.current.isStarred)
+  );
+  expect(search.result.current.filteredGroupedStacks[0].containers).toEqual([replacement]);
+  act(() => restored.result.current.toggleStar(replacement));
+  expect(restored.result.current.isStarred(container)).toBe(false);
+});
+
+it("starts in place and offers repull separately in the details header", async () => {
+  const details = (state) => ({
+    toPromise: async () => ({ data: { containerDetails: { container: { state } } } }),
+  });
+  graphqlClient.query.mockReturnValueOnce(details("exited")).mockReturnValue(details("running"));
+  graphqlClient.mutation.mockReturnValue({
+    toPromise: async () => ({ data: { startContainer: { success: true } } }),
+  });
+  const onRepull = vi.fn(),
+    onStarted = vi.fn();
+  render(
+    <ContainerDebugModal
+      container={container}
+      onClose={vi.fn()}
+      onStarted={onStarted}
+      onRepull={onRepull}
+    />
+  );
+  const start = screen.getByRole("button", { name: "Start" });
+  await waitFor(() => expect(start).toBeEnabled());
+  fireEvent.click(start);
+  await screen.findByRole("button", { name: "Running" });
+  expect(graphqlClient.mutation).toHaveBeenCalledWith(expect.stringContaining("startContainer"), {
+    containerId: container.id,
+    runnerId: "7",
+  });
+  expect(onStarted).toHaveBeenCalledOnce();
+  expect(onRepull).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Repull & Start" }));
+  expect(onRepull).toHaveBeenCalledOnce();
 });

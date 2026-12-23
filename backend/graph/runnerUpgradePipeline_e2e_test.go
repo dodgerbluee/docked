@@ -717,3 +717,22 @@ func TestUpgradePipelineRejectsContainerThatIsGone(t *testing.T) {
 		t.Error("a missing target must not touch the other container")
 	}
 }
+
+func TestUpgradePipelineStartsExitedContainer(t *testing.T) {
+	f := newFakeRunner(t)
+	doc := providerInspectDoc()
+	doc["State"] = map[string]any{"Status": "exited", "Running": false}
+	f.seed("prov-1", doc)
+	r := &Resolver{DB: newPipelineTestDB(t)}
+	if err := (&mutationResolver{r}).runnerUpgradePipeline(context.Background(), 1, pipelineContainerRow(), pipelineRunnerRow(f.srv.URL), "qmcgaw/gluetun:v1", nil); err != nil {
+		t.Fatal(err)
+	}
+	if inspectStatus(f.findByName("gluetun")) != "running" || len(f.createRecords()) != 1 {
+		t.Fatal("expected a running replacement")
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.stops["prov-1"] != 0 {
+		t.Error("attempted to stop exited container")
+	}
+}

@@ -51,8 +51,23 @@
 }
 
 /* Modal Header */
+.containerActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+  margin-top: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.containerActions strong {
+  margin-right: auto;
+}
+
 .modalHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   padding: 1.5rem 2rem;

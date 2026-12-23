@@ -3,6 +3,9 @@ import PropTypes from "prop-types";
 import { AlertCircle, ChevronRight, Database, History, Package, RefreshCw, X } from "lucide-react";
 import { graphqlClient } from "../../graphql/client";
 import { CONTAINER_DETAILS_QUERY } from "../../graphql/queries";
+import { START_CONTAINER_MUTATION } from "../../graphql/containers";
+import { getSessionGeneration, isSessionStale } from "../../utils/cacheRegistry";
+import { toast } from "../../utils/toast";
 import Modal from "../ui/Modal";
 import Button from "../ui/Button";
 import LoadingSpinner from "../ui/LoadingSpinner";
@@ -85,7 +88,15 @@ RecordSection.propTypes = {
 
 // Restores the original Container Details inspector removed in 3a21017.
 // The GraphQL replacement includes runner identity on every lookup.
-export default function ContainerDebugModal({ container, onClose, developerModeEnabled = false }) {
+export default function ContainerDebugModal({
+  container,
+  onClose,
+  developerModeEnabled = false,
+  busy,
+  blockedMessage,
+  onRepull,
+  onStarted,
+}) {
   const titleId = useId();
   const [info, setInfo] = useState(null);
   const [error, setError] = useState("");
@@ -123,6 +134,34 @@ export default function ContainerDebugModal({ container, onClose, developerModeE
     };
   }, [container.id, container.runnerId, revision]);
 
+  const [starting, setStarting] = useState(false);
+  const state = (info?.container?.state || container.state || "").toLowerCase();
+  const canStart = ["exited", "stopped", "created"].includes(state);
+  const start = async () => {
+    const generation = getSessionGeneration();
+    setStarting(true);
+    try {
+      const result = await graphqlClient
+        .mutation(START_CONTAINER_MUTATION, {
+          containerId: String(container.id),
+          runnerId: String(container.runnerId),
+        })
+        .toPromise();
+      if (isSessionStale(generation)) return;
+      if (result.error || !result.data?.startContainer?.success) {
+        throw result.error || new Error("Runner did not confirm start.");
+      }
+      toast.success(`Started ${container.name}`);
+      setRevision((value) => value + 1);
+      onStarted?.();
+    } catch (err) {
+      if (!isSessionStale(generation))
+        toast.error(`Unable to start ${container.name}. ${err.message}`);
+    } finally {
+      setStarting(false);
+    }
+  };
+
   const currentDigests = info?.repoDigests?.length
     ? info.repoDigests
     : [info?.currentDigest].filter(Boolean);
@@ -148,7 +187,7 @@ export default function ContainerDebugModal({ container, onClose, developerModeE
           <button
             type="button"
             className={styles.iconButton}
-            disabled={loading}
+            disabled={loading || starting}
             onClick={() => setRevision((v) => v + 1)}
             aria-label="Refresh data"
             title="Refresh data"
@@ -169,6 +208,31 @@ export default function ContainerDebugModal({ container, onClose, developerModeE
             <X size={20} aria-hidden="true" />
           </button>
         </div>
+        {onRepull && (
+          <div className={styles.containerActions}>
+            <strong>{container.name}</strong>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy || starting || !info || !canStart}
+              onClick={start}
+              title={canStart ? "Start the existing container" : state}
+            >
+              {starting ? "Starting…" : state === "running" ? "Running" : "Start"}
+            </Button>
+            <Button
+              size="sm"
+              disabled={busy || starting || !info || !!blockedMessage}
+              title={
+                blockedMessage ||
+                `Pull the newest image for ${container.image} and recreate this container`
+              }
+              onClick={onRepull}
+            >
+              Repull &amp; Start
+            </Button>
+          </div>
+        )}
       </header>
       <div className={styles.modalBody} aria-busy={loading}>
         {loading && (
@@ -334,4 +398,8 @@ ContainerDebugModal.propTypes = {
   container: PropTypes.object.isRequired,
   onClose: PropTypes.func.isRequired,
   developerModeEnabled: PropTypes.bool,
+  busy: PropTypes.bool,
+  blockedMessage: PropTypes.string,
+  onRepull: PropTypes.func,
+  onStarted: PropTypes.func,
 };

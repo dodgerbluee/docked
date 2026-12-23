@@ -341,3 +341,7 @@ body.dark-mode .pullSpinner svg {
     white-space: normal;
   }
 }
+
+.starFilter {
+  margin-bottom: 12px;
+}

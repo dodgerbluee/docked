@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -28,8 +29,17 @@ func main() {
 	if cfg.Debug {
 		logLevel = slog.LevelDebug
 	}
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: logLevel})))
+	var output io.Writer = os.Stdout
+	appLog, logErr := openAppLog(os.Getenv("LOGS_DIR"))
+	if logErr == nil {
+		defer func() { appLog.Close() }()
+		output = io.MultiWriter(os.Stdout, appLog)
+	}
+	slog.SetDefault(slog.New(slog.NewJSONHandler(output, &slog.HandlerOptions{Level: logLevel})))
 
+	if logErr != nil {
+		slog.Warn("application log file unavailable", "error", logErr)
+	}
 	if cfg.Debug {
 		slog.Debug("debug logging enabled")
 	}

@@ -1,6 +1,6 @@
 import React, { useCallback } from "react";
 import PropTypes from "prop-types";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Star } from "lucide-react";
 import { formatTimeAgo } from "../../utils/formatters";
 import { PORTAINER_CONTAINER_MESSAGE } from "../../constants/containersPage";
 import { getContainerKey } from "../../utils/containerHelpers";
@@ -21,6 +21,8 @@ const SourceContainerCard = React.memo(function SourceContainerCard({
   onToggleSelect,
   onUpgrade,
   onOpenDetails,
+  starred,
+  onToggleStar,
   developerModeEnabled = false,
   disabledMessage,
 }) {
@@ -115,6 +117,21 @@ const SourceContainerCard = React.memo(function SourceContainerCard({
           >
             {container.name}
           </h3>
+          {onToggleStar && (
+            <button
+              type="button"
+              className={styles.starButton}
+              aria-label={`Star ${container.name}`}
+              aria-pressed={!!starred}
+              title={starred ? "Remove star" : "Add star"}
+              onClick={(event) => {
+                event.stopPropagation();
+                onToggleStar(container);
+              }}
+            >
+              <Star size={17} fill={starred ? "currentColor" : "none"} aria-hidden="true" />
+            </button>
+          )}
         </div>
         {showUpdates && (
           <label className={styles.checkbox} onClick={(e) => e.stopPropagation()}>
@@ -250,6 +267,8 @@ SourceContainerCard.propTypes = {
   showUpdates: PropTypes.bool.isRequired,
   onToggleSelect: PropTypes.func.isRequired,
   onUpgrade: PropTypes.func.isRequired,
+  starred: PropTypes.bool,
+  onToggleStar: PropTypes.func,
   onOpenDetails: PropTypes.func.isRequired,
   developerModeEnabled: PropTypes.bool,
   disabledMessage: PropTypes.string,

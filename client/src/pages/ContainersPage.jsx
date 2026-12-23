@@ -1,4 +1,7 @@
 import React, { useCallback, useMemo, useState } from "react";
+import Button from "../components/ui/Button";
+import { Star } from "lucide-react";
+import { useContainerStars } from "./ContainersPage/hooks/useContainerStars";
 import PropTypes from "prop-types";
 import { computeHasUpdate } from "../utils/containerUpdateHelpers";
 import { getContainerKey } from "../utils/containerHelpers";
@@ -96,6 +99,10 @@ function ContainersPage({
     containerUpgradeFromProps,
   });
 
+  const { isStarred, toggleStar } = useContainerStars();
+  const [starredOnly, setStarredOnly] = useState(false);
+  const filterStars = starredOnly && containersPage.contentTab === CONTAINERS_CONTENT_TABS.ALL;
+
   // Image source filter state
   const [selectedImageSourceFilters, setSelectedImageSourceFilters] = useState(new Set());
 
@@ -114,7 +121,8 @@ function ContainersPage({
   // Use extracted search hook
   const { searchQuery, setSearchQuery, filteredGroupedStacks } = useContainersSearch(
     containersPage.groupedStacks,
-    selectedImageSourceFilters
+    selectedImageSourceFilters,
+    filterStars ? isStarred : null
   );
 
   const handleToggleCollapsed = useCallback(() => {
@@ -336,28 +344,43 @@ function ContainersPage({
                   )}
 
                   {containersPage.contentTab === CONTAINERS_CONTENT_TABS.ALL && (
-                    <ContainersTab
-                      groupedStacks={filteredGroupedStacks}
-                      isLoading={containersPage.aggregatedContainers.isLoading}
-                      hasData={hasData}
-                      showUpdates={null}
-                      showAll={true}
-                      dockerHubDataPulled={containersPage.dockerHubDataPulled}
-                      lastPullTime={containersPage.lastPullTime}
-                      collapsedStacks={containersPage.collapsedStacks}
-                      selectedContainers={containersPage.selectedContainers}
-                      upgrading={containersPage.upgrading}
-                      isPortainerContainer={containersPage.isPortainerContainer}
-                      getBlockedMessage={containersPage.getBlockedMessage}
-                      onToggleStack={containersPage.toggleStack}
-                      onToggleSelect={containersPage.handleToggleSelect}
-                      onUpgrade={containersPage.handleUpgrade}
-                      onOpenDetails={setDetailsContainer}
-                      developerModeEnabled={developerModeEnabled}
-                      activeUpgrades={containersPage.activeUpgrades}
-                      dismissActiveUpgrade={containersPage.dismissActiveUpgrade}
-                      onNavigateToLogs={onNavigateToLogs}
-                    />
+                    <>
+                      <Button
+                        variant={starredOnly ? "primary" : "outline"}
+                        size="sm"
+                        icon={Star}
+                        aria-pressed={starredOnly}
+                        className={styles.starFilter}
+                        onClick={() => setStarredOnly((value) => !value)}
+                      >
+                        Starred
+                      </Button>
+                      <ContainersTab
+                        isStarred={isStarred}
+                        onToggleStar={toggleStar}
+                        starredOnly={starredOnly}
+                        groupedStacks={filteredGroupedStacks}
+                        isLoading={containersPage.aggregatedContainers.isLoading}
+                        hasData={hasData}
+                        showUpdates={null}
+                        showAll={true}
+                        dockerHubDataPulled={containersPage.dockerHubDataPulled}
+                        lastPullTime={containersPage.lastPullTime}
+                        collapsedStacks={containersPage.collapsedStacks}
+                        selectedContainers={containersPage.selectedContainers}
+                        upgrading={containersPage.upgrading}
+                        isPortainerContainer={containersPage.isPortainerContainer}
+                        getBlockedMessage={containersPage.getBlockedMessage}
+                        onToggleStack={containersPage.toggleStack}
+                        onToggleSelect={containersPage.handleToggleSelect}
+                        onUpgrade={containersPage.handleUpgrade}
+                        onOpenDetails={setDetailsContainer}
+                        developerModeEnabled={developerModeEnabled}
+                        activeUpgrades={containersPage.activeUpgrades}
+                        dismissActiveUpgrade={containersPage.dismissActiveUpgrade}
+                        onNavigateToLogs={onNavigateToLogs}
+                      />
+                    </>
                   )}
 
                   {containersPage.contentTab === CONTAINERS_CONTENT_TABS.UNUSED && (
@@ -434,6 +457,17 @@ function ContainersPage({
         <ContainerDebugModal
           key={getContainerKey(detailsContainer)}
           container={detailsContainer}
+          busy={!!containersPage.upgrading[getContainerKey(detailsContainer)]}
+          blockedMessage={
+            containersPage.isPortainerContainer(detailsContainer)
+              ? containersPage.getBlockedMessage(detailsContainer)
+              : null
+          }
+          onRepull={() => {
+            closeContainerDetails();
+            containersPage.handleUpgrade({ ...detailsContainer, repull: true });
+          }}
+          onStarted={fetchContainers}
           onClose={closeContainerDetails}
           developerModeEnabled={developerModeEnabled}
         />

@@ -31,6 +31,9 @@ const ContainersTab = React.memo(function ContainersTab({
   onToggleSelect,
   onUpgrade,
   onOpenDetails,
+  isStarred,
+  onToggleStar,
+  starredOnly,
   developerModeEnabled = false,
   activeUpgrades = [],
   dismissActiveUpgrade,
@@ -49,9 +52,11 @@ const ContainersTab = React.memo(function ContainersTab({
   // For All tab: show all containers grouped by stack, with showUpdates per container
   if (showAll) {
     if (groupedStacks.length === 0) {
-      const emptyMessage = hasData
-        ? "No containers found."
-        : "No containers found. Data will appear once fetched.";
+      const emptyMessage = starredOnly
+        ? "No starred containers match. Use the star beside a container name in All to add it."
+        : hasData
+          ? "No containers found."
+          : "No containers found. Data will appear once fetched.";
 
       return <EmptyState message={emptyMessage} className={styles.emptyState} />;
     }
@@ -140,7 +145,9 @@ const ContainersTab = React.memo(function ContainersTab({
                           const isPortainer = isPortainerContainer(container);
                           return (
                             <SourceContainerCard
-                              key={container.id}
+                              key={getContainerKey(container)}
+                              starred={isStarred?.(container)}
+                              onToggleStar={onToggleStar}
                               container={container}
                               isPortainer={isPortainer}
                               selected={selectedContainers.has(getContainerKey(container))}
@@ -360,6 +367,9 @@ ContainersTab.propTypes = {
   onToggleStack: PropTypes.func.isRequired,
   onToggleSelect: PropTypes.func.isRequired,
   onUpgrade: PropTypes.func.isRequired,
+  isStarred: PropTypes.func,
+  onToggleStar: PropTypes.func,
+  starredOnly: PropTypes.bool,
   onOpenDetails: PropTypes.func.isRequired,
   developerModeEnabled: PropTypes.bool,
   activeUpgrades: PropTypes.arrayOf(PropTypes.object),

@@ -649,3 +649,17 @@ body.dark-mode .noDigestBadge {
     min-height: auto;
   }
 }
+
+.starButton {
+  display: inline-flex;
+  padding: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.starButton[aria-pressed="true"],
+.starButton:hover {
+  color: #d99008;
+}

@@ -312,8 +312,10 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
             <div className={styles.iconContainer}>
               <AlertCircle size={48} className={styles.warningIcon} />
             </div>
-            <h3 className={styles.title}>Upgrade Container?</h3>
-            {(container?.currentVersion || container?.newVersion) && (
+            <h3 className={styles.title}>
+              {container?.repull ? "Repull & Start?" : "Upgrade Container?"}
+            </h3>
+            {!container?.repull && (container?.currentVersion || container?.newVersion) && (
               <div className={styles.versionCompare}>
                 <div className={styles.versionBox}>
                   <span className={styles.versionLabel}>Current</span>
@@ -372,7 +374,16 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
               )
             )}
             <p className={styles.message}>
-              Are you sure you want to upgrade <strong>{containerName}</strong>?
+              {container?.repull ? (
+                <>
+                  Pull the newest image for <strong>{container.image}</strong>, recreate{" "}
+                  <strong>{containerName}</strong>, and start it?
+                </>
+              ) : (
+                <>
+                  Are you sure you want to upgrade <strong>{containerName}</strong>?
+                </>
+              )}
             </p>
             <div className={styles.actions}>
               <Button variant="outline" onClick={handleClose} className={styles.cancelButton}>
@@ -390,7 +401,7 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
                 }}
                 className={styles.confirmButton}
               >
-                Yes, Upgrade
+                {container?.repull ? "Repull & Start" : "Yes, Upgrade"}
               </Button>
             </div>
           </div>

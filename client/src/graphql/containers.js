@@ -122,3 +122,11 @@ export async function fetchContainersGraphql() {
   }));
   return { containers, stacks: deriveStacks(containers), runners };
 }
+
+export const START_CONTAINER_MUTATION = /* GraphQL */ `
+  mutation StartContainer($containerId: ID!, $runnerId: ID!) {
+    startContainer(containerId: $containerId, runnerId: $runnerId) {
+      success
+    }
+  }
+`;
