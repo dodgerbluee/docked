@@ -47,7 +47,15 @@ function getRepoInfo(versionSource) {
   return { url: versionSource.repo, Icon: ExternalLink };
 }
 
-const AppCard = memo(function AppCard({ app, runner, onRun, showRunner = true, runningKeys }) {
+const AppCard = memo(function AppCard({
+  app,
+  runner,
+  onRun,
+  showRunner = true,
+  runningKeys,
+  bulk,
+  onSelect,
+}) {
   const mostRecent = getMostRecentOp(app.operations || []);
   const hasRun = !!mostRecent;
   const exitOk = hasRun && mostRecent.lastRun.exitCode === 0;
@@ -56,10 +64,20 @@ const AppCard = memo(function AppCard({ app, runner, onRun, showRunner = true, r
   const repoInfo = getRepoInfo(app.versionSource);
 
   return (
-    <div className={`${styles.card} ${borderClass}`}>
+    <div className={`${styles.card} ${borderClass} ${bulk?.selected ? styles.selected : ""}`}>
       <div className={styles.content}>
         {/* Header row: name + repo icon + runner badge */}
         <div className={styles.header}>
+          {bulk && (
+            <input
+              type="checkbox"
+              className={styles.bulkCheck}
+              aria-label={`Select ${app.name} on ${runner.name}`}
+              checked={bulk.selected}
+              disabled={!!bulk.reason}
+              onChange={(e) => onSelect(e.target.checked)}
+            />
+          )}
           <span className={styles.name} title={app.name}>
             {app.name}
           </span>
@@ -129,6 +147,16 @@ const AppCard = memo(function AppCard({ app, runner, onRun, showRunner = true, r
           <div className={styles.operationsRow}>
             {(app.operations || []).map((op) => {
               const running = op.active || runningKeys?.has(`${runner.id}:${app.name}:${op.name}`);
+              if (bulk)
+                return (
+                  <span
+                    key={op.name}
+                    className={`${styles.opBtn} ${styles.previewOp} ${bulk.selected && bulk.op === op ? styles.assigned : ""}`}
+                  >
+                    {running && <Loader size={10} className={styles.opBtnSpinner} />}
+                    {op.label || op.name}
+                  </span>
+                );
               return (
                 <button
                   key={op.name}
@@ -149,7 +177,9 @@ const AppCard = memo(function AppCard({ app, runner, onRun, showRunner = true, r
 
         {/* Footer: most-recent run across all ops */}
         <div className={styles.footer}>
-          {hasRun ? (
+          {bulk?.reason ? (
+            <span className={styles.skipReason}>{bulk.reason}</span>
+          ) : hasRun ? (
             <span
               className={`${styles.lastRun} ${exitOk ? styles.lastRunOk : styles.lastRunFail}`}
               title={`Exit code: ${mostRecent.lastRun.exitCode}`}
@@ -199,7 +229,9 @@ AppCard.propTypes = {
     name: PropTypes.string.isRequired,
     url: PropTypes.string,
   }).isRequired,
-  onRun: PropTypes.func.isRequired,
+  onRun: PropTypes.func,
+  bulk: PropTypes.object,
+  onSelect: PropTypes.func,
   showRunner: PropTypes.bool,
   runningKeys: PropTypes.instanceOf(Set),
 };
