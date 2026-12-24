@@ -14,6 +14,7 @@ func minimalContainersSchema(t *testing.T, database *sql.DB) {
 	t.Helper()
 	stmts := []string{
 		`CREATE TABLE containers (
+  registry_pending INTEGER NOT NULL DEFAULT 0,
 			id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL,
 			container_id TEXT, container_name TEXT, image_name TEXT, image_repo TEXT,
 			status TEXT, state TEXT, stack_name TEXT, endpoint_id INTEGER, runner_id INTEGER,

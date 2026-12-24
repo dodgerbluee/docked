@@ -307,7 +307,7 @@ const ContainersTab = React.memo(function ContainersTab({
 
   // For Current tab: keep stack grouping
   const filteredStacks = groupedStacks.filter((stack) =>
-    stack.containers.some((c) => !c.hasUpdate)
+    stack.containers.some((c) => !c.hasUpdate && !c.registryPending)
   );
 
   if (filteredStacks.length === 0) {

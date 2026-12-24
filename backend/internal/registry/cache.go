@@ -1,13 +1,22 @@
 package registry
 
 import (
+	"context"
 	"sort"
 	"sync"
 	"time"
 )
 
-// DigestCacheTTL matches Node's config.cache.digestCacheTTL (24 hours).
-const DigestCacheTTL = 24 * time.Hour
+// Bound reuse outside inventory scans. Scans require their own observations.
+const DigestCacheTTL = 5 * time.Minute
+
+type scanStartKey struct{}
+
+// BeginScan gives a fleet scan a freshness boundary without clearing other
+// users' cache entries or resetting Docker Hub's access-denied backoff.
+func BeginScan(ctx context.Context) context.Context {
+	return context.WithValue(ctx, scanStartKey{}, time.Now())
+}
 
 // Cache size bounds. Entries used to be removed only when their exact key was
 // read back after expiry, so a key that is never looked up again is pinned
@@ -20,6 +29,7 @@ const (
 )
 
 type cacheEntry struct {
+	storedAt  time.Time
 	result    *DigestResult
 	expiresAt time.Time
 }
@@ -40,6 +50,10 @@ func NewDigestCache(ttl time.Duration) *DigestCache {
 }
 
 func (c *DigestCache) Get(key string) (*DigestResult, bool) {
+	return c.get(context.Background(), key)
+}
+
+func (c *DigestCache) get(ctx context.Context, key string) (*DigestResult, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	entry, ok := c.items[key]
@@ -48,6 +62,9 @@ func (c *DigestCache) Get(key string) (*DigestResult, bool) {
 	}
 	if time.Now().After(entry.expiresAt) {
 		delete(c.items, key)
+		return nil, false
+	}
+	if start, ok := ctx.Value(scanStartKey{}).(time.Time); ok && entry.result != nil && entry.storedAt.Before(start) {
 		return nil, false
 	}
 	return entry.result, true
@@ -59,7 +76,8 @@ func (c *DigestCache) Set(key string, result *DigestResult) {
 func (c *DigestCache) setTTL(key string, result *DigestResult, ttl time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.items[key] = cacheEntry{result: result, expiresAt: time.Now().Add(ttl)}
+	now := time.Now()
+	c.items[key] = cacheEntry{result: result, storedAt: now, expiresAt: now.Add(ttl)}
 	if len(c.items) >= sweepThreshold {
 		c.sweepLocked(time.Now())
 	}

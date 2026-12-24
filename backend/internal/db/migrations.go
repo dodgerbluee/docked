@@ -1066,3 +1066,19 @@ func migrateAppIntents(ctx context.Context, tx *sql.Tx) error {
  version TEXT NOT NULL, PRIMARY KEY(intent_id,runner_id,app,dry_run))`)
 	return err
 }
+
+// Earlier scans stamped cached results with the wall clock, so the date alone
+// cannot tell us which runner deployments have a fresh registry comparison.
+func migrateRegistryPending(ctx context.Context, tx *sql.Tx) error {
+	if ok, err := txTableExists(ctx, tx, "containers"); err != nil || !ok {
+		return err
+	}
+	if err := txAddColumn(ctx, tx, "containers", "registry_pending", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	if ok, err := txColumnExists(ctx, tx, "containers", "runner_id"); err != nil || !ok {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, "UPDATE containers SET registry_pending=1 WHERE runner_id IS NOT NULL")
+	return err
+}

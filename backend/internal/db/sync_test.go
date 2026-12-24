@@ -39,6 +39,7 @@ func newSyncTestDB(t *testing.T) *sql.DB {
 			UNIQUE(user_id, image_repo, image_tag, image_digest)
 		)`,
 		`CREATE TABLE containers (
+  registry_pending INTEGER NOT NULL DEFAULT 0,
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			user_id INTEGER NOT NULL,
 			source_instance_id INTEGER,

@@ -26,6 +26,7 @@ type ContainerRow struct {
 	CreatedAt       sql.NullString
 	UpdatedAt       sql.NullString
 	DeployedImageID sql.NullInt64
+	RegistryPending bool
 
 	// From deployed_images
 	CurrentDigest sql.NullString
@@ -73,6 +74,7 @@ SELECT
     c.created_at,
     c.updated_at,
     c.deployed_image_id,
+    c.registry_pending,
 
 	    di.image_digest          AS current_digest,
 	    di.image_tag,
@@ -197,6 +199,7 @@ func scanRow(rows *sql.Rows) (ContainerRow, error) {
 		&row.CreatedAt,
 		&row.UpdatedAt,
 		&row.DeployedImageID,
+		&row.RegistryPending,
 		&row.CurrentDigest,
 		&row.ImageTag,
 		&row.RepoDigests,
@@ -222,6 +225,9 @@ func scanRow(rows *sql.Rows) (ContainerRow, error) {
 	row.UsesNetworkMode = usesNetworkMode == 1
 	row.ProvidesNetwork = providesNetwork == 1
 	row.NoDigest = noDigest == 1
+	if row.RegistryPending {
+		row.awaitRegistry()
+	}
 
 	return row, nil
 }

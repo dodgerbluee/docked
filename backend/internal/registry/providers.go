@@ -75,7 +75,7 @@ func (p *DockerHubProvider) GetLatestDigest(ctx context.Context, imageRepo, tag 
 	normalized := p.normalizeRepo(imageRepo)
 	cacheKey := normalized + ":" + tag
 
-	if cached, ok := p.cache.Get(cacheKey); ok {
+	if cached, ok := p.cache.get(ctx, cacheKey); ok {
 		return cached, nil
 	}
 
@@ -83,7 +83,7 @@ func (p *DockerHubProvider) GetLatestDigest(ctx context.Context, imageRepo, tag 
 	cleanedTag := tag
 	if tag != "" && strings.Contains(tag, "@sha256") && !strings.Contains(tag, "@sha256:") {
 		cleanedTag = strings.Replace(tag, "@sha256", "", 1)
-		if cached, ok := p.cache.Get(normalized + ":" + cleanedTag); ok {
+		if cached, ok := p.cache.get(ctx, normalized+":"+cleanedTag); ok {
 			p.cache.Set(cacheKey, cached)
 			return cached, nil
 		}
@@ -157,7 +157,7 @@ func (p *GHCRProvider) GetLatestDigest(ctx context.Context, imageRepo, tag strin
 	normalized := p.normalizeRepo(imageRepo)
 	cacheKey := "ghcr:" + normalized + ":" + tag
 
-	if cached, ok := p.cache.Get(cacheKey); ok {
+	if cached, ok := p.cache.get(ctx, cacheKey); ok {
 		return cached, nil
 	}
 	if tag != "" && strings.Contains(tag, "@sha256") {
@@ -267,7 +267,7 @@ func (p *GitLabProvider) GetLatestDigest(ctx context.Context, imageRepo, tag str
 	token := p.lookupDeployToken(ctx, opts.UserID, imageRepo)
 	cacheKey := "gitlab:" + normalized + ":" + tag + ":" + TokenFingerprint(token)
 
-	if cached, ok := p.cache.Get(cacheKey); ok {
+	if cached, ok := p.cache.get(ctx, cacheKey); ok {
 		return cached, nil
 	}
 	if tag != "" && strings.Contains(tag, "@sha256") {
