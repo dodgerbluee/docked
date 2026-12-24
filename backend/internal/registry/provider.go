@@ -55,6 +55,22 @@ func fetchIndexDigest(ctx context.Context, imageRef string, authOpts ...remote.O
 	defer cancel()
 
 	opts := append([]remote.Option{remote.WithContext(ctx)}, authOpts...)
+	// A manifest HEAD returns the index digest without downloading the
+	// manifest on every scan. Fall back for registries that omit the header
+	// or do not implement HEAD. Never retry an access denial or throttle as GET.
+	head, err := remote.Head(ref, opts...)
+	if err == nil {
+		recordSuccess()
+		digest := head.Digest.String()
+		return &digest, nil
+	}
+	var status *transport.Error
+	if errors.As(err, &status) && status.StatusCode != http.StatusMethodNotAllowed && status.StatusCode != http.StatusNotImplemented {
+		return nil, &HTTPStatusError{StatusCode: status.StatusCode, StatusText: http.StatusText(status.StatusCode)}
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	desc, err := remote.Get(ref, opts...)
 	if err != nil {
 		var tErr *transport.Error

@@ -225,14 +225,24 @@ const SourceContainerCard = React.memo(function SourceContainerCard({
             <strong>Published:</strong> {formatTimeAgo(container.latestPublishDate)}
           </p>
         )}
-        {container.noDigest && (
+        {container.registryPending ? (
           <div
             className={styles.noDigestBadge}
-            title="Container was checked but no digest was returned from the registry"
+            title="Run a container scan to verify the running image against the registry."
           >
             <AlertCircle size={14} />
-            <span>No Digest</span>
+            <span>Pending verification</span>
           </div>
+        ) : (
+          container.noDigest && (
+            <div
+              className={styles.noDigestBadge}
+              title="Container was checked but no digest was returned from the registry"
+            >
+              <AlertCircle size={14} />
+              <span>No Digest</span>
+            </div>
+          )
         )}
         {!showUpdates && container.currentDigest && (
           <>

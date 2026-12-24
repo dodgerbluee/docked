@@ -301,6 +301,7 @@ type ImageVersionInfo struct {
 	LatestDigest              *string    `json:"latestDigest,omitempty"`
 	HasUpdate                 bool       `json:"hasUpdate"`
 	NoDigest                  bool       `json:"noDigest"`
+	RegistryPending           bool       `json:"registryPending"`
 	LatestPublishDate         *time.Time `json:"latestPublishDate,omitempty"`
 	CurrentVersionPublishDate *time.Time `json:"currentVersionPublishDate,omitempty"`
 	LastChecked               time.Time  `json:"lastChecked"`

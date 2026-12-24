@@ -114,27 +114,82 @@ func ContainerHasUpdate(c ContainerRow) bool { return containerHasUpdate(c) }
 // Keyed by the upgrade-lock identity (host + name) because a recreate changes
 // the Docker id underneath the same container.
 func CarryDigestBaselines(persisted, live []ContainerRow) {
-	baseline := make(map[string]string, len(persisted))
-	for _, row := range persisted {
-		if !row.RunnerID.Valid || !row.CurrentDigest.Valid || row.CurrentDigest.String == "" {
-			continue
+	baseline := make(map[string]*ContainerRow, len(persisted))
+	for i := range persisted {
+		row := &persisted[i]
+		if row.RunnerID.Valid {
+			baseline[UpgradeLockKey(row.RunnerID.Int64, row.ContainerName)] = row
 		}
-		baseline[UpgradeLockKey(row.RunnerID.Int64, row.ContainerName)] = row.CurrentDigest.String
 	}
 	for i := range live {
-		if live[i].CurrentDigest.Valid && live[i].CurrentDigest.String != "" {
+		row := &live[i]
+		if !row.RunnerID.Valid {
 			continue
 		}
-		if !live[i].RunnerID.Valid {
+		prior := baseline[UpgradeLockKey(row.RunnerID.Int64, row.ContainerName)]
+		if prior == nil {
 			continue
 		}
-		if d, ok := baseline[UpgradeLockKey(live[i].RunnerID.Int64, live[i].ContainerName)]; ok {
-			live[i].CurrentDigest = sql.NullString{String: d, Valid: true}
+		// A live list can observe a replacement before the next scheduled scan.
+		// Different hashes alone cannot tell which image is newer.
+		changedRef := prior.ImageRepo.Valid && row.ImageRepo.Valid && CanonicalRepoKey(prior.ImageRepo.String) != CanonicalRepoKey(row.ImageRepo.String) ||
+			prior.ImageTag.Valid && row.ImageTag.Valid && prior.ImageTag.String != row.ImageTag.String
+		if changedRef {
+			row.awaitRegistry()
+			continue
+		}
+		if !row.CurrentDigest.Valid || row.CurrentDigest.String == "" {
+			row.CurrentDigest = prior.CurrentDigest
+		} else if !prior.hasDigest(row.CurrentDigest.String) {
+			row.awaitRegistry()
+		}
+		if prior.RegistryPending {
+			row.awaitRegistry()
 		}
 	}
 }
 
+// Keep the last good registry observation in storage for other deployments
+// of the same tag, but do not advertise it as a target for this deployment.
+func (row *ContainerRow) awaitRegistry() {
+	row.RegistryPending = true
+	row.LatestDigest = sql.NullString{}
+	row.LatestVersion = sql.NullString{}
+	row.LatestPublishDate = sql.NullString{}
+	row.LastChecked = sql.NullString{}
+
+}
+
+func normalizeDigest(value string) string {
+	value = strings.TrimSpace(strings.ToLower(value))
+	if idx := strings.Index(value, "@sha256:"); idx >= 0 {
+		return value[idx+len("@sha256:"):]
+	}
+	return strings.TrimPrefix(value, "sha256:")
+}
+
+// Docker may reorder the same image's repository digests between reads.
+func (c ContainerRow) hasDigest(digest string) bool {
+	target := normalizeDigest(digest)
+	if target == "" {
+		return false
+	}
+	var refs []string
+	if c.RepoDigests.Valid && json.Unmarshal([]byte(c.RepoDigests.String), &refs) == nil && len(refs) > 0 {
+		for _, ref := range refs {
+			if normalizeDigest(ref) == target {
+				return true
+			}
+		}
+		return false
+	}
+	return normalizeDigest(c.CurrentDigest.String) == target
+}
+
 func containerHasUpdate(c ContainerRow) bool {
+	if c.RegistryPending {
+		return false
+	}
 	if c.Provider.Valid && strings.EqualFold(c.Provider.String, "github-releases") &&
 		c.ImageTag.Valid && c.LatestVersion.Valid {
 		normalizeVersion := func(value string) string {
@@ -150,32 +205,11 @@ func containerHasUpdate(c ContainerRow) bool {
 	// Accept both digest forms: the bare "sha256:<hash>" this package stores,
 	// and the repository-qualified "repo@sha256:<hash>" Docker reports (live
 	// inventory carries it raw).
-	normalizeDigest := func(value string) string {
-		value = strings.TrimSpace(strings.ToLower(value))
-		if idx := strings.Index(value, "@sha256:"); idx >= 0 {
-			return value[idx+len("@sha256:"):]
-		}
-		return strings.TrimPrefix(value, "sha256:")
-	}
 	latest := normalizeDigest(c.LatestDigest.String)
 	if latest == "" {
 		return false
 	}
-	var repoDigests []string
-	if c.RepoDigests.Valid && json.Unmarshal([]byte(c.RepoDigests.String), &repoDigests) == nil && len(repoDigests) > 0 {
-		for _, digest := range repoDigests {
-			if normalizeDigest(digest) == latest {
-				return false
-			}
-		}
-		return true
-	}
-	// No repo_digests to compare against: fall back to the stored current
-	// digest. Bailing out here instead suppressed updates for every container
-	// whose image was pulled without a registry digest (locally built images,
-	// runners that report no repo digests).
-	current := normalizeDigest(c.CurrentDigest.String)
-	return current != "" && current != latest
+	return normalizeDigest(c.CurrentDigest.String) != "" && !c.hasDigest(latest)
 }
 
 // intentIncludes ANDs the inclusion criteria. An UNSET criterion (nil, i.e.

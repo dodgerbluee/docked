@@ -58,9 +58,10 @@ export function mapGqlContainer(c) {
     currentVersionPublishDate: null,
     currentImageCreated: c.imageCreatedDate ?? null,
     provider: info?.provider ?? REGISTRY_TO_PROVIDER[info?.registry] ?? null,
-    hasUpdate: info ? !!info.hasUpdate : false,
+    hasUpdate: !!info?.hasUpdate && !info?.registryPending,
+    registryPending: !!info?.registryPending,
     noDigest: info?.noDigest ?? false,
-    lastChecked: info?.lastChecked ?? null,
+    lastChecked: info?.registryPending ? null : (info?.lastChecked ?? null),
     existsInDockerHub: Boolean(info?.latestDigest),
   };
 

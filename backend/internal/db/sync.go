@@ -163,13 +163,17 @@ func UpsertContainerWithVersion(ctx context.Context, database *sql.DB, userID in
 		providesNetwork = 1
 	}
 
+	// A registry miss must not apply a previous deployment's comparison to
+	// a new image. Keep a verified verdict for an unchanged deployment.
+	verified := version != nil && ((version.LatestDigest != nil && *version.LatestDigest != "") || (version.Provider == "github-releases" && version.LatestVersion != nil))
 	res, err := conn.ExecContext(ctx,
 		`UPDATE containers SET
+   registry_pending = CASE WHEN ? THEN 0 WHEN deployed_image_id IS NOT ? THEN 1 ELSE registry_pending END,
 			container_name = ?, image_name = ?, image_repo = ?, status = ?, state = ?,
 			stack_name = ?, deployed_image_id = ?, uses_network_mode = ?, provides_network = ?,
 			last_seen = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
 		 WHERE user_id = ? AND container_id = ? AND runner_id = ?`,
-		data.ContainerName, data.ImageName, data.ImageRepo, data.Status, data.State,
+		verified, deployedImageID, data.ContainerName, data.ImageName, data.ImageRepo, data.Status, data.State,
 		data.StackName, deployedImageID, usesNetwork, providesNetwork,
 		userID, data.ContainerID, runnerID)
 	if err != nil {
@@ -193,11 +197,11 @@ func UpsertContainerWithVersion(ctx context.Context, database *sql.DB, userID in
 			`INSERT INTO containers
 				(user_id, source_instance_id, runner_id, container_id, container_name, endpoint_id,
 				 image_name, image_repo, status, state, stack_name, deployed_image_id,
-				 uses_network_mode, provides_network, last_seen, updated_at)
-			 VALUES (?, NULL, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+				 uses_network_mode, provides_network, registry_pending,last_seen, updated_at)
+			 VALUES (?, NULL, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
 			userID, runnerID, data.ContainerID, data.ContainerName,
 			data.ImageName, data.ImageRepo, data.Status, data.State, data.StackName, deployedImageID,
-			usesNetwork, providesNetwork)
+			usesNetwork, providesNetwork, !verified)
 		if err != nil {
 			return 0, err
 		}

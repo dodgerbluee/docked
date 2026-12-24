@@ -351,6 +351,10 @@ func (s *Service) heartbeatRun(ctx context.Context, runID int64) func() {
 // unreachable host contributes zero and the run reads as a clean pass over an
 // empty fleet.
 func (s *Service) ScanRunnerContainers(ctx context.Context, rr db.RunnerRow, userID int64) (int, int, error) {
+	return s.scanRunnerContainers(registry.BeginScan(ctx), rr, userID)
+}
+
+func (s *Service) scanRunnerContainers(ctx context.Context, rr db.RunnerRow, userID int64) (int, int, error) {
 	checked, updated := 0, 0
 
 	containers, err := runner.FetchContainers(ctx, rr)
@@ -403,7 +407,13 @@ func (s *Service) ScanRunnerContainers(ctx context.Context, rr db.RunnerRow, use
 		if err != nil {
 			slog.Debug("failed to scan runner container",
 				"runnerId", rr.ID, "containerId", ctr.ID, "error", err)
-			continue
+			// Save the actual deployment even when the registry throttles us.
+			// Otherwise reconciliation drops the old ID and the live replacement
+			// inherits a stale registry result with no pending marker.
+			if !registry.IsRateLimitError(err) {
+				continue
+			}
+			info = &UpdateInfo{InspectDigest: inspectDigest(details)}
 		}
 		// The recovered reference carries the running image's digest; the
 		// inspect document reported nothing usable for a pinned container, so
@@ -520,6 +530,7 @@ func (s *Service) ScanRunnerContainers(ctx context.Context, rr db.RunnerRow, use
 // Optional runnerIDs restrict the scan to specific runners — a request that
 // names one runner must not pay for (or rewrite) the whole fleet.
 func (s *Service) RunDockerHubPull(ctx context.Context, userID int64, runnerIDs ...int64) (int, int, error) {
+	ctx = registry.BeginScan(ctx)
 	previous, err := db.GetContainers(ctx, s.DB, userID)
 	if err != nil {
 		return 0, 0, err
@@ -548,7 +559,7 @@ func (s *Service) RunDockerHubPull(ctx context.Context, userID int64, runnerIDs 
 		if only != nil && !only[rr.ID] {
 			continue
 		}
-		c, u, serr := s.ScanRunnerContainers(ctx, rr, userID)
+		c, u, serr := s.scanRunnerContainers(ctx, rr, userID)
 		if serr != nil {
 			failed = append(failed, serr.Error())
 			continue

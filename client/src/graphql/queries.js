@@ -166,6 +166,7 @@ export const CONTAINERS_QUERY = /* GraphQL */ `
             latestDigest
             hasUpdate
             noDigest
+            registryPending
             latestPublishDate
             lastChecked
           }
@@ -221,6 +222,7 @@ export const CONTAINERS_QUERY = /* GraphQL */ `
               latestDigest
               hasUpdate
               noDigest
+              registryPending
               latestPublishDate
               lastChecked
             }

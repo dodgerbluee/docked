@@ -180,6 +180,7 @@ CREATE TABLE oauth_providers (
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE containers (
+  registry_pending INTEGER NOT NULL DEFAULT 0,
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL,
   source_instance_id INTEGER,

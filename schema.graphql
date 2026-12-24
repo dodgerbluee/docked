@@ -287,6 +287,8 @@ type ImageVersionInfo {
   hasUpdate: Boolean!
   # Container was checked but the registry returned no digest.
   noDigest: Boolean!
+  # No registry result has verified the current deployment yet.
+  registryPending: Boolean!
   latestPublishDate: DateTime
   currentVersionPublishDate: DateTime
   lastChecked: DateTime!

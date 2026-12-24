@@ -922,11 +922,12 @@ func imageInfoFromRow(c *db.ContainerRow) *model.ImageVersionInfo {
 	// Same Node-mirroring computation the containers(hasUpdate:) filter uses,
 	// so the displayed badge and the filter can never disagree.
 	info := &model.ImageVersionInfo{
-		Registry:   registry,
-		Namespace:  namespace,
-		Repository: repository,
-		HasUpdate:  db.ContainerHasUpdate(*c),
-		NoDigest:   c.NoDigest,
+		Registry:        registry,
+		Namespace:       namespace,
+		Repository:      repository,
+		HasUpdate:       db.ContainerHasUpdate(*c),
+		NoDigest:        c.NoDigest,
+		RegistryPending: c.RegistryPending,
 	}
 	if c.Provider.Valid {
 		info.Provider = &c.Provider.String
