@@ -98,15 +98,15 @@ func TestMigrateFreshSchema(t *testing.T) {
 	migrate(t, database)
 	ctx := context.Background()
 
-	if v := schemaVersion(t, database); v != 17 {
-		t.Errorf("schema version = %d, want 17", v)
+	if v := schemaVersion(t, database); v != 18 {
+		t.Errorf("schema version = %d, want 18", v)
 	}
 	var rows int
 	if err := database.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&rows); err != nil {
 		t.Fatal(err)
 	}
-	if rows != 17 {
-		t.Errorf("schema_migrations rows = %d, want 17", rows)
+	if rows != 18 {
+		t.Errorf("schema_migrations rows = %d, want 18", rows)
 	}
 
 	wantTables := []string{
@@ -169,8 +169,8 @@ func TestMigrateFreshSchema(t *testing.T) {
 	if err := Migrate(ctx, database); err != nil {
 		t.Fatalf("second Migrate: %v", err)
 	}
-	if v := schemaVersion(t, database); v != 17 {
-		t.Errorf("schema version after re-run = %d, want 17", v)
+	if v := schemaVersion(t, database); v != 18 {
+		t.Errorf("schema version after re-run = %d, want 18", v)
 	}
 }
 
@@ -371,8 +371,8 @@ func TestMigrateLegacyDatabase(t *testing.T) {
 
 	migrate(t, database)
 
-	if v := schemaVersion(t, database); v != 17 {
-		t.Fatalf("schema version = %d, want 17", v)
+	if v := schemaVersion(t, database); v != 18 {
+		t.Fatalf("schema version = %d, want 18", v)
 	}
 
 	// Migration 5: users rebuilt, row preserved, password_hash now nullable.
@@ -531,8 +531,8 @@ func TestMigrateVersionGate(t *testing.T) {
 
 	migrate(t, database)
 
-	if v := schemaVersion(t, database); v != 17 {
-		t.Fatalf("schema version = %d, want 17", v)
+	if v := schemaVersion(t, database); v != 18 {
+		t.Fatalf("schema version = %d, want 18", v)
 	}
 	// Dedup keeps the highest id per identity: 3+2 rows collapse to 2.
 	var count int
@@ -644,7 +644,7 @@ func TestMigrateMatchesNodeSchemaShape(t *testing.T) {
 		"table:intent_executions", "table:intents", "table:oauth_providers",
 		"table:oauth_states", "table:pending_auth_tokens", "table:registry_image_versions",
 		"table:repository_access_tokens", "table:revoked_tokens", "table:runner_enrollment_tokens",
-		"table:runner_events", "table:runners", "table:schema_migrations",
+		"table:intent_app_versions", "table:runner_events", "table:runners", "table:schema_migrations",
 		"table:settings", "table:source_instances", "table:tracked_app_upgrade_history",
 		"table:tracked_apps", "table:upgrade_history", "table:users",
 	}

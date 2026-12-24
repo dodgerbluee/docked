@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,6 +12,8 @@ import (
 
 	"github.com/dockedapp/backend/internal/db"
 )
+
+var ErrDockerUnavailable = errors.New("Docker is not available on this runner")
 
 // Image operations can be slower than control-plane calls (large image
 // inventories), so they get a longer budget than the 10s control timeout.
@@ -97,6 +100,14 @@ func doRequest(req *http.Request, out any) error {
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		if resp.StatusCode == http.StatusServiceUnavailable {
+			var payload struct {
+				Error string `json:"error"`
+			}
+			if json.Unmarshal(msg, &payload) == nil && payload.Error == ErrDockerUnavailable.Error() {
+				return ErrDockerUnavailable
+			}
+		}
 		return fmt.Errorf("runner %s %s: HTTP %d: %s", req.Method, req.URL.Path, resp.StatusCode, string(msg))
 	}
 	if out != nil {

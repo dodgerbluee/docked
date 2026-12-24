@@ -6,6 +6,8 @@
 import React, { useState, useCallback } from "react";
 import PropTypes from "prop-types";
 import Modal from "../ui/Modal";
+import AppIntentForm from "./AppIntentForm";
+import styles from "./AppIntent.module.css";
 import IntentForm from "./IntentForm";
 
 function CreateIntentModal({
@@ -37,23 +39,45 @@ function CreateIntentModal({
     [onSubmit, onClose]
   );
 
+  const [apps, setApps] = useState(false);
+  if (!isOpen) return null;
+  const showApps = !!initialData?.appPolicy || (!isEditing && apps);
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       title={isEditing ? "Edit Intent" : "Create Intent"}
-      size="lg"
+      size={showApps ? "xl" : "lg"}
       fullScreenMobile
     >
-      <IntentForm
-        initialData={initialData}
-        onSubmit={handleSubmit}
-        onCancel={onClose}
-        isSubmitting={isSubmitting}
-        containers={containers}
-        sourceInstances={sourceInstances}
-        runners={runners}
-      />
+      {!initialData && (
+        <div className={styles.segment}>
+          <button aria-pressed={!showApps} onClick={() => setApps(false)}>
+            Containers
+          </button>
+          <button aria-pressed={showApps} onClick={() => setApps(true)}>
+            Apps
+          </button>
+        </div>
+      )}
+      {showApps ? (
+        <AppIntentForm
+          initialData={initialData}
+          onSubmit={handleSubmit}
+          onCancel={onClose}
+          isSubmitting={isSubmitting}
+        />
+      ) : (
+        <IntentForm
+          initialData={initialData}
+          onSubmit={handleSubmit}
+          onCancel={onClose}
+          isSubmitting={isSubmitting}
+          containers={containers}
+          sourceInstances={sourceInstances}
+          runners={runners}
+        />
+      )}
     </Modal>
   );
 }

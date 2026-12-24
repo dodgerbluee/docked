@@ -2,14 +2,27 @@ import React from "react";
 import { afterEach, beforeEach, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import axios from "axios";
+import { graphqlClient } from "../../graphql/client";
 import AppsPage, { clearAppsPageCache } from "../AppsPage";
 
 vi.mock("axios", () => ({ default: { get: vi.fn() } }));
 vi.mock("../../graphql/client", () => ({
   graphqlClient: {
-    query: () => ({
+    mutation: vi.fn(),
+    query: (_, args) => ({
       toPromise: async () => ({
         data: {
+          previewAppIntent: {
+            items: (args?.policy?.runnerIds || []).flatMap((runnerId) =>
+              data[runnerId].map((a) => ({
+                runnerId,
+                runner: runnerId === 1 ? "media" : "core",
+                name: a.name,
+                status: "eligible",
+                operation: "apply",
+              }))
+            ),
+          },
           runners: [
             { id: "1", name: "media", enabled: true },
             { id: "2", name: "core", enabled: true },
@@ -134,4 +147,35 @@ it("keeps individual SSE operations working", async () => {
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Run/ }));
   await screen.findByText("single output");
   expect(fetch.mock.calls[0][0]).toMatch(/\/1\/apps\/Video\/operations\/apply\/run$/);
+});
+
+it("creates a dry-run app intent from the reviewed runner and app pairs only", async () => {
+  graphqlClient.mutation.mockReturnValue({
+    toPromise: async () => ({ data: { createIntent: { id: "7" } } }),
+  });
+  await enter();
+  fireEvent.click(screen.getByLabelText("Select Video on core"));
+  fireEvent.click(button("Create intent"));
+  fireEvent.change(screen.getByLabelText("Intent name"), { target: { value: "Nightly updates" } });
+  await screen.findByText(/2 eligible/);
+  expect(screen.getByLabelText("Dry run mode")).toBeChecked();
+  fireEvent.click(button("Review intent"));
+  expect(graphqlClient.mutation).not.toHaveBeenCalled();
+  fireEvent.click(button("Create dry-run intent"));
+  await screen.findByText("Created Nightly updates in Intents.");
+  expect(graphqlClient.mutation.mock.calls[0][1].input).toMatchObject({
+    dryRun: true,
+    scheduleType: "SCHEDULED",
+    appPolicy: {
+      scope: "selected",
+      runnerIds: [1, 2],
+      action: "upgrade",
+      updatesOnly: true,
+      apps: [
+        { runnerId: 1, name: "Video" },
+        { runnerId: 2, name: "Video library" },
+      ],
+    },
+  });
+  expect(fetch).not.toHaveBeenCalled();
 });

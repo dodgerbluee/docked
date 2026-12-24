@@ -7,6 +7,7 @@ import (
 )
 
 type IntentExecutionRow struct {
+	AppReport          sql.NullString
 	ID                 int64
 	IntentID           int64
 	UserID             int64
@@ -38,7 +39,7 @@ func GetIntentExecutions(ctx context.Context, database *sql.DB, userID int64, in
 		return nil, 0, fmt.Errorf("count intent executions: %w", err)
 	}
 
-	q := "SELECT ie.id, ie.intent_id, ie.user_id, ie.status, ie.trigger_type, ie.containers_matched, ie.containers_upgraded, ie.containers_failed, ie.containers_skipped, ie.error_message, ie.started_at, ie.completed_at, ie.duration_ms, i.name AS intent_name FROM intent_executions ie LEFT JOIN intents i ON ie.intent_id = i.id WHERE ie.user_id = ?"
+	q := "SELECT ie.id, ie.intent_id, ie.user_id, ie.status, ie.trigger_type, ie.containers_matched, ie.containers_upgraded, ie.containers_failed, ie.containers_skipped, ie.error_message, ie.started_at, ie.completed_at, ie.duration_ms, ie.app_report, i.name AS intent_name FROM intent_executions ie LEFT JOIN intents i ON ie.intent_id = i.id WHERE ie.user_id = ?"
 	args2 := []any{userID}
 	if intentID != nil {
 		q += " AND ie.intent_id = ?"
@@ -58,7 +59,7 @@ func GetIntentExecutions(ctx context.Context, database *sql.DB, userID int64, in
 		var r IntentExecutionRow
 		if err := rows.Scan(&r.ID, &r.IntentID, &r.UserID, &r.Status, &r.TriggerType,
 			&r.ContainersMatched, &r.ContainersUpgraded, &r.ContainersFailed, &r.ContainersSkipped,
-			&r.ErrorMessage, &r.StartedAt, &r.CompletedAt, &r.DurationMs, &r.IntentName); err != nil {
+			&r.ErrorMessage, &r.StartedAt, &r.CompletedAt, &r.DurationMs, &r.AppReport, &r.IntentName); err != nil {
 			return nil, 0, err
 		}
 		result = append(result, r)
@@ -72,13 +73,13 @@ func GetIntentExecutionByID(ctx context.Context, database *sql.DB, id, userID in
 	row := database.QueryRowContext(ctx,
 		`SELECT ie.id, ie.intent_id, ie.user_id, ie.status, ie.trigger_type, ie.containers_matched,
 			ie.containers_upgraded, ie.containers_failed, ie.containers_skipped, ie.error_message,
-			ie.started_at, ie.completed_at, ie.duration_ms, i.name AS intent_name
+			ie.started_at, ie.completed_at, ie.duration_ms, ie.app_report, i.name AS intent_name
 		 FROM intent_executions ie LEFT JOIN intents i ON ie.intent_id = i.id
 		 WHERE ie.id = ? AND ie.user_id = ?`, id, userID)
 	var r IntentExecutionRow
 	if err := row.Scan(&r.ID, &r.IntentID, &r.UserID, &r.Status, &r.TriggerType,
 		&r.ContainersMatched, &r.ContainersUpgraded, &r.ContainersFailed, &r.ContainersSkipped,
-		&r.ErrorMessage, &r.StartedAt, &r.CompletedAt, &r.DurationMs, &r.IntentName); err != nil {
+		&r.ErrorMessage, &r.StartedAt, &r.CompletedAt, &r.DurationMs, &r.AppReport, &r.IntentName); err != nil {
 		if err == sql.ErrNoRows {
 			return nil, nil
 		}
@@ -93,7 +94,7 @@ func GetIntentLastExecution(ctx context.Context, database *sql.DB, intentID, use
 	row := database.QueryRowContext(ctx,
 		`SELECT ie.id, ie.intent_id, ie.user_id, ie.status, ie.trigger_type, ie.containers_matched,
 			ie.containers_upgraded, ie.containers_failed, ie.containers_skipped, ie.error_message,
-			ie.started_at, ie.completed_at, ie.duration_ms, i2.name AS intent_name
+			ie.started_at, ie.completed_at, ie.duration_ms, ie.app_report, i2.name AS intent_name
 		 FROM intents i
 		 JOIN intent_executions ie ON ie.id = i.last_execution_id
 		 LEFT JOIN intents i2 ON ie.intent_id = i2.id
@@ -101,7 +102,7 @@ func GetIntentLastExecution(ctx context.Context, database *sql.DB, intentID, use
 	var r IntentExecutionRow
 	if err := row.Scan(&r.ID, &r.IntentID, &r.UserID, &r.Status, &r.TriggerType,
 		&r.ContainersMatched, &r.ContainersUpgraded, &r.ContainersFailed, &r.ContainersSkipped,
-		&r.ErrorMessage, &r.StartedAt, &r.CompletedAt, &r.DurationMs, &r.IntentName); err != nil {
+		&r.ErrorMessage, &r.StartedAt, &r.CompletedAt, &r.DurationMs, &r.AppReport, &r.IntentName); err != nil {
 		if err == sql.ErrNoRows {
 			return nil, nil
 		}

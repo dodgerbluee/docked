@@ -40,6 +40,9 @@ func (r *Resolver) mergeLiveRunnerContainers(ctx context.Context, uid int64, row
 	reached := make(map[int64]bool)
 	var wg sync.WaitGroup
 	for _, rr := range runners {
+		if !rr.CanQueryDocker() {
+			continue
+		}
 		wg.Add(1)
 		go func(rr db.RunnerRow) {
 			defer wg.Done()
@@ -104,6 +107,9 @@ func (r *Resolver) liveRunnerContainerByDockerID(ctx context.Context, uid int64,
 		return nil
 	}
 	for _, rr := range runners {
+		if !rr.CanQueryDocker() {
+			continue
+		}
 		if row := r.liveRunnerContainer(ctx, uid, rr.ID, dockerID); row != nil {
 			return row
 		}
@@ -121,7 +127,7 @@ func (r *Resolver) runnerContainersForRunner(ctx context.Context, uid, rid int64
 		return nil, err
 	}
 	rr, err := db.GetRunnerByID(ctx, r.DB, rid, uid)
-	if err != nil || rr == nil || !rr.Enabled {
+	if err != nil || rr == nil || !rr.CanQueryDocker() {
 		return rows, nil
 	}
 	ctrs, err := runner.FetchContainers(ctx, *rr)
@@ -159,7 +165,7 @@ func (r *Resolver) runnerContainerToRow(ctx context.Context, uid int64, rr db.Ru
 // nil when the runner is unreachable or the container is not on it.
 func (r *Resolver) liveRunnerContainer(ctx context.Context, uid int64, runnerID int64, dockerContainerID string) *db.ContainerRow {
 	rr, err := db.GetRunnerByID(ctx, r.DB, runnerID, uid)
-	if err != nil || rr == nil {
+	if err != nil || rr == nil || !rr.CanQueryDocker() {
 		return nil
 	}
 	ctrs, err := runner.FetchContainers(ctx, *rr)

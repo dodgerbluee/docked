@@ -382,6 +382,7 @@ type TrackedAppUpgradeRecord {
 #   - scheduleCron uses the intent's scheduleTimezone (IANA), defaults to server TZ
 
 type Intent {
+  appPolicy: JSON
   id: ID!
   name: String!
   description: String
@@ -436,6 +437,7 @@ type IntentPreviewContainer {
 }
 
 type IntentPreview {
+  appReport: JSON
   intentId: ID!
   currentMatches: [IntentPreviewContainer!]!
   excludedContainers: [IntentPreviewContainer!]!
@@ -443,6 +445,7 @@ type IntentPreview {
 }
 
 type IntentExecution {
+  appReport: JSON
   id: ID!
   intentId: ID!
   intent: Intent
@@ -920,6 +923,7 @@ input UpdateTrackedAppInput {
 }
 
 input CreateIntentInput {
+  appPolicy: JSON
   name: String!
   description: String
   enabled: Boolean
@@ -941,6 +945,7 @@ input CreateIntentInput {
 }
 
 input UpdateIntentInput {
+  appPolicy: JSON
   name: String
   description: String
   enabled: Boolean
@@ -1125,6 +1130,7 @@ type Query {
   intentExecution(id: ID!): IntentExecution
 
   # Preview which containers an intent would match (dry-run, no side effects)
+  previewAppIntent(policy: JSON!): JSON!
   previewIntent(id: ID!): IntentPreview!
 
   # ── Batch System ──────────────────────────────────────────────────────────

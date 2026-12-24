@@ -1047,3 +1047,22 @@ func migrateTrackedAppsNullSafeUnique(ctx context.Context, tx *sql.Tx) error {
 	slog.Info("migrate 17: tracked_apps deduplicated", "before", before, "after", after)
 	return nil
 }
+
+// App policies are optional. A NULL policy always identifies a container intent.
+func migrateAppIntents(ctx context.Context, tx *sql.Tx) error {
+	for table, col := range map[string]string{"intents": "app_policy", "intent_executions": "app_report"} {
+		ok, err := txTableExists(ctx, tx, table)
+		if err != nil {
+			return err
+		}
+		if ok {
+			if err := txAddColumn(ctx, tx, table, col, "TEXT"); err != nil {
+				return err
+			}
+		}
+	}
+	_, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS intent_app_versions (
+ intent_id INTEGER NOT NULL, runner_id INTEGER NOT NULL, app TEXT NOT NULL, dry_run INTEGER NOT NULL,
+ version TEXT NOT NULL, PRIMARY KEY(intent_id,runner_id,app,dry_run))`)
+	return err
+}

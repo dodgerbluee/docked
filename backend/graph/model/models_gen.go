@@ -162,6 +162,7 @@ type CreateDiscordWebhookInput struct {
 }
 
 type CreateIntentInput struct {
+	AppPolicy          JSON               `json:"appPolicy,omitempty"`
 	Name               string             `json:"name"`
 	Description        *string            `json:"description,omitempty"`
 	Enabled            *bool              `json:"enabled,omitempty"`
@@ -313,6 +314,7 @@ type InstanceAdminTokenResult struct {
 }
 
 type Intent struct {
+	AppPolicy          JSON                       `json:"appPolicy,omitempty"`
 	ID                 string                     `json:"id"`
 	Name               string                     `json:"name"`
 	Description        *string                    `json:"description,omitempty"`
@@ -340,6 +342,7 @@ type Intent struct {
 }
 
 type IntentExecution struct {
+	AppReport          JSON                                `json:"appReport,omitempty"`
 	ID                 string                              `json:"id"`
 	IntentID           string                              `json:"intentId"`
 	Intent             *Intent                             `json:"intent,omitempty"`
@@ -393,6 +396,7 @@ type IntentExecutionContainerConnection struct {
 }
 
 type IntentPreview struct {
+	AppReport            JSON                      `json:"appReport,omitempty"`
 	IntentID             string                    `json:"intentId"`
 	CurrentMatches       []*IntentPreviewContainer `json:"currentMatches"`
 	ExcludedContainers   []*IntentPreviewContainer `json:"excludedContainers"`
@@ -718,6 +722,7 @@ type UpdateDiscordWebhookInput struct {
 }
 
 type UpdateIntentInput struct {
+	AppPolicy          JSON                `json:"appPolicy,omitempty"`
 	Name               *string             `json:"name,omitempty"`
 	Description        *string             `json:"description,omitempty"`
 	Enabled            *bool               `json:"enabled,omitempty"`

@@ -30,11 +30,12 @@ func TokenFingerprint(token string) string {
 // the registry protocol via go-containerregistry (what the crane binary wraps),
 // replacing the old crane/skopeo shell-out.
 type DockerHubProvider struct {
+	fetch func(context.Context, string, ...remote.Option) (*string, error)
 	cache *DigestCache
 }
 
 func NewDockerHubProvider(cache *DigestCache) *DockerHubProvider {
-	return &DockerHubProvider{cache: cache}
+	return &DockerHubProvider{cache: cache, fetch: fetchIndexDigest}
 }
 
 func (p *DockerHubProvider) Name() string { return "dockerhub" }
@@ -92,13 +93,18 @@ func (p *DockerHubProvider) GetLatestDigest(ctx context.Context, imageRepo, tag 
 		return nil, nil
 	}
 
-	digest, err := fetchIndexDigest(ctx, normalized+":"+cleanedTag, remote.WithAuthFromKeychain(authn.DefaultKeychain))
+	digest, err := p.fetch(ctx, normalized+":"+cleanedTag, remote.WithAuthFromKeychain(authn.DefaultKeychain))
 	if err != nil {
 		if IsRateLimitError(err) {
 			return nil, err
 		}
 		var hsErr *HTTPStatusError
-		if errors.As(err, &hsErr) && hsErr.StatusCode == http.StatusNotFound {
+		if errors.As(err, &hsErr) && (hsErr.StatusCode == http.StatusUnauthorized || hsErr.StatusCode == http.StatusForbidden) {
+			// Private, local and missing repositories can all produce a Hub challenge.
+			// Cache only for this reference, allowing credentials to recover shortly.
+			p.cache.setTTL(cacheKey, nil, 30*time.Minute)
+			slog.Warn("Docker Hub denied image access; retrying in 30 minutes", "repo", imageRepo, "tag", cleanedTag, "status", hsErr.StatusCode)
+		} else if errors.As(err, &hsErr) && hsErr.StatusCode == http.StatusNotFound {
 			slog.Debug("image not found in registry", "repo", imageRepo, "tag", cleanedTag)
 		} else {
 			slog.Error("error fetching dockerhub digest", "repo", imageRepo, "tag", cleanedTag, "error", err)

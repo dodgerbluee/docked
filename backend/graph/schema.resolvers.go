@@ -649,7 +649,7 @@ func (r *mutationResolver) PullContainers(ctx context.Context, runnerID *string)
 		if err != nil || runnerRow == nil {
 			return nil, fmt.Errorf("runner not found")
 		}
-		if runnerRow.DockerEnabled.Int64 != 1 {
+		if runnerRow.DockerEnabled.Int64 != 1 || !runnerRow.CanQueryDocker() {
 			return nil, fmt.Errorf("docker is not enabled for runner %q", runnerRow.Name)
 		}
 		scopedRunner = &rid
@@ -701,7 +701,7 @@ func (r *mutationResolver) StartContainer(ctx context.Context, containerID strin
 	if err != nil {
 		return nil, err
 	}
-	if rr == nil || !rr.Enabled {
+	if rr == nil || !rr.CanQueryDocker() {
 		return nil, fmt.Errorf("runner unavailable")
 	}
 	containers, err := runnerclient.FetchContainers(ctx, *rr)
@@ -1773,6 +1773,33 @@ func (r *mutationResolver) CreateIntent(ctx context.Context, input model.CreateI
 		seqDelay = *input.SequentialDelaySec
 	}
 
+	if input.AppPolicy != nil {
+		if strings.TrimSpace(input.Name) == "" {
+			return nil, fmt.Errorf("enter an intent name")
+		}
+		kind := dbEnumValue(string(input.ScheduleType))
+		cron := ""
+		if input.ScheduleCron != nil {
+			cron = *input.ScheduleCron
+		}
+		raw, err := r.appPolicyJSON(ctx, uid, input.AppPolicy, kind, cron, input.MatchContainers, input.MatchImages, input.MatchSources, input.MatchStacks, input.MatchRegistries, input.ExcludeContainers, input.ExcludeImages, input.ExcludeStacks, input.ExcludeRegistries)
+		if err != nil {
+			return nil, err
+		}
+		result, err := r.DB.ExecContext(ctx, `INSERT INTO intents(user_id,name,description,enabled,app_policy,schedule_type,schedule_cron,schedule_timezone,max_concurrent,dry_run,sequential_delay_sec,last_evaluated_at,match_containers) VALUES(?,?,?,?,?,?,?,?,1,?,0,CURRENT_TIMESTAMP,'[]')`, uid, input.Name, input.Description, enabled, raw, kind, input.ScheduleCron, tz, input.DryRun == nil || dryRun)
+		if err != nil {
+			return nil, err
+		}
+		id, err := result.LastInsertId()
+		if err != nil {
+			return nil, err
+		}
+		row, err := db.GetIntentByID(ctx, r.DB, id, uid)
+		if err != nil || row == nil {
+			return nil, fmt.Errorf("cannot load saved intent")
+		}
+		return intentToModel(row), nil
+	}
 	id, err := db.CreateIntent(ctx, r.DB, uid, input.Name, input.Description, enabled,
 		input.MatchContainers, input.MatchImages, input.MatchSources, input.MatchStacks, input.MatchRegistries,
 		input.ExcludeContainers, input.ExcludeImages, input.ExcludeStacks, input.ExcludeRegistries,
@@ -1809,6 +1836,42 @@ func (r *mutationResolver) UpdateIntent(ctx context.Context, id string, input mo
 	setClauses := []string{}
 	args := []any{}
 
+	current, err := db.GetIntentByID(ctx, r.DB, iid, uid)
+	if err != nil || current == nil {
+		return nil, fmt.Errorf("intent not found")
+	}
+	if !current.AppPolicy.Valid && input.AppPolicy != nil {
+		return nil, fmt.Errorf("cannot convert container intent")
+	}
+	if current.AppPolicy.Valid {
+		if input.Name != nil && strings.TrimSpace(*input.Name) == "" {
+			return nil, fmt.Errorf("enter an intent name")
+		}
+		kind, cron := current.ScheduleType, current.ScheduleCron.String
+		if input.ScheduleType != nil {
+			kind = dbEnumValue(string(*input.ScheduleType))
+		}
+		if input.ScheduleCron != nil {
+			cron = *input.ScheduleCron
+		}
+		for _, v := range [][]string{input.MatchContainers, input.MatchImages, input.MatchSources, input.MatchStacks, input.MatchRegistries, input.ExcludeContainers, input.ExcludeImages, input.ExcludeStacks, input.ExcludeRegistries} {
+			if v != nil {
+				return nil, fmt.Errorf("app intents cannot include container filters")
+			}
+		}
+		if input.AppPolicy != nil || input.ScheduleType != nil || input.ScheduleCron != nil || input.ScheduleTimezone != nil || (input.Enabled != nil && *input.Enabled) {
+			policy := input.AppPolicy
+			if policy == nil {
+				policy = intentJSON(current.AppPolicy)
+			}
+			raw, err := r.appPolicyJSON(ctx, uid, policy, kind, cron)
+			if err != nil {
+				return nil, err
+			}
+			setClauses = append(setClauses, "app_policy = ?", "last_evaluated_at = CURRENT_TIMESTAMP")
+			args = append(args, raw)
+		}
+	}
 	if input.Name != nil {
 		setClauses = append(setClauses, "name = ?")
 		args = append(args, *input.Name)
@@ -3037,6 +3100,9 @@ func (r *queryResolver) UnusedImages(ctx context.Context) ([]*model.DockerImage,
 	perSource := make([][]*model.DockerImage, len(runners))
 	var wg sync.WaitGroup
 	for j, rr := range runners {
+		if !rr.CanQueryDocker() {
+			continue
+		}
 		wg.Add(1)
 		go func(j int, rr db.RunnerRow) {
 			defer wg.Done()
@@ -3284,6 +3350,19 @@ func (r *queryResolver) IntentExecution(ctx context.Context, id string) (*model.
 	return intentExecutionToModel(*row), nil
 }
 
+// PreviewAppIntent is the resolver for the previewAppIntent field.
+func (r *queryResolver) PreviewAppIntent(ctx context.Context, policy model.JSON) (model.JSON, error) {
+	uid, err := requireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(policy)
+	if err != nil {
+		return nil, err
+	}
+	return r.previewApps(ctx, uid, string(data))
+}
+
 // PreviewIntent is the resolver for the previewIntent field.
 // DB-sourced parity with Node's getIntentPreviewHandler: currentMatches are
 // inclusion matches without exclusions (regardless of update status),
@@ -3303,6 +3382,13 @@ func (r *queryResolver) PreviewIntent(ctx context.Context, id string) (*model.In
 		return nil, fmt.Errorf("intent not found")
 	}
 
+	if intent.AppPolicy.Valid {
+		report, err := r.previewApps(ctx, uid, intent.AppPolicy.String)
+		if err != nil {
+			return nil, err
+		}
+		return &model.IntentPreview{IntentID: id, AppReport: report}, nil
+	}
 	// Node parity: preview is served with LIVE runner containers (not just
 	// the persisted containers table), inclusion matches that hit an
 	// exclusion criterion are tracked separately.

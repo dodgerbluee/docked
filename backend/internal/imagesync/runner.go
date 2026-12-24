@@ -103,7 +103,8 @@ type Service struct {
 	// OnScanComplete mirrors Node's BatchManager post-scan hook: after a
 	// batch job completes and found updates, evaluate immediate intents.
 	// Wired by main.go to the intents evaluator.
-	OnScanComplete func(ctx context.Context, userID int64, itemsUpdated int)
+	OnAppScanComplete func(context.Context, int64, int)
+	OnScanComplete    func(ctx context.Context, userID int64, itemsUpdated int)
 
 	// OnBatchRun reports every batch run this service finalizes so the GraphQL
 	// layer can fan it out to the batchJobProgress / operationProgress
@@ -541,7 +542,7 @@ func (s *Service) RunDockerHubPull(ctx context.Context, userID int64, runnerIDs 
 	var failed []string
 	scanned := 0
 	for _, rr := range runners {
-		if rr.DockerEnabled.Int64 != 1 {
+		if rr.DockerEnabled.Int64 != 1 || !rr.CanQueryDocker() {
 			continue
 		}
 		if only != nil && !only[rr.ID] {

@@ -54,9 +54,12 @@ func (c *DigestCache) Get(key string) (*DigestResult, bool) {
 }
 
 func (c *DigestCache) Set(key string, result *DigestResult) {
+	c.setTTL(key, result, c.ttl)
+}
+func (c *DigestCache) setTTL(key string, result *DigestResult, ttl time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.items[key] = cacheEntry{result: result, expiresAt: time.Now().Add(c.ttl)}
+	c.items[key] = cacheEntry{result: result, expiresAt: time.Now().Add(ttl)}
 	if len(c.items) >= sweepThreshold {
 		c.sweepLocked(time.Now())
 	}

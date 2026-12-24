@@ -12,6 +12,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/dockedapp/backend/internal/appops"
 	"io"
 	"log/slog"
 	"net/http"
@@ -151,7 +152,7 @@ func RunnerApps(database *sql.DB) http.HandlerFunc {
 			return
 		}
 		apps := runnerList(data, "apps")
-		annotateAppActions(apps)
+		appops.Annotate(apps)
 		runnerOK(w, http.StatusOK, map[string]any{
 			"apps": enrichWithVersions(r.Context(), apps),
 		})

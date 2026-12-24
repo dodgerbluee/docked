@@ -7,6 +7,7 @@ import React, { useState, useCallback } from "react";
 import PropTypes from "prop-types";
 import { Zap } from "lucide-react";
 import { useIntents } from "../hooks/useIntents";
+import AppIntentCard from "../components/intents/AppIntentCard";
 import IntentCard from "../components/intents/IntentCard";
 import CreateIntentModal from "../components/intents/CreateIntentModal";
 import IntentDetailModal from "../components/intents/IntentDetailModal";
@@ -34,6 +35,7 @@ function IntentsPage({ containers = [], sourceInstances = [], runners = [] }) {
     handleModalSuccess,
     handleExecuteIntent,
     handleDryRunIntent,
+    fetchExecutions,
     fetchExecutionDetail,
     setEditingIntentData,
     setShowCreateModal,
@@ -132,8 +134,8 @@ function IntentsPage({ containers = [], sourceInstances = [], runners = [] }) {
       </div>
 
       <p className={styles.sectionDescription}>
-        Intents let you define automated upgrade policies for your containers. When a new image is
-        available, matching containers can be upgraded automatically on a schedule or on-demand.
+        Automate container upgrades and app actions on a schedule, when updates appear, or on
+        demand.
       </p>
 
       {/* Error/Success messages */}
@@ -156,17 +158,30 @@ function IntentsPage({ containers = [], sourceInstances = [], runners = [] }) {
         <LoadingSpinner />
       ) : (
         <div className={styles.grid}>
-          {intents.map((intent) => (
-            <IntentCard
-              key={intent.id}
-              intent={intent}
-              onToggle={handleToggleIntent}
-              onExecute={handleExecuteIntent}
-              onDryRun={handleDryRun}
-              onViewHistory={handleViewHistory}
-              onViewDetails={handleViewDetails}
-            />
-          ))}
+          {intents.map((intent) =>
+            intent.appPolicy ? (
+              <AppIntentCard
+                key={intent.id}
+                intent={intent}
+                onToggle={handleToggleIntent}
+                onExecute={handleExecuteIntent}
+                onEdit={handleEditIntent}
+                onDelete={handleDeleteIntent}
+                onDryRun={handleDryRunIntent}
+                fetchExecutions={fetchExecutions}
+              />
+            ) : (
+              <IntentCard
+                key={intent.id}
+                intent={intent}
+                onToggle={handleToggleIntent}
+                onExecute={handleExecuteIntent}
+                onDryRun={handleDryRun}
+                onViewHistory={handleViewHistory}
+                onViewDetails={handleViewDetails}
+              />
+            )
+          )}
           {/* Add card — always visible when under the limit */}
           {canCreateMore && (
             <button

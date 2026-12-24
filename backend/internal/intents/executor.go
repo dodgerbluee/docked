@@ -134,7 +134,11 @@ func (e *Executor) ExecuteIntent(ctx context.Context, intent *db.IntentRow, user
 	}
 
 	// Step 1: match containers (live runner + DB).
-	out, err := FindMatchingContainers(ctx, e.DB, intent, userID, true, false)
+	var out *MatchOutcome
+	var err error
+	if !intent.AppPolicy.Valid {
+		out, err = FindMatchingContainers(ctx, e.DB, intent, userID, true, false)
+	}
 	if err != nil {
 		return failExec(err)
 	}
@@ -158,6 +162,13 @@ func (e *Executor) ExecuteIntent(ctx context.Context, intent *db.IntentRow, user
 		}
 	}
 
+	if intent.AppPolicy.Valid {
+		summary, err := e.executeApps(ctx, intent, userID, execID, triggerType, isDryRun, opts, start)
+		if err != nil {
+			return failExec(err)
+		}
+		return summary, nil
+	}
 	// No matches — complete immediately.
 	if len(out.Matched) == 0 {
 		if err := db.UpdateIntentExecution(ctx, e.DB, execID, "completed", 0, 0, 0, 0, nil); err != nil {
