@@ -1,5 +1,8 @@
 import React, { useState } from "react";
 import PropTypes from "prop-types";
+import CreateIntentModal from "../intents/CreateIntentModal";
+import { graphqlClient } from "../../graphql/client";
+import { CREATE_INTENT_MUTATION } from "../../graphql/queries";
 import AppCard from "./AppCard";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
@@ -39,6 +42,8 @@ function signature(rows) {
 export default function BulkAppGrid({ items, runningKeys, onRun, refreshing }) {
   const [action, setAction] = useState("upgrade");
   const [excluded, setExcluded] = useState(new Set());
+  const [draft, setDraft] = useState(null);
+  const [saved, setSaved] = useState("");
   const [review, setReview] = useState(null);
   const rows = items.map((item) => resolveCard(item, action, runningKeys, excluded));
   const eligible = rows.filter((row) => !row.reason);
@@ -98,6 +103,30 @@ export default function BulkAppGrid({ items, runningKeys, onRun, refreshing }) {
         </span>
         <Button
           size="sm"
+          variant="outline"
+          disabled={!count || refreshing || count > 500}
+          onClick={() => {
+            const apps = selected.map(({ runner, app }) => ({
+              runnerId: Number(runner.id),
+              name: app.name,
+            }));
+            setSaved("");
+            setDraft({
+              appPolicy: {
+                action,
+                scope: "selected",
+                apps,
+                runnerIds: [...new Set(apps.map((a) => a.runnerId))],
+                exclude: [],
+                updatesOnly: action === "upgrade",
+              },
+            });
+          }}
+        >
+          Create intent
+        </Button>
+        <Button
+          size="sm"
           disabled={!count || refreshing || count > 500}
           onClick={() => setReview({ selected, skipped: rows.filter((row) => !row.selected) })}
         >
@@ -105,6 +134,23 @@ export default function BulkAppGrid({ items, runningKeys, onRun, refreshing }) {
         </Button>
         {count > 500 && <span role="alert">Select up to 500 apps at a time.</span>}
       </div>
+      {saved && <p role="status">Created {saved} in Intents.</p>}
+      {draft && (
+        <CreateIntentModal
+          isOpen
+          initialData={draft}
+          onClose={() => setDraft(null)}
+          onSubmit={async (input) => {
+            const { error, data } = await graphqlClient
+              .mutation(CREATE_INTENT_MUTATION, { input })
+              .toPromise();
+            if (error || !data?.createIntent)
+              return { success: false, error: error?.message || "Unable to save intent" };
+            setSaved(input.name);
+            return { success: true };
+          }}
+        />
+      )}
       {!rows.length && (
         <p className={styles.emptyStateText}>No apps with pending updates match these filters.</p>
       )}

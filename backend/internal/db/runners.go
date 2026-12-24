@@ -302,3 +302,10 @@ func APIKeysEqual(a, b string) bool {
 	copy(padB, bufB)
 	return subtle.ConstantTimeCompare(padA, padB) == 1
 }
+
+// CanQueryDocker preserves legacy runners that have never reported a
+// capability. A negative heartbeat takes effect before the next version poll.
+// App operations and health checks do not require a Docker daemon.
+func (r RunnerRow) CanQueryDocker() bool {
+	return r.Enabled && (!r.DockerEnabled.Valid || r.DockerEnabled.Int64 == 1) && r.DockerStatus.String != "unavailable"
+}

@@ -10,6 +10,7 @@ import (
 
 // IntentRow is a row from the intents table.
 type IntentRow struct {
+	AppPolicy          sql.NullString
 	ID                 int64
 	UserID             int64
 	Name               string
@@ -39,7 +40,7 @@ const intentCols = `id, user_id, name, description, enabled,
 	match_containers, match_images, match_sources, match_stacks, match_registries,
 	exclude_containers, exclude_images, exclude_stacks, exclude_registries,
 	schedule_type, schedule_cron, schedule_timezone,
-	max_concurrent, dry_run, sequential_delay_sec, last_evaluated_at, created_at, updated_at`
+	max_concurrent, dry_run, sequential_delay_sec, last_evaluated_at, created_at, updated_at, app_policy`
 
 func scanIntent(row interface{ Scan(...any) error }) (IntentRow, error) {
 	var r IntentRow
@@ -48,7 +49,7 @@ func scanIntent(row interface{ Scan(...any) error }) (IntentRow, error) {
 		&r.ExcludeContainers, &r.ExcludeImages, &r.ExcludeStacks, &r.ExcludeRegistries,
 		&r.ScheduleType, &r.ScheduleCron, &r.ScheduleTimezone,
 		&r.MaxConcurrent, &r.DryRun, &r.SequentialDelaySec, &r.LastEvaluatedAt,
-		&r.CreatedAt, &r.UpdatedAt)
+		&r.CreatedAt, &r.UpdatedAt, &r.AppPolicy)
 	return r, err
 }
 
@@ -136,6 +137,9 @@ func DeleteIntent(ctx context.Context, database *sql.DB, id, userID int64) error
 		return fmt.Errorf("delete intent: %w", err)
 	}
 	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM intent_app_versions WHERE intent_id IN (SELECT id FROM intents WHERE id=? AND user_id=?)`, id, userID); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM intent_execution_containers
 		 WHERE execution_id IN (SELECT id FROM intent_executions WHERE intent_id = ? AND user_id = ?)`,

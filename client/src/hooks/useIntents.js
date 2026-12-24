@@ -359,6 +359,7 @@ export function useIntents(isAuthenticated, authToken) {
           executions: (result.data.intentExecutions.items || []).map((row) => ({
             id: row.id,
             intentId: row.intentId,
+            appReport: row.appReport,
             status: row.status?.toLowerCase(),
             triggerType: row.triggerType?.toLowerCase(),
             containersMatched: row.containersMatched,
@@ -413,6 +414,7 @@ export function useIntents(isAuthenticated, authToken) {
           executions: (result.data.intentExecutions.items || []).map((row) => ({
             id: row.id,
             intentId: row.intentId,
+            appReport: row.appReport,
             status: row.status?.toLowerCase(),
             triggerType: row.triggerType?.toLowerCase(),
             containersMatched: row.containersMatched,

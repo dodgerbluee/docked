@@ -146,6 +146,12 @@ func (ev *Evaluator) evaluateUserScheduledIntents(ctx context.Context, userID in
 // EvaluateImmediateIntents fires immediate intents after a scan detected
 // updates (Node's BatchManager post-scan hook).
 func (ev *Evaluator) EvaluateImmediateIntents(ctx context.Context, userID int64, itemsUpdated int) {
+	ev.evaluateImmediate(ctx, userID, itemsUpdated, false)
+}
+func (ev *Evaluator) EvaluateImmediateApps(ctx context.Context, userID int64, itemsUpdated int) {
+	ev.evaluateImmediate(ctx, userID, itemsUpdated, true)
+}
+func (ev *Evaluator) evaluateImmediate(ctx context.Context, userID int64, itemsUpdated int, apps bool) {
 	if itemsUpdated <= 0 {
 		return
 	}
@@ -159,7 +165,7 @@ func (ev *Evaluator) EvaluateImmediateIntents(ctx context.Context, userID int64,
 	}
 	for i := range intents {
 		intent := intents[i]
-		if intent.ScheduleType != "immediate" {
+		if intent.ScheduleType != "immediate" || intent.AppPolicy.Valid != apps {
 			continue
 		}
 		if ev.inProgressSet(intent.ID) {

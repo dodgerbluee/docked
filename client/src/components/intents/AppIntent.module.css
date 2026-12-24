@@ -1,0 +1,132 @@
+.editor,
+.fields,
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  align-items: start;
+}
+.fields,
+.preview,
+.result,
+.choices {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.fields label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.fields label:has(select),
+.fields label:has(input:not([type])) {
+  flex-direction: column;
+  align-items: stretch;
+  font-weight: 600;
+}
+.fields input:not([type]),
+.fields select,
+.preview,
+.choices,
+.segment {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  padding: 10px;
+  color: inherit;
+  min-width: 0;
+}
+.fields input[type="checkbox"] {
+  accent-color: var(--dodger-blue);
+  flex-shrink: 0;
+}
+.segment,
+.buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.segment {
+  padding: 4px;
+  margin-bottom: 12px;
+}
+.fields .segment {
+  margin: 0;
+}
+.segment button {
+  flex: 1;
+  border: 0;
+  padding: 9px;
+  color: inherit;
+  background: transparent;
+  text-transform: capitalize;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.segment button[aria-pressed="true"] {
+  background: var(--dodger-blue);
+  color: white;
+}
+.buttons {
+  justify-content: flex-end;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+}
+.choices {
+  display: grid;
+  gap: 8px;
+  max-height: 135px;
+  overflow: auto;
+}
+.preview {
+  padding: 16px;
+  position: sticky;
+  top: 0;
+  min-height: 150px;
+}
+.list {
+  max-height: 46vh;
+  overflow: auto;
+  gap: 0;
+}
+.result {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border-color);
+}
+.result small {
+  grid-column: 1/-1;
+  color: var(--text-secondary);
+}
+.result span {
+  font-weight: 600;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+.result span[data-status="eligible"],
+.result span[data-status="completed"] {
+  color: var(--success, #169463);
+}
+.result span[data-status="failed"] {
+  color: var(--error, #d34d48);
+}
+@media (max-width: 720px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .preview {
+    position: static;
+  }
+  .buttons button {
+    flex: auto;
+  }
+}

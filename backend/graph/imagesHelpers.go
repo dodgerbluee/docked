@@ -2,6 +2,7 @@ package graph
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -81,12 +82,12 @@ func (r *mutationResolver) deleteOneImage(
 func (r *queryResolver) unusedFromRunner(ctx context.Context, rr db.RunnerRow) []*model.DockerImage {
 	images, err := runner.GetImages(ctx, rr)
 	if err != nil {
-		slog.Error("unused images: runner image list failed", "runner", rr.URL, "error", err)
+		r.unusedListError(ctx, rr, "image", err)
 		return nil
 	}
 	imageIDs, err := runner.FetchContainerImageIDs(ctx, rr)
 	if err != nil {
-		slog.Error("unused images: runner container list failed", "runner", rr.URL, "error", err)
+		r.unusedListError(ctx, rr, "container", err)
 		return nil
 	}
 
@@ -130,4 +131,16 @@ func (r *queryResolver) unusedFromRunner(ctx context.Context, rr db.RunnerRow) [
 		})
 	}
 	return out
+}
+
+// A fresh runner response can precede the next heartbeat. Only the explicit
+// Docker capability error is authoritative, never a generic 503 or timeout.
+func (r *queryResolver) unusedListError(ctx context.Context, rr db.RunnerRow, kind string, err error) {
+	if errors.Is(err, runner.ErrDockerUnavailable) {
+		if _, writeErr := db.UpdateRunnerDockerStatus(ctx, r.DB, rr.ID, "unavailable"); writeErr != nil {
+			slog.Warn("could not record unavailable Docker status", "runner", rr.Name, "error", writeErr)
+		}
+		return
+	}
+	slog.Error("unused images: runner "+kind+" list failed", "runner", rr.URL, "error", err)
 }

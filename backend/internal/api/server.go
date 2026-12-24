@@ -193,6 +193,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 	resolver.Intents = intentEval
 	if syncSvc != nil {
 		syncSvc.OnScanComplete = intentEval.EvaluateImmediateIntents
+		syncSvc.OnAppScanComplete = intentEval.EvaluateImmediateApps
 		// Every batch run this service finalizes (manual sync, cron sync,
 		// tracked-apps check, app-version scan) is published to the
 		// batchJobProgress / operationProgress subscribers. The client's

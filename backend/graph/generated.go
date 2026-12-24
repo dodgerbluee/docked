@@ -250,6 +250,7 @@ type ComplexityRoot struct {
 	}
 
 	Intent struct {
+		AppPolicy          func(childComplexity int) int
 		CreatedAt          func(childComplexity int) int
 		Description        func(childComplexity int) int
 		DryRun             func(childComplexity int) int
@@ -277,6 +278,7 @@ type ComplexityRoot struct {
 	}
 
 	IntentExecution struct {
+		AppReport          func(childComplexity int) int
 		CompletedAt        func(childComplexity int) int
 		Containers         func(childComplexity int, first *int, after *string) int
 		ContainersFailed   func(childComplexity int) int
@@ -328,6 +330,7 @@ type ComplexityRoot struct {
 	}
 
 	IntentPreview struct {
+		AppReport            func(childComplexity int) int
 		CurrentMatches       func(childComplexity int) int
 		ExcludedContainers   func(childComplexity int) int
 		IntentID             func(childComplexity int) int
@@ -493,6 +496,7 @@ type ComplexityRoot struct {
 		Me                            func(childComplexity int) int
 		OauthProviders                func(childComplexity int) int
 		Operation                     func(childComplexity int, id string) int
+		PreviewAppIntent              func(childComplexity int, policy model.JSON) int
 		PreviewIntent                 func(childComplexity int, id string) int
 		RegistrationCodeRequired      func(childComplexity int) int
 		RegistrationCodeStatus        func(childComplexity int) int
@@ -951,6 +955,7 @@ type QueryResolver interface {
 	Intent(ctx context.Context, id string) (*model.Intent, error)
 	IntentExecutions(ctx context.Context, intentID *string, first *int, after *string) (*model.IntentExecutionConnection, error)
 	IntentExecution(ctx context.Context, id string) (*model.IntentExecution, error)
+	PreviewAppIntent(ctx context.Context, policy model.JSON) (model.JSON, error)
 	PreviewIntent(ctx context.Context, id string) (*model.IntentPreview, error)
 	BatchConfigs(ctx context.Context) ([]*model.BatchConfig, error)
 	BatchLogLevel(ctx context.Context) (model.LogLevel, error)
@@ -1833,6 +1838,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.InstanceAdminTokenResult.Token(childComplexity), true
 
+	case "Intent.appPolicy":
+		if e.ComplexityRoot.Intent.AppPolicy == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Intent.AppPolicy(childComplexity), true
 	case "Intent.createdAt":
 		if e.ComplexityRoot.Intent.CreatedAt == nil {
 			break
@@ -1983,6 +1994,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Intent.UpdatedAt(childComplexity), true
 
+	case "IntentExecution.appReport":
+		if e.ComplexityRoot.IntentExecution.AppReport == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IntentExecution.AppReport(childComplexity), true
 	case "IntentExecution.completedAt":
 		if e.ComplexityRoot.IntentExecution.CompletedAt == nil {
 			break
@@ -2226,6 +2243,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.IntentExecutionContainerConnection.TotalCount(childComplexity), true
 
+	case "IntentPreview.appReport":
+		if e.ComplexityRoot.IntentPreview.AppReport == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IntentPreview.AppReport(childComplexity), true
 	case "IntentPreview.currentMatches":
 		if e.ComplexityRoot.IntentPreview.CurrentMatches == nil {
 			break
@@ -3419,6 +3442,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.Operation(childComplexity, args["id"].(string)), true
+	case "Query.previewAppIntent":
+		if e.ComplexityRoot.Query.PreviewAppIntent == nil {
+			break
+		}
+
+		args, err := ec.field_Query_previewAppIntent_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.PreviewAppIntent(childComplexity, args["policy"].(model.JSON)), true
 	case "Query.previewIntent":
 		if e.ComplexityRoot.Query.PreviewIntent == nil {
 			break
@@ -5489,6 +5523,7 @@ type TrackedAppUpgradeRecord {
 #   - scheduleCron uses the intent's scheduleTimezone (IANA), defaults to server TZ
 
 type Intent {
+  appPolicy: JSON
   id: ID!
   name: String!
   description: String
@@ -5543,6 +5578,7 @@ type IntentPreviewContainer {
 }
 
 type IntentPreview {
+  appReport: JSON
   intentId: ID!
   currentMatches: [IntentPreviewContainer!]!
   excludedContainers: [IntentPreviewContainer!]!
@@ -5550,6 +5586,7 @@ type IntentPreview {
 }
 
 type IntentExecution {
+  appReport: JSON
   id: ID!
   intentId: ID!
   intent: Intent
@@ -6027,6 +6064,7 @@ input UpdateTrackedAppInput {
 }
 
 input CreateIntentInput {
+  appPolicy: JSON
   name: String!
   description: String
   enabled: Boolean
@@ -6048,6 +6086,7 @@ input CreateIntentInput {
 }
 
 input UpdateIntentInput {
+  appPolicy: JSON
   name: String
   description: String
   enabled: Boolean
@@ -6232,6 +6271,7 @@ type Query {
   intentExecution(id: ID!): IntentExecution
 
   # Preview which containers an intent would match (dry-run, no side effects)
+  previewAppIntent(policy: JSON!): JSON!
   previewIntent(id: ID!): IntentPreview!
 
   # ── Batch System ──────────────────────────────────────────────────────────
@@ -6957,6 +6997,8 @@ func (ec *executionContext) childFields_InstanceAdminTokenResult(ctx context.Con
 
 func (ec *executionContext) childFields_Intent(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
+	case "appPolicy":
+		return ec.fieldContext_Intent_appPolicy(ctx, field)
 	case "id":
 		return ec.fieldContext_Intent_id(ctx, field)
 	case "name":
@@ -7011,6 +7053,8 @@ func (ec *executionContext) childFields_Intent(ctx context.Context, field graphq
 
 func (ec *executionContext) childFields_IntentExecution(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
+	case "appReport":
+		return ec.fieldContext_IntentExecution_appReport(ctx, field)
 	case "id":
 		return ec.fieldContext_IntentExecution_id(ctx, field)
 	case "intentId":
@@ -7113,6 +7157,8 @@ func (ec *executionContext) childFields_IntentExecutionContainerConnection(ctx c
 
 func (ec *executionContext) childFields_IntentPreview(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
+	case "appReport":
+		return ec.fieldContext_IntentPreview_appReport(ctx, field)
 	case "intentId":
 		return ec.fieldContext_IntentPreview_intentId(ctx, field)
 	case "currentMatches":
@@ -9310,6 +9356,20 @@ func (ec *executionContext) field_Query_operation_args(ctx context.Context, rawA
 		return nil, err
 	}
 	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_previewAppIntent_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "policy",
+		func(ctx context.Context, v any) (model.JSON, error) {
+			return ec.unmarshalNJSON2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐJSON(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["policy"] = arg0
 	return args, nil
 }
 
@@ -12808,6 +12868,29 @@ func (ec *executionContext) fieldContext_InstanceAdminTokenResult_error(_ contex
 	return graphql.NewScalarFieldContext("InstanceAdminTokenResult", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
+func (ec *executionContext) _Intent_appPolicy(ctx context.Context, field graphql.CollectedField, obj *model.Intent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Intent_appPolicy(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AppPolicy, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.JSON) graphql.Marshaler {
+			return ec.marshalOJSON2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐJSON(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Intent_appPolicy(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Intent", field, false, false, errors.New("field of type JSON does not have child fields"))
+}
+
 func (ec *executionContext) _Intent_id(ctx context.Context, field graphql.CollectedField, obj *model.Intent) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -13388,6 +13471,29 @@ func (ec *executionContext) fieldContext_Intent_executions(ctx context.Context, 
 		return fc, err
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _IntentExecution_appReport(ctx context.Context, field graphql.CollectedField, obj *model.IntentExecution) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IntentExecution_appReport(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AppReport, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.JSON) graphql.Marshaler {
+			return ec.marshalOJSON2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐJSON(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_IntentExecution_appReport(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IntentExecution", field, false, false, errors.New("field of type JSON does not have child fields"))
 }
 
 func (ec *executionContext) _IntentExecution_id(ctx context.Context, field graphql.CollectedField, obj *model.IntentExecution) (ret graphql.Marshaler) {
@@ -14378,6 +14484,29 @@ func (ec *executionContext) _IntentExecutionContainerConnection_totalCount(ctx c
 }
 func (ec *executionContext) fieldContext_IntentExecutionContainerConnection_totalCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("IntentExecutionContainerConnection", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _IntentPreview_appReport(ctx context.Context, field graphql.CollectedField, obj *model.IntentPreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IntentPreview_appReport(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AppReport, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.JSON) graphql.Marshaler {
+			return ec.marshalOJSON2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐJSON(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_IntentPreview_appReport(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IntentPreview", field, false, false, errors.New("field of type JSON does not have child fields"))
 }
 
 func (ec *executionContext) _IntentPreview_intentId(ctx context.Context, field graphql.CollectedField, obj *model.IntentPreview) (ret graphql.Marshaler) {
@@ -19324,6 +19453,50 @@ func (ec *executionContext) fieldContext_Query_intentExecution(ctx context.Conte
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Query_intentExecution_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_previewAppIntent(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_previewAppIntent(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().PreviewAppIntent(ctx, fc.Args["policy"].(model.JSON))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.JSON) graphql.Marshaler {
+			return ec.marshalNJSON2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐJSON(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_previewAppIntent(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type JSON does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_previewAppIntent_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -26777,13 +26950,20 @@ func (ec *executionContext) unmarshalInputCreateIntentInput(ctx context.Context,
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"name", "description", "enabled", "matchContainers", "matchImages", "matchSources", "matchStacks", "matchRegistries", "excludeContainers", "excludeImages", "excludeStacks", "excludeRegistries", "scheduleType", "scheduleCron", "scheduleTimezone", "maxConcurrent", "dryRun", "sequentialDelaySec"}
+	fieldsInOrder := [...]string{"appPolicy", "name", "description", "enabled", "matchContainers", "matchImages", "matchSources", "matchStacks", "matchRegistries", "excludeContainers", "excludeImages", "excludeStacks", "excludeRegistries", "scheduleType", "scheduleCron", "scheduleTimezone", "maxConcurrent", "dryRun", "sequentialDelaySec"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
+		case "appPolicy":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("appPolicy"))
+			data, err := ec.unmarshalOJSON2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐJSON(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.AppPolicy = data
 		case "name":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("name"))
 			data, err := ec.unmarshalNString2string(ctx, v)
@@ -27473,13 +27653,20 @@ func (ec *executionContext) unmarshalInputUpdateIntentInput(ctx context.Context,
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"name", "description", "enabled", "matchContainers", "matchImages", "matchSources", "matchStacks", "matchRegistries", "excludeContainers", "excludeImages", "excludeStacks", "excludeRegistries", "scheduleType", "scheduleCron", "scheduleTimezone", "maxConcurrent", "dryRun", "sequentialDelaySec"}
+	fieldsInOrder := [...]string{"appPolicy", "name", "description", "enabled", "matchContainers", "matchImages", "matchSources", "matchStacks", "matchRegistries", "excludeContainers", "excludeImages", "excludeStacks", "excludeRegistries", "scheduleType", "scheduleCron", "scheduleTimezone", "maxConcurrent", "dryRun", "sequentialDelaySec"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
+		case "appPolicy":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("appPolicy"))
+			data, err := ec.unmarshalOJSON2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐJSON(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.AppPolicy = data
 		case "name":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("name"))
 			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
@@ -29775,6 +29962,11 @@ func (ec *executionContext) _Intent(ctx context.Context, sel ast.SelectionSet, o
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("Intent")
+		case "appPolicy":
+			out.Values[i] = ec._Intent_appPolicy(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
 		case "id":
 			out.Values[i] = ec._Intent_id(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -29994,6 +30186,11 @@ func (ec *executionContext) _IntentExecution(ctx context.Context, sel ast.Select
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("IntentExecution")
+		case "appReport":
+			out.Values[i] = ec._IntentExecution_appReport(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
 		case "id":
 			out.Values[i] = ec._IntentExecution_id(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -30420,6 +30617,11 @@ func (ec *executionContext) _IntentPreview(ctx context.Context, sel ast.Selectio
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("IntentPreview")
+		case "appReport":
+			out.Values[i] = ec._IntentPreview_appReport(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		case "intentId":
 			out.Values[i] = ec._IntentPreview_intentId(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -32016,6 +32218,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				}()
 				res = ec._Query_intentExecution(ctx, field)
 				if res == graphql.RequiredNull {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "previewAppIntent":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_previewAppIntent(ctx, field)
+				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
 				return res

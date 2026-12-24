@@ -285,6 +285,7 @@ export const INTENTS_QUERY = /* GraphQL */ `
       name
       description
       enabled
+      appPolicy
       matchContainers
       matchImages
       matchSources
@@ -506,6 +507,7 @@ export const CREATE_INTENT_MUTATION = /* GraphQL */ `
       name
       description
       enabled
+      appPolicy
       matchContainers
       matchImages
       matchSources
@@ -534,6 +536,7 @@ export const UPDATE_INTENT_MUTATION = /* GraphQL */ `
       name
       description
       enabled
+      appPolicy
       matchContainers
       matchImages
       matchSources
@@ -784,6 +787,7 @@ export const INTENT_EXECUTIONS_QUERY = /* GraphQL */ `
     intentExecutions(intentId: $intentId, first: $first) {
       items {
         id
+        appReport
         intentId
         status
         triggerType
@@ -809,6 +813,7 @@ export const INTENT_EXECUTION_QUERY = /* GraphQL */ `
   query IntentExecution($id: ID!) {
     intentExecution(id: $id) {
       id
+      appReport
       intentId
       status
       triggerType
@@ -851,6 +856,7 @@ export const DRY_RUN_INTENT_MUTATION = /* GraphQL */ `
   mutation DryRunIntent($id: ID!) {
     dryRunIntent(id: $id) {
       id
+      appReport
       intentId
       status
       containersMatched
@@ -1228,6 +1234,7 @@ export const SET_SSO_SETTINGS_MUTATION = /* GraphQL */ `
 export const INTENT_PREVIEW_QUERY = /* GraphQL */ `
   query IntentPreview($id: ID!) {
     previewIntent(id: $id) {
+      appReport
       intentId
       currentMatches {
         containerId
@@ -1402,5 +1409,11 @@ export const CLEAR_CONTAINER_DATA_MUTATION = /* GraphQL */ `
       success
       message
     }
+  }
+`;
+
+export const PREVIEW_APP_INTENT_QUERY = /* GraphQL */ `
+  query PreviewAppIntent($policy: JSON!) {
+    previewAppIntent(policy: $policy)
   }
 `;

@@ -67,7 +67,9 @@ func (s *Service) AppVersionExecuteAndComplete(ctx context.Context, userID, runI
 	if runErr == nil || isPartialScan(runErr) {
 		// Immediate intents key off what the scan found, so they must still
 		// fire when the scan finished but could not reach part of the fleet.
-		s.fireScanComplete(context.WithoutCancel(ctx), userID, updated)
+		if s.OnAppScanComplete != nil && updated > 0 {
+			s.OnAppScanComplete(context.WithoutCancel(ctx), userID, updated)
+		}
 	}
 	if runErr != nil {
 		return runErr

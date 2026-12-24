@@ -501,8 +501,20 @@ func filterContainerRows(rows []db.ContainerRow, f *model.ContainerFilterInput) 
 }
 
 // intentExecutionToModel converts an intent execution row to its GraphQL model.
+func intentJSON(value sql.NullString) model.JSON {
+	if !value.Valid {
+		return nil
+	}
+	var out model.JSON
+	if err := json.Unmarshal([]byte(value.String), &out); err != nil || out == nil {
+		return model.JSON{"invalid": true}
+	}
+	return out
+}
+
 func intentExecutionToModel(row db.IntentExecutionRow) *model.IntentExecution {
 	m := &model.IntentExecution{
+		AppReport:          intentJSON(row.AppReport),
 		ID:                 strconv.FormatInt(row.ID, 10),
 		IntentID:           strconv.FormatInt(row.IntentID, 10),
 		Status:             model.IntentExecutionStatus(enumConst(row.Status)),
@@ -660,6 +672,7 @@ func intentToModel(i *db.IntentRow) *model.Intent {
 		return nil
 	}
 	return &model.Intent{
+		AppPolicy:          intentJSON(i.AppPolicy),
 		ID:                 strconv.FormatInt(i.ID, 10),
 		Name:               i.Name,
 		Description:        nullStrPtr(i.Description),

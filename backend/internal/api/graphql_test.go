@@ -105,7 +105,8 @@ CREATE TABLE source_instances (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
-CREATE TABLE intents (
+CREATE TABLE intent_app_versions (intent_id INTEGER,runner_id INTEGER,app TEXT,dry_run INTEGER,version TEXT,PRIMARY KEY(intent_id,runner_id,app,dry_run));
+CREATE TABLE intents (app_policy TEXT,
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL,
   name TEXT NOT NULL,
@@ -131,7 +132,7 @@ CREATE TABLE intents (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
-CREATE TABLE intent_executions (
+CREATE TABLE intent_executions (app_report TEXT,
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   intent_id INTEGER NOT NULL,
   user_id INTEGER NOT NULL,
@@ -156,7 +157,7 @@ CREATE TABLE runners (
   version TEXT,
   latest_version TEXT,
   version_checked_at DATETIME,
-  docker_enabled INTEGER DEFAULT 0,
+  docker_enabled INTEGER,
   last_seen DATETIME,
   docker_status TEXT,
   docker_status_since DATETIME,

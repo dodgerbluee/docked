@@ -34,6 +34,9 @@ type MatchOutcome struct {
 // FindMatchingContainers evaluates the intent against all candidate
 // containers for the user.
 func FindMatchingContainers(ctx context.Context, database *sql.DB, intent *db.IntentRow, userID int64, requireUpdate, trackExcluded bool) (*MatchOutcome, error) {
+	if intent.AppPolicy.Valid {
+		return nil, fmt.Errorf("cannot use an app policy for container matching")
+	}
 	// Fail closed before anything is matched. A stored value that is not a
 	// JSON array decodes as "unset", which deactivates that dimension - so a
 	// corrupt exclude list would silently stop excluding, and the intent would
@@ -99,7 +102,7 @@ func FindMatchingContainers(ctx context.Context, database *sql.DB, intent *db.In
 		// Only an enabled runner can carry out an upgrade. A container on a
 		// disabled runner used to match, get counted in the execution, and
 		// then fail for a reason the policy could have seen up front.
-		if rr.Enabled {
+		if rr.CanQueryDocker() {
 			enabledRunners[rr.ID] = true
 		}
 	}
@@ -177,7 +180,7 @@ func fetchLiveRunnerContainers(ctx context.Context, database *sql.DB, userID int
 	reached := make(map[int64]bool)
 	var wg sync.WaitGroup
 	for _, rr := range runners {
-		if !rr.Enabled {
+		if !rr.CanQueryDocker() {
 			continue
 		}
 		wg.Add(1)
