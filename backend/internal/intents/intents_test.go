@@ -40,7 +40,7 @@ func testDB(t *testing.T) *sql.DB {
 			oauth_provider TEXT, oauth_provider_id TEXT, token_version INTEGER NOT NULL DEFAULT 0,
 			created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 		)`,
-		`CREATE TABLE intents (
+		`CREATE TABLE intents (app_policy TEXT,
 			id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, name TEXT, description TEXT,
 			enabled INTEGER DEFAULT 1,
 			match_containers TEXT, match_images TEXT, match_sources TEXT, match_stacks TEXT, match_registries TEXT,
@@ -50,7 +50,7 @@ func testDB(t *testing.T) *sql.DB {
 			last_evaluated_at TEXT, last_execution_id INTEGER,
 			created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 		)`,
-		`CREATE TABLE intent_executions (
+		`CREATE TABLE intent_executions (app_report TEXT,
 			id INTEGER PRIMARY KEY, intent_id INTEGER, user_id INTEGER,
 			status TEXT, trigger_type TEXT,
 			containers_matched INTEGER DEFAULT 0, containers_upgraded INTEGER DEFAULT 0,

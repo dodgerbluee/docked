@@ -111,3 +111,31 @@ func TestTokenFingerprint(t *testing.T) {
 		t.Error("fingerprint must be deterministic")
 	}
 }
+
+func TestDockerHubDeniedReferenceBackoff(t *testing.T) {
+	p := NewDockerHubProvider(NewDigestCache(time.Hour))
+	calls := 0
+	p.fetch = func(ctx context.Context, ref string, options ...remote.Option) (*string, error) {
+		calls++
+		return nil, &HTTPStatusError{StatusCode: 401}
+	}
+	lookup := func(repo, tag string) {
+		t.Helper()
+		got, err := p.GetLatestDigest(context.Background(), repo, tag, Options{})
+		if err != nil || got != nil {
+			t.Fatalf("unexpected digest %v or error %v", got, err)
+		}
+	}
+	lookup("werewolves-game", "local")
+	lookup("docker.io/werewolves-game", "local")
+	if calls != 1 {
+		t.Fatal(calls)
+	}
+	lookup("werewolves-game", "latest")
+	lookup("zenika-hub/alpine-chrome", "124")
+	p.ClearCache("werewolves-game", "local")
+	lookup("werewolves-game", "local")
+	if calls != 4 {
+		t.Fatal(calls)
+	}
+}
