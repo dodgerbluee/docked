@@ -239,6 +239,7 @@ type ComplexityRoot struct {
 		NoDigest                  func(childComplexity int) int
 		Provider                  func(childComplexity int) int
 		Registry                  func(childComplexity int) int
+		RegistryPending           func(childComplexity int) int
 		Repository                func(childComplexity int) int
 	}
 
@@ -1806,6 +1807,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ImageVersionInfo.Registry(childComplexity), true
+	case "ImageVersionInfo.registryPending":
+		if e.ComplexityRoot.ImageVersionInfo.RegistryPending == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ImageVersionInfo.RegistryPending(childComplexity), true
 	case "ImageVersionInfo.repository":
 		if e.ComplexityRoot.ImageVersionInfo.Repository == nil {
 			break
@@ -5428,6 +5435,8 @@ type ImageVersionInfo {
   hasUpdate: Boolean!
   # Container was checked but the registry returned no digest.
   noDigest: Boolean!
+  # No registry result has verified the current deployment yet.
+  registryPending: Boolean!
   latestPublishDate: DateTime
   currentVersionPublishDate: DateTime
   lastChecked: DateTime!
@@ -6971,6 +6980,8 @@ func (ec *executionContext) childFields_ImageVersionInfo(ctx context.Context, fi
 		return ec.fieldContext_ImageVersionInfo_hasUpdate(ctx, field)
 	case "noDigest":
 		return ec.fieldContext_ImageVersionInfo_noDigest(ctx, field)
+	case "registryPending":
+		return ec.fieldContext_ImageVersionInfo_registryPending(ctx, field)
 	case "latestPublishDate":
 		return ec.fieldContext_ImageVersionInfo_latestPublishDate(ctx, field)
 	case "currentVersionPublishDate":
@@ -12704,6 +12715,29 @@ func (ec *executionContext) _ImageVersionInfo_noDigest(ctx context.Context, fiel
 	)
 }
 func (ec *executionContext) fieldContext_ImageVersionInfo_noDigest(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ImageVersionInfo", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _ImageVersionInfo_registryPending(ctx context.Context, field graphql.CollectedField, obj *model.ImageVersionInfo) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ImageVersionInfo_registryPending(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RegistryPending, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ImageVersionInfo_registryPending(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ImageVersionInfo", field, false, false, errors.New("field of type Boolean does not have child fields"))
 }
 
@@ -29858,6 +29892,11 @@ func (ec *executionContext) _ImageVersionInfo(ctx context.Context, sel ast.Selec
 			}
 		case "noDigest":
 			out.Values[i] = ec._ImageVersionInfo_noDigest(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "registryPending":
+			out.Values[i] = ec._ImageVersionInfo_registryPending(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

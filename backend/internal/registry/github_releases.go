@@ -44,7 +44,7 @@ func (p *GCRProvider) GetLatestDigest(ctx context.Context, imageRepo, tag string
 	normalized := p.normalizeRepo(imageRepo)
 	cacheKey := "gcr:" + normalized + ":" + tag
 
-	if cached, ok := p.cache.Get(cacheKey); ok {
+	if cached, ok := p.cache.get(ctx, cacheKey); ok {
 		return cached, nil
 	}
 	if tag != "" && strings.Contains(tag, "@sha256") {

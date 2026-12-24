@@ -25,7 +25,7 @@ const StackGroup = React.memo(function StackGroup({
   getBlockedMessage,
 }) {
   const stackContainersWithUpdates = containers.filter((c) => c.hasUpdate);
-  const stackContainersUpToDate = containers.filter((c) => !c.hasUpdate);
+  const stackContainersUpToDate = containers.filter((c) => !c.hasUpdate && !c.registryPending);
 
   // If showing updates section, only show stacks with updates
   if (showUpdates && stackContainersWithUpdates.length === 0) {

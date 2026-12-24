@@ -139,3 +139,40 @@ func TestDockerHubDeniedReferenceBackoff(t *testing.T) {
 		t.Fatal(calls)
 	}
 }
+
+func TestScanRefreshesTagsOnceAndPreservesDenialBackoff(t *testing.T) {
+	ctx := context.Background()
+	p := NewDockerHubProvider(NewDigestCache(time.Hour))
+	calls := 0
+	p.fetch = func(_ context.Context, ref string, _ ...remote.Option) (*string, error) {
+		calls++
+		if ref == "private/app:dev" {
+			return nil, &HTTPStatusError{StatusCode: 401}
+		}
+		d := fmt.Sprintf("sha256:%d", calls)
+		return &d, nil
+	}
+	lookup := func(ctx context.Context, repo, tag, want string) {
+		t.Helper()
+		result, err := p.GetLatestDigest(ctx, repo, tag, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want == "" && result == nil {
+			return
+		}
+		if result == nil || result.Digest == nil || *result.Digest != want {
+			t.Fatalf("lookup %s:%s returned %+v, want %s (calls %d)", repo, tag, result, want, calls)
+		}
+	}
+	lookup(ctx, "library/test", "latest", "sha256:1")
+	lookup(ctx, "private/app", "dev", "")
+	scan := BeginScan(ctx)
+	lookup(scan, "library/test", "latest", "sha256:3")
+	lookup(scan, "docker.io/library/test", "latest", "sha256:3")
+	lookup(scan, "private/app", "dev", "")
+	lookup(BeginScan(ctx), "library/test", "latest", "sha256:4")
+	if calls != 4 {
+		t.Fatalf("got %d requests", calls)
+	}
+}

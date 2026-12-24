@@ -72,6 +72,7 @@ func testDB(t *testing.T) *sql.DB {
 			created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 		)`,
 		`CREATE TABLE containers (
+  registry_pending INTEGER NOT NULL DEFAULT 0,
 			id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL,
 			container_id TEXT, container_name TEXT, image_name TEXT, image_repo TEXT,
 			status TEXT, state TEXT, stack_name TEXT, endpoint_id INTEGER, runner_id INTEGER,

@@ -58,7 +58,7 @@ export const buildContainersBySource = (containers) => {
     // Compute hasUpdate on-the-fly
     if (computeHasUpdate(container)) {
       acc[key].withUpdates.push(container);
-    } else {
+    } else if (!container.registryPending) {
       acc[key].upToDate.push(container);
     }
     return acc;

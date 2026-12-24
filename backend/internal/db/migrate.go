@@ -569,6 +569,7 @@ var migrations = []migration{
 	{16, "Add intent schedule timezone", migrateIntentScheduleTimezone},
 	{17, "Deduplicate tracked_apps and add null-safe identity index", migrateTrackedAppsNullSafeUnique},
 	{18, "Add app intent policies and results", migrateAppIntents},
+	{19, "Require registry verification after an image change", migrateRegistryPending},
 }
 
 // runMigrations ports db/migrations/index.js: create the tracking table,
