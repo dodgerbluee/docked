@@ -17,6 +17,7 @@ import { getSessionGeneration, isSessionStale } from "../../utils/cacheRegistry"
 import { toast } from "../../utils/toast";
 import { containersPath } from "../../constants/routes";
 import LoadError from "../ui/LoadError";
+import UpdatingCard from "./UpdatingCard";
 import StatusBadge from "../ui/StatusBadge";
 import Button from "../ui/Button";
 import LoadingSpinner from "../ui/LoadingSpinner";
@@ -105,6 +106,9 @@ export default function ContainerDetails({
   busy,
   blockedMessage,
   onRepull,
+  upgrades = [],
+  onDismissUpgrade,
+  onNavigateToLogs,
   onStarted,
 }) {
   const [info, setInfo] = useState(null);
@@ -219,6 +223,18 @@ export default function ContainerDetails({
           )}
         </div>
       </header>
+      {upgrades.length > 0 && (
+        <div className={styles.upgrades} role="status">
+          {upgrades.map((item) => (
+            <UpdatingCard
+              key={item.key}
+              item={item}
+              onDismiss={onDismissUpgrade}
+              onNavigateToLogs={onNavigateToLogs}
+            />
+          ))}
+        </div>
+      )}
       {onRepull && blockedMessage && <p className={styles.footerNote}>{blockedMessage}</p>}
       <div>
         {loading && <LoadingSpinner size="md" message="Loading the container…" />}
@@ -374,5 +390,8 @@ ContainerDetails.propTypes = {
   busy: PropTypes.bool,
   blockedMessage: PropTypes.string,
   onRepull: PropTypes.func,
+  upgrades: PropTypes.arrayOf(PropTypes.object),
+  onDismissUpgrade: PropTypes.func,
+  onNavigateToLogs: PropTypes.func,
   onStarted: PropTypes.func,
 };

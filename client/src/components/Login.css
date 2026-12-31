@@ -117,6 +117,7 @@ body.dark-mode .form-group input:focus {
 }
 
 .login-button {
+  min-height: var(--touch-target-min);
   padding: 12px 24px;
   background: linear-gradient(135deg, var(--dodger-blue) 0%, var(--dodger-blue-dark) 100%);
   color: white;

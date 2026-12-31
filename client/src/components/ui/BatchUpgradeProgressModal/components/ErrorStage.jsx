@@ -22,7 +22,7 @@ const ErrorStage = ({ overallError, onNavigateToLogs, onClose, onRetry }) => {
       <div className={styles.iconContainer}>
         <AlertCircle size={48} className={styles.errorIcon} />
       </div>
-      <h3 className={styles.title}>Batch Upgrade Failed</h3>
+      <h3 className={styles.title}>The upgrades failed</h3>
       <p className={styles.message}>Failed to start batch upgrade</p>
       <div className={styles.errorMessage}>{overallError}</div>
       <div className={styles.actions}>

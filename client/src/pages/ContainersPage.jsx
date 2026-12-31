@@ -219,6 +219,13 @@ function ContainersPage({
             : null
         }
         onRepull={() => containersPage.handleUpgrade({ ...detailsContainer, repull: true })}
+        upgrades={containersPage.activeUpgrades.filter(
+          ({ container }) =>
+            container.name === detailsContainer.name &&
+            container.runnerId === detailsContainer.runnerId
+        )}
+        onDismissUpgrade={containersPage.dismissActiveUpgrade}
+        onNavigateToLogs={onNavigateToLogs}
         onStarted={fetchContainers}
         developerModeEnabled={developerModeEnabled}
       />
