@@ -9,10 +9,10 @@
   "author": "",
   "license": "MIT",
   "devDependencies": {
-    "better-npm-audit": "^3.11.0",
-    "concurrently": "^9.2.1",
-    "eslint": "^10.1.0",
-    "prettier": "^3.8.1",
+    "better-npm-audit": "^4.2.3",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
     "semver": "^7.7.4"
   },
   "scripts": {
