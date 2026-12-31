@@ -29,6 +29,7 @@ const Header = (accountMenuProps) => (
 Header.propTypes = {
   username: PropTypes.string,
   name: PropTypes.string,
+  userRole: PropTypes.string,
   avatar: PropTypes.string,
   darkMode: PropTypes.bool.isRequired,
   instanceAdmin: PropTypes.bool,

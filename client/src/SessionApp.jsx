@@ -40,6 +40,7 @@ const MOVED_PATHS = { "/logs": adminPath("logs"), "/batch": settingsPath("batch"
 function SessionApp({
   authToken,
   username,
+  userRole,
   instanceAdmin,
   handleUsernameUpdate,
   handlePasswordUpdateSuccess,
@@ -264,6 +265,7 @@ function SessionApp({
       accountError={accountError}
       refreshAccount={refreshAccount}
       darkMode={darkMode}
+      userRole={userRole}
       instanceAdmin={instanceAdmin}
       authToken={authToken}
       activeTab={activeTab}

@@ -16,6 +16,7 @@ import "./AvatarMenu.css";
 const AvatarMenu = ({
   username,
   name,
+  userRole,
   avatar,
   darkMode,
   instanceAdmin,
@@ -59,13 +60,17 @@ const AvatarMenu = ({
         aria-controls={menuId}
       >
         <UserAvatar src={avatar} name={name || username} size={40} />
-        <span className="username-text">{name || username}</span>
+        <span className="avatar-identity">
+          <span className="username-text">{username}</span>
+          {userRole && <span className="user-role-text">{userRole}</span>}
+        </span>
       </button>
       {open && (
         <div className="avatar-menu" id={menuId}>
           <div className="avatar-menu-identity">
-            <div className="avatar-menu-username">{name || username}</div>
-            {name && name !== username && <div className="avatar-menu-role">{username}</div>}
+            <div className="avatar-menu-username">{username}</div>
+            {name && name !== username && <div className="avatar-menu-role">{name}</div>}
+            {userRole && <div className="avatar-menu-role">{userRole}</div>}
           </div>
           <button type="button" className="avatar-menu-item" onClick={onThemeToggle}>
             {darkMode ? <Sun size={16} /> : <Moon size={16} />}
@@ -112,6 +117,7 @@ const AvatarMenu = ({
 AvatarMenu.propTypes = {
   username: PropTypes.string,
   name: PropTypes.string,
+  userRole: PropTypes.string,
   avatar: PropTypes.string,
   darkMode: PropTypes.bool.isRequired,
   instanceAdmin: PropTypes.bool,
