@@ -91,7 +91,7 @@
 }
 
 .scoreLabel {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -204,7 +204,7 @@
 }
 
 .statLabel {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -212,7 +212,7 @@
 }
 
 .statPercentage {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-tertiary);
   margin-top: 2px;
 }

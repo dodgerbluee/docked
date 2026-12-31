@@ -282,7 +282,7 @@ body.dark-mode .tooltip {
 }
 
 .cellCount {
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: white;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
@@ -297,7 +297,7 @@ body.dark-mode .tooltip {
 }
 
 .hourLabel {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-tertiary);
   text-align: left;
 }
@@ -314,7 +314,7 @@ body.dark-mode .tooltip {
   }
 
   .cellCount {
-    font-size: 0.6rem;
+    font-size: 0.8125rem;
   }
 }
 
@@ -381,7 +381,7 @@ body.dark-mode .tooltip {
 
   .heatmapLabel {
     width: 36px;
-    font-size: 0.7rem;
+    font-size: 0.8125rem;
   }
 
   .heatmapCell {

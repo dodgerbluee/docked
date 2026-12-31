@@ -73,7 +73,7 @@ body.dark-mode .card:hover {
   gap: 4px;
   padding: 2px 8px;
   border-radius: 10px;
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -152,7 +152,7 @@ body.dark-mode .toggleOn {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .detailLabel {
@@ -180,7 +180,7 @@ body.dark-mode .toggleOn {
 
 .cronExpression {
   font-family: "SF Mono", "Fira Code", "Fira Mono", "Roboto Mono", monospace;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   background: var(--bg-tertiary, var(--bg-primary));
   padding: 1px 5px;
   border-radius: 4px;
@@ -237,7 +237,7 @@ body.dark-mode .dryRunAction:hover {
 
 .badgeExecution {
   background: rgba(128, 128, 128, 0.1);
-  font-size: 0.65rem;
+  font-size: 0.8125rem;
 }
 
 @keyframes spin {
@@ -256,7 +256,7 @@ body.dark-mode .dryRunAction:hover {
 .lastRun {
   display: flex;
   flex-direction: column;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   text-align: right;
   line-height: 1.3;

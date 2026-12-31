@@ -262,7 +262,7 @@ body.dark-mode .logDebug {
 
   .actions button {
     min-width: unset;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
   }
 
   .tailLinesInput {
@@ -273,12 +273,12 @@ body.dark-mode .logDebug {
     min-height: 250px;
     max-height: 60vh;
     padding: 8px;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     overflow-x: hidden;
   }
 
   .logContent {
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
   }
 
   .logEntry {
@@ -309,7 +309,7 @@ body.dark-mode .logDebug {
 
   .logTimestamp::after {
     content: attr(data-short);
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     line-height: 1.4;
     color: var(--text-secondary);
     font-weight: 500;

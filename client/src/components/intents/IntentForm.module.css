@@ -18,7 +18,7 @@
 .formWarning {
   background: rgba(245, 166, 35, 0.1);
   border: 1px solid rgba(245, 166, 35, 0.35);
-  color: var(--warning-orange, #f5a623);
+  color: var(--text-warning);
   padding: 10px 14px;
   border-radius: 8px;
   font-size: 0.875rem;
@@ -229,7 +229,7 @@ body.dark-mode .dropdown {
   background: rgba(30, 144, 255, 0.1);
   border: 1px solid var(--dodger-blue);
   border-radius: 6px;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--dodger-blue);
   font-weight: 500;
   width: fit-content;
@@ -262,7 +262,7 @@ body.dark-mode .tag {
   background: var(--bg-tertiary, var(--bg-secondary));
   border: 1px solid var(--border-color);
   border-radius: 5px;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
@@ -381,7 +381,7 @@ body.dark-mode .cronDescription {
 }
 
 .presetLabel {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   font-weight: 500;
 }
@@ -392,7 +392,7 @@ body.dark-mode .cronDescription {
   border-radius: 6px;
   background: var(--bg-primary);
   color: var(--text-secondary);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   cursor: pointer;
   transition: all 0.15s;
 }

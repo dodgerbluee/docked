@@ -103,7 +103,7 @@ body.dark-mode .currentCard:hover {
   border-radius: 50%;
   background: rgba(239, 62, 66, 0.15);
   color: #ef3e42;
-  font-size: 10px;
+  font-size: 0.8125rem;
   font-weight: bold;
   flex-shrink: 0;
 }
@@ -117,7 +117,7 @@ body.dark-mode .currentCard:hover {
   border-radius: 50%;
   background: rgba(34, 197, 94, 0.15);
   color: #22c55e;
-  font-size: 10px;
+  font-size: 0.8125rem;
   font-weight: bold;
   flex-shrink: 0;
 }
@@ -163,7 +163,7 @@ body.dark-mode .containerName:hover {
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--text-tertiary);
   background: var(--bg-tertiary);
@@ -499,7 +499,7 @@ body.dark-mode .digestLink:hover {
 
 .rebuildText {
   text-transform: uppercase;
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   letter-spacing: 0.05em;
 }
 
@@ -545,7 +545,7 @@ body.dark-mode .rebuildButton:hover {
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: #f59e0b;
   background: rgba(245, 158, 11, 0.1);

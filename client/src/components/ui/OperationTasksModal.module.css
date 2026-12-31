@@ -71,7 +71,7 @@
 }
 
 .tabMeta {
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -79,7 +79,7 @@
 }
 
 .tabAge {
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   flex-shrink: 0;
 }
@@ -116,7 +116,7 @@
   border: 1px solid var(--border-color);
   border-radius: 6px;
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   padding: 6px 10px;
   cursor: pointer;
   transition:
@@ -163,7 +163,7 @@
 }
 
 .statusError {
-  color: var(--text-error, #ef4444);
+  color: var(--text-danger);
 }
 
 .statusReconnecting {
@@ -176,7 +176,7 @@
 }
 
 .chipError {
-  color: var(--text-error, #ef4444);
+  color: var(--text-danger);
 }
 
 .chipReconnecting {
@@ -185,7 +185,7 @@
 
 .statusMeta {
   margin-left: auto;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 400;
   color: var(--text-secondary);
   overflow: hidden;
@@ -225,7 +225,7 @@
   background: #0d1117;
   font-family:
     "JetBrains Mono", "Fira Code", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   line-height: 1.6;
   color: #c9d1d9;
 }

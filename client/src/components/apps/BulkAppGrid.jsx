@@ -211,6 +211,7 @@ export default function BulkAppGrid({ items, runningKeys, onRun, refreshing }) {
               </div>
             )}
             <ModalActions
+              cancelLabel="Back"
               error={
                 stale
                   ? "The available operations changed. Go back and review the selection again."

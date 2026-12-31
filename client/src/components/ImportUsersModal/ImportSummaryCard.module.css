@@ -92,7 +92,7 @@ body.dark-mode .summaryItemIcon .icon {
 }
 
 .summaryItemWarning .summaryItemIcon .icon {
-  color: var(--warning-orange, #f59e0b);
+  color: var(--text-warning);
 }
 
 .summaryItemSkipped .summaryItemIcon .icon {
@@ -122,7 +122,7 @@ body.dark-mode .summaryItemIcon .icon {
 }
 
 .summaryItemWarning .summaryItemValue {
-  color: var(--warning-orange, #f59e0b);
+  color: var(--text-warning);
 }
 
 .summaryItemSkipped .summaryItemValue {
@@ -138,7 +138,7 @@ body.dark-mode .summaryItemIcon .icon {
 }
 
 .summaryItemWarning .summaryItemList {
-  color: var(--warning-orange, #f59e0b);
+  color: var(--text-warning);
 }
 
 .summaryItemSkipped .summaryItemList {

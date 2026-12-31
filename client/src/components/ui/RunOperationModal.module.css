@@ -18,7 +18,7 @@
 }
 
 .statusError {
-  color: var(--text-error, #ef4444);
+  color: var(--text-danger);
 }
 
 /* Spinner */
@@ -47,7 +47,7 @@
   background: #0d1117;
   font-family:
     "JetBrains Mono", "Fira Code", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   line-height: 1.6;
   color: #c9d1d9;
   min-height: 220px;
