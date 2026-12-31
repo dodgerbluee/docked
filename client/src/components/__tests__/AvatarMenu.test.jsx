@@ -21,11 +21,22 @@ const open = (props) => {
 };
 
 describe("AvatarMenu", () => {
-  it("shows the release number last, linked to the releases page", () => {
+  it("ends with the repository and the release number", () => {
     open();
-    const link = screen.getByRole("link", { name: "Version 3.32.0" });
-    expect(link.getAttribute("href")).toBe("https://github.com/dodgerbluee/docked/releases");
-    expect(link.parentElement.lastElementChild).toBe(link);
+    const github = screen.getByRole("link", { name: "Docked on GitHub" });
+    const release = screen.getByRole("link", { name: "Version 3.32.0, release notes" });
+    expect(github.getAttribute("href")).toBe("https://github.com/dodgerbluee/docked");
+    expect(release.getAttribute("href")).toBe("https://github.com/dodgerbluee/docked/releases");
+    expect(release.textContent).toBe("3.32.0");
+    expect([...release.parentElement.children]).toEqual([github, release]);
+    expect(release.parentElement.nextElementSibling).toBeNull();
+  });
+
+  it("shows only the username at the top of the open menu", () => {
+    open({ name: "Robin Example", userRole: "Administrator" });
+    const button = screen.getByRole("button", { name: "Account menu" });
+    const menu = document.getElementById(button.getAttribute("aria-controls"));
+    expect(menu.firstElementChild.textContent).toBe("robin");
   });
 
   it("shows the username and role beside the avatar", () => {
