@@ -108,6 +108,9 @@ html[data-theme="dark"] {
   --z-base: 0;
   --z-sticky: 100;
   --z-header: 1000;
+
+  /* The header, every page and their edges */
+  --page-width: 1500px;
   --z-drawer-overlay: 1100;
   --z-drawer: 1200;
   --z-mobile-nav: 1300;
