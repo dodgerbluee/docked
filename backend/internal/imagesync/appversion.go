@@ -215,42 +215,37 @@ func decodeRunnerApps(raw any) []*runnerApp {
 // github-sourced apps get latestVersion overwritten (tag_name or null);
 // command-sourced and untyped apps keep whatever the runner reported.
 func enrichAppsWithVersions(ctx context.Context, apps []*runnerApp) {
+	fromGitHub := func(app *runnerApp) bool {
+		return app != nil && app.VersionSource != nil &&
+			app.VersionSource.Type == "github" && app.VersionSource.Repo != ""
+	}
+	var repos []string
 	for _, app := range apps {
-		if app == nil {
+		if fromGitHub(app) {
+			repos = append(repos, app.VersionSource.Repo)
+		}
+	}
+	releases := runner.LatestReleases(ctx, repos)
+	for _, app := range apps {
+		if !fromGitHub(app) {
 			continue
 		}
-		if app.VersionSource == nil || app.VersionSource.Type == "command" {
-			continue
-		}
-		if app.VersionSource.Type != "github" || app.VersionSource.Repo == "" {
-			continue
-		}
-		tag, ok := runner.LatestReleaseTag(ctx, app.VersionSource.Repo, false)
-		if !ok {
-			app.LatestVersion = nil
-		} else {
-			v := tag
-			app.LatestVersion = &v
+		app.LatestVersion = nil
+		if tag := releases[app.VersionSource.Repo].Tag; tag != "" {
+			app.LatestVersion = &tag
 		}
 	}
 }
 
-// appHasUpdate ports the handler's updated filter, including JS truthiness:
-// (latestVersion && currentVersion && latestVersion !== currentVersion) ||
-// systemUpdatesAvailable === true.
+// appHasUpdate reports a newer release or pending system packages. It uses the
+// comparison the Apps page and app intents use, so a notification is never sent
+// for a "latest" that is older than what is already running.
 func appHasUpdate(a *runnerApp) bool {
 	if a == nil {
 		return false
 	}
-	latest := derefStr(a.LatestVersion)
-	// Compare normalized versions: GitHub tags are usually "v1.2.3" while the
-	// runner reports the app's own "1.2.3", and a raw compare calls every one
-	// of those an available update.
-	if latest != "" && a.CurrentVersion != "" &&
-		normalizeVersion(latest) != normalizeVersion(a.CurrentVersion) {
-		return true
-	}
-	return a.SystemUpdatesAvailable != nil && *a.SystemUpdatesAvailable
+	return runner.NewerVersion(a.CurrentVersion, derefStr(a.LatestVersion)) ||
+		(a.SystemUpdatesAvailable != nil && *a.SystemUpdatesAvailable)
 }
 
 // jsFallback ports `value || fallback` (empty string is falsy in JS).

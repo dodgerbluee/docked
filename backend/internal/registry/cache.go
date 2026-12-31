@@ -2,6 +2,7 @@ package registry
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"sync"
 	"time"
@@ -10,12 +11,78 @@ import (
 // Bound reuse outside inventory scans. Scans require their own observations.
 const DigestCacheTTL = 5 * time.Minute
 
-type scanStartKey struct{}
+type scanKey struct{}
+
+// scanLookups bounds how many registry lookups one scan runs at once. Every
+// scan asks about every image, so doing it one at a time made a scan as slow as
+// the sum of all registry round trips.
+const scanLookups = 8
+
+// scan is the state shared by one fleet scan: its freshness boundary, and one
+// lookup per image. Misses and failures are shared too - they never reach the
+// digest cache, so each container of an unresolvable image used to pay for (and
+// send) its own request.
+type scan struct {
+	start time.Time
+	slots chan struct{}
+	mu    sync.Mutex
+	calls map[string]*scanCall
+}
+
+type scanCall struct {
+	done   chan struct{}
+	result *DigestResult
+	err    error
+}
 
 // BeginScan gives a fleet scan a freshness boundary without clearing other
 // users' cache entries or resetting Docker Hub's access-denied backoff.
 func BeginScan(ctx context.Context) context.Context {
-	return context.WithValue(ctx, scanStartKey{}, time.Now())
+	return context.WithValue(ctx, scanKey{}, &scan{
+		start: time.Now(),
+		slots: make(chan struct{}, scanLookups),
+		calls: make(map[string]*scanCall),
+	})
+}
+
+func scanFrom(ctx context.Context) *scan {
+	s, _ := ctx.Value(scanKey{}).(*scan)
+	return s
+}
+
+// lookup runs fn once per key and hands every caller its own copy.
+func (s *scan) lookup(ctx context.Context, key string, fn func() (*DigestResult, error)) (*DigestResult, error) {
+	s.mu.Lock()
+	call, shared := s.calls[key]
+	if !shared {
+		call = &scanCall{done: make(chan struct{}), err: errors.New("registry lookup aborted")}
+		s.calls[key] = call
+	}
+	s.mu.Unlock()
+
+	if shared {
+		select {
+		case <-call.done:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	} else {
+		func() {
+			defer close(call.done)
+			select {
+			case s.slots <- struct{}{}:
+				defer func() { <-s.slots }()
+				call.result, call.err = fn()
+			case <-ctx.Done():
+				call.err = ctx.Err()
+			}
+		}()
+	}
+	if call.result == nil {
+		return nil, call.err
+	}
+	out := *call.result
+	return &out, call.err
 }
 
 // Cache size bounds. Entries used to be removed only when their exact key was
@@ -64,7 +131,7 @@ func (c *DigestCache) get(ctx context.Context, key string) (*DigestResult, bool)
 		delete(c.items, key)
 		return nil, false
 	}
-	if start, ok := ctx.Value(scanStartKey{}).(time.Time); ok && entry.result != nil && entry.storedAt.Before(start) {
+	if s := scanFrom(ctx); s != nil && entry.result != nil && entry.storedAt.Before(s.start) {
 		return nil, false
 	}
 	return entry.result, true

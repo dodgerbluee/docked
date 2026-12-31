@@ -806,6 +806,19 @@ export default function AppsPage({
           {failedRunners.map((r) => appErrors[r.id]).join("; ")}
         </Alert>
       );
+    // Apps whose latest version could not be looked up. They cannot show an
+    // update, so without this a GitHub outage or rate limit reads as "no apps
+    // with pending updates".
+    const uncheckedApps = filteredRunners.flatMap((r) =>
+      (apps[r.id] || []).filter((app) => app.latestVersionError)
+    );
+    const uncheckedNotice = uncheckedApps.length > 0 && (
+      <Alert variant="warning" role="status">
+        Could not check the latest version of{" "}
+        {[...new Set(uncheckedApps.map((app) => app.name))].join(", ")}:{" "}
+        {[...new Set(uncheckedApps.map((app) => app.latestVersionError))].join("; ")}
+      </Alert>
+    );
     // True when there is no successful read left to speak for an empty list.
     const everyReadFailed =
       failedRunners.length > 0 && failedRunners.length === enabledRunners.length;
@@ -859,6 +872,7 @@ export default function AppsPage({
         return (
           <>
             {failedRunnerNotice}
+            {uncheckedNotice}
             {!everyReadFailed && (
               <div className={styles.emptyStateMessage}>
                 <p className={styles.emptyStateText}>No apps with pending updates.</p>
@@ -871,6 +885,7 @@ export default function AppsPage({
       return (
         <div className={styles.appsContainer}>
           {failedRunnerNotice}
+          {uncheckedNotice}
           {bulkMode ? (
             <BulkAppGrid
               items={updateItems}
@@ -908,6 +923,7 @@ export default function AppsPage({
     return (
       <div className={styles.appsContainer}>
         {failedRunnerNotice}
+        {uncheckedNotice}
         {updateableRunners.length > 0 && (
           <div className={styles.updateCards}>
             {updateableRunners.map((r) => (

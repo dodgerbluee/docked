@@ -28,6 +28,8 @@ services:
       # loopback + private ranges, which covers a same-host/LAN reverse proxy.
       # - TRUSTED_PROXIES=127.0.0.1,192.168.1.0/24
       # GitHub PAT for API rate limit (60 -> 5,000 req/hr). Fine-grained token with public repo read access is sufficient.
+      # Set it in the shell or in an .env file next to this one, never here.
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
     volumes:
       - ./data:/data
     networks:

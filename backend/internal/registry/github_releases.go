@@ -3,16 +3,18 @@ package registry
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/dockedapp/backend/internal/ghlimit"
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 )
@@ -101,10 +103,31 @@ func (p *GCRProvider) GetTagPublishDate(_ context.Context, _, _ string, _ Option
 // GitHubReleasesProvider ports providers/GitHubReleasesProvider.js: version
 // comparison via the GitHub Releases API, with a GHCR digest probe for the
 // release tag when the image lives on GHCR.
-type GitHubReleasesProvider struct{}
+type GitHubReleasesProvider struct {
+	mu       sync.Mutex
+	releases map[string]cachedRelease
+}
+
+// cachedRelease is GitHub's answer for one release URL; nil means it answered
+// that there is no such release.
+type cachedRelease struct {
+	release *githubRelease
+	expires time.Time
+}
+
+// githubReleaseTTL matches the other GitHub release caches. Without one, every
+// scan spent a request per GHCR image that needed the fallback or a publish
+// date, and starved the app version checks of the shared hourly quota.
+const githubReleaseTTL = time.Hour
 
 func NewGitHubReleasesProvider() *GitHubReleasesProvider {
-	return &GitHubReleasesProvider{}
+	return &GitHubReleasesProvider{releases: make(map[string]cachedRelease)}
+}
+
+func (p *GitHubReleasesProvider) clear() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.releases = make(map[string]cachedRelease)
 }
 
 func (p *GitHubReleasesProvider) Name() string { return "github-releases" }
@@ -136,9 +159,45 @@ type githubRelease struct {
 	HTMLURL     string  `json:"html_url"`
 }
 
-// getRelease performs the GitHub API GET with the optional GITHUB_TOKEN,
-// matching githubService's auth and error semantics.
+// getRelease serves a release from the cache, or fetches and remembers it.
+// Failures are not remembered; an exhausted quota is tracked by ghlimit.
 func (p *GitHubReleasesProvider) getRelease(ctx context.Context, url string) (*githubRelease, error) {
+	p.mu.Lock()
+	entry, ok := p.releases[url]
+	p.mu.Unlock()
+	notFound := &HTTPStatusError{StatusCode: http.StatusNotFound, StatusText: http.StatusText(http.StatusNotFound)}
+	if ok && time.Now().Before(entry.expires) {
+		if entry.release == nil {
+			return nil, notFound
+		}
+		return entry.release, nil
+	}
+
+	release, err := p.fetchRelease(ctx, url)
+	var status *HTTPStatusError
+	if err != nil && !(errors.As(err, &status) && status.StatusCode == http.StatusNotFound) {
+		return nil, err
+	}
+	now := time.Now()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.releases) >= sweepThreshold {
+		for key, e := range p.releases {
+			if now.After(e.expires) {
+				delete(p.releases, key)
+			}
+		}
+	}
+	p.releases[url] = cachedRelease{release: release, expires: now.Add(githubReleaseTTL)}
+	return release, err
+}
+
+// fetchRelease performs the GitHub API GET with the optional GITHUB_TOKEN,
+// matching githubService's auth and error semantics.
+func (p *GitHubReleasesProvider) fetchRelease(ctx context.Context, url string) (*githubRelease, error) {
+	if err := ghlimit.Err(); err != nil {
+		return nil, err
+	}
 	reqCtx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
 
@@ -148,11 +207,8 @@ func (p *GitHubReleasesProvider) getRelease(ctx context.Context, url string) (*g
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "docked")
-	if token := os.Getenv("GITHUB_TOKEN"); token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := ghlimit.Do(http.DefaultClient, req)
 	if err != nil {
 		return nil, err
 	}

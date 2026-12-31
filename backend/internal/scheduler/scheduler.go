@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -168,6 +169,15 @@ func (s *Scheduler) runJob(ctx context.Context, userID int64, jobType string, in
 		_, err = s.svc.RunWithLockAppVersion(ctx, userID, false)
 	default:
 		_, err = s.svc.RunWithLock(ctx, userID, false)
+	}
+
+	// A partial scan finished for every runner that answered. Retrying it like a
+	// failure rescanned the whole fleet on every tick for as long as one host
+	// was offline, which also burned through the registry and GitHub limits.
+	var partial *imagesync.PartialScanError
+	if errors.As(err, &partial) {
+		slog.Warn("scheduled job completed without some runners", "key", key, "error", err)
+		err = nil
 	}
 
 	s.mu.Lock()
