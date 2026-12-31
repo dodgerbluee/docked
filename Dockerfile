@@ -22,11 +22,13 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
 
 # Stage 3: the server, the built web app and nothing else.
 FROM alpine:3.22
-# su-exec lets the entrypoint drop root after it has fixed file ownership.
+# su-exec lets the entrypoint drop root after it has fixed file ownership. The
+# folders are open to every user, so a new volume also works with `user:` and
+# with `cap_drop: ALL`, where root may not write to the folder of someone else.
 RUN apk add --no-cache tzdata ca-certificates su-exec \
   && adduser -D -H -u 10001 docked \
   && mkdir -p /data /app/logs \
-  && chown docked:docked /data /app/logs
+  && chmod 1777 /data /app/logs
 ENV TZ=America/Chicago
 WORKDIR /app
 COPY --from=backend-builder /docked-graphql /usr/local/bin/docked-graphql
