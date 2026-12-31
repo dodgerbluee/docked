@@ -186,7 +186,12 @@ var dbQueryCatalog = map[string]string{
 var allowedSQLPrefixes = []string{"select", "explain", "pragma", "with"}
 
 func isReadOnlySQL(sqlText string) bool {
-	fields := strings.Fields(strings.ToLower(strings.TrimSpace(sqlText)))
+	// One statement only: a second one could attach another file and write to it.
+	sqlText = strings.TrimSuffix(strings.TrimSpace(sqlText), ";")
+	if strings.Contains(sqlText, ";") {
+		return false
+	}
+	fields := strings.Fields(strings.ToLower(sqlText))
 	if len(fields) == 0 {
 		return false
 	}
