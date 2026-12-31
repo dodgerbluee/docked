@@ -424,7 +424,7 @@ func TestCreateUserWithConfigGates(t *testing.T) {
 	code, _ = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
 		map[string]any{"userData": map[string]any{
 			"username": "carol", "password": "password123",
-		}}, adminToken)
+		}, "currentPassword": "rootpass123"}, adminToken)
 	if code != http.StatusOK {
 		t.Fatalf("admin caller: code=%d", code)
 	}
@@ -493,7 +493,7 @@ func TestCreateUserWithConfigRejectsRevokedOrEvictedAdmin(t *testing.T) {
 
 	// Sanity: a live admin token authorizes the import.
 	code, body := doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
-		map[string]any{"userData": map[string]any{"username": "carol", "password": "password123"}}, token)
+		map[string]any{"userData": map[string]any{"username": "carol", "password": "password123"}, "currentPassword": "rootpass123"}, token)
 	if code != http.StatusOK {
 		t.Fatalf("fresh admin token: code=%d body=%v", code, body)
 	}
@@ -950,7 +950,8 @@ func TestExportAndImportCarriesLatestPublishDate(t *testing.T) {
 
 	// Import must restore the field, not drop it on the floor.
 	payload := map[string]any{
-		"userData": map[string]any{"username": "importer", "password": "password123"},
+		"userData":        map[string]any{"username": "importer", "password": "password123"},
+		"currentPassword": "password123",
 		"configData": map[string]any{
 			"trackedApps": []any{map[string]any{
 				"name": "app", "image_name": "img", "source_type": "docker",
@@ -1220,6 +1221,7 @@ func TestCreateUserWithConfigKeepsPendingTokenOnFailure(t *testing.T) {
 					"username": "mallory", "password": "password123", "instanceAdmin": true,
 				},
 				"verificationToken": token,
+				"currentPassword":   "rootpass123",
 			}, adminToken)
 		return code
 	}
@@ -1237,7 +1239,7 @@ func TestCreateUserWithConfigKeepsPendingTokenOnFailure(t *testing.T) {
 		BEGIN SELECT RAISE(ABORT, 'forced insert failure'); END`); err != nil {
 		t.Fatalf("trigger: %v", err)
 	}
-	if code := grant("good-code"); code == http.StatusOK {
+	if code := grant("good-code"); code != http.StatusInternalServerError {
 		t.Fatalf("a failed user insert was reported as a successful grant")
 	}
 	stillStored("a failed user insert")

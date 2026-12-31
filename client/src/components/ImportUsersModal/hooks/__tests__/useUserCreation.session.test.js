@@ -138,17 +138,18 @@ describe("useUserCreation bootstrap login", () => {
     localStorage.setItem("authToken", "EXISTING");
     createPostMock.mockResolvedValue({ data: { success: true } });
 
-    const { result } = setup();
+    const { result } = setup({ ownPassword: "mine" });
     await act(async () => {
       await result.current.createUserWithConfig();
     });
 
+    expect(createPostMock).toHaveBeenCalled();
     expect(loginPostMock).not.toHaveBeenCalled();
     expect(localStorage.getItem("authToken")).toBe("EXISTING");
   });
 });
 
-describe("confirming an instance admin", () => {
+describe("confirming an import", () => {
   beforeEach(() => {
     createPostMock.mockReset();
     localStorage.setItem("authToken", "session.a");
@@ -179,10 +180,13 @@ describe("confirming an instance admin", () => {
     expect(setImportErrors).not.toHaveBeenCalled();
   });
 
-  it("does not send it for an ordinary account", async () => {
+  it("sends it for an ordinary account too, but not before there is a session", async () => {
     createPostMock.mockResolvedValue({ data: { success: true } });
     const { result } = setup({ ownPassword: "mine", verificationStatus: {} });
     await act(() => result.current.createUserWithConfig());
-    expect(createPostMock.mock.calls[0][1]).not.toHaveProperty("currentPassword");
+    expect(createPostMock.mock.calls[0][1].currentPassword).toBe("mine");
+    localStorage.removeItem("authToken");
+    await act(() => result.current.createUserWithConfig());
+    expect(createPostMock.mock.calls[1][1]).not.toHaveProperty("currentPassword");
   });
 });

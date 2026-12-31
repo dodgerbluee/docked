@@ -478,11 +478,12 @@ func CreateUserWithConfig(database *sql.DB, secret string) http.HandlerFunc {
 				runnerFail(w, http.StatusForbidden, "A valid verification token is required to create an instance admin")
 				return
 			}
-			// Admins can read the code in the server log, so a stolen session
-			// could too. Without a caller this is the first-time setup.
-			if caller != nil && !confirmedAdmin(w, callerCtx, caller, asString(body["currentPassword"])) {
-				return
-			}
+		}
+
+		// Also with a code: admins can read it in the server log, so a stolen
+		// session could too. Without a caller this is the first-time setup.
+		if caller != nil && !confirmedAdmin(w, callerCtx, caller, asString(body["currentPassword"])) {
+			return
 		}
 
 		hash, err := auth.HashPassword(password)

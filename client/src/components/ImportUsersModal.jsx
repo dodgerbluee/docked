@@ -516,13 +516,10 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
   };
 
   // Asked at the step that adds the user. Before the first account there is no
-  // session, and the code from the server log is enough.
+  // session, and nothing to confirm.
   const needsOwnPassword =
     Boolean(currentUser) &&
     currentStepIndex === totalStepsForCurrentUser - 1 &&
-    isInstanceAdmin(currentUser) &&
-    verificationStatus[currentUser.username] === true &&
-    !userSkippedSteps[currentUser.username]?.has(STEP_TYPES.INSTANCE_ADMIN_VERIFICATION) &&
     Boolean(localStorage.getItem("authToken"));
 
   return (
@@ -586,7 +583,7 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
               type="password"
               autoComplete="current-password"
               required
-              helperText="Your own, to confirm that you are adding an instance admin."
+              helperText="The one you signed in with, to confirm that you are adding accounts."
               value={ownPassword}
               onChange={(event) => setOwnPassword(event.target.value)}
             />

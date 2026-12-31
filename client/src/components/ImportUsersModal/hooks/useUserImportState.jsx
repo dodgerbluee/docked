@@ -35,7 +35,7 @@ export function useUserImportState(isOpen) {
   const [verificationTokens, setVerificationTokens] = useState({}); // { username: "generated" } sentinel
   const [verificationInputTokens, setVerificationInputTokens] = useState({}); // { username: inputToken }
 
-  // The importing admin's own password, to confirm each instance admin
+  // The importing admin's own password, to confirm each account
   const [ownPassword, setOwnPassword] = useState("");
 
   // Results tracking

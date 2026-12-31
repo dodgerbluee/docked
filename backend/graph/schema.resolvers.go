@@ -422,6 +422,9 @@ func (r *mutationResolver) UpdatePassword(ctx context.Context, input model.Updat
 	if user == nil {
 		return nil, fmt.Errorf("user not found")
 	}
+	if user.PasswordHash.String == "" {
+		return nil, fmt.Errorf("This account has no password, so ask an admin to set one")
+	}
 	if err := auth.ConfirmPassword(ctx, user, input.CurrentPassword); err != nil {
 		return nil, err
 	}
@@ -461,6 +464,9 @@ func (r *mutationResolver) UpdateUsername(ctx context.Context, input model.Updat
 	}
 	if user == nil {
 		return nil, fmt.Errorf("password is incorrect")
+	}
+	if user.PasswordHash.String == "" {
+		return nil, fmt.Errorf("This account has no password, so ask an admin to change its username")
 	}
 	if err := auth.ConfirmPassword(ctx, user, *input.Password); errors.Is(err, auth.ErrTooManyAttempts) || errors.Is(err, auth.ErrBusy) {
 		return nil, err
@@ -2614,7 +2620,8 @@ func (r *mutationResolver) SetDebugEndpointsEnabled(ctx context.Context, enabled
 
 // CreateSSOProvider is the resolver for the createSSOProvider field.
 func (r *mutationResolver) CreateSSOProvider(ctx context.Context, input model.CreateSSOProviderInput) (*model.SuccessResult, error) {
-	if _, err := requireAdmin(ctx, r.DB); err != nil {
+	adminID, err := requireAdmin(ctx, r.DB)
+	if err != nil {
 		return nil, err
 	}
 	if input.Name == "" || input.DisplayName == "" || input.ProviderType == "" ||
@@ -2658,6 +2665,9 @@ func (r *mutationResolver) CreateSSOProvider(ctx context.Context, input model.Cr
 	if input.Enabled != nil && !*input.Enabled {
 		row.Enabled = 0
 	}
+	if err := r.confirmAdmin(ctx, adminID, input.CurrentPassword); err != nil {
+		return nil, err
+	}
 	if err := db.AddOAuthProvider(ctx, r.DB, &row, input.SameProvider, r.envProvider()); err != nil {
 		return nil, providerError(err)
 	}
@@ -2667,7 +2677,8 @@ func (r *mutationResolver) CreateSSOProvider(ctx context.Context, input model.Cr
 
 // UpdateSSOProvider is the resolver for the updateSSOProvider field.
 func (r *mutationResolver) UpdateSSOProvider(ctx context.Context, id string, input model.UpdateSSOProviderInput) (*model.SuccessResult, error) {
-	if _, err := requireAdmin(ctx, r.DB); err != nil {
+	adminID, err := requireAdmin(ctx, r.DB)
+	if err != nil {
 		return nil, err
 	}
 	pid, err := strconv.ParseInt(id, 10, 64)
@@ -2693,19 +2704,6 @@ func (r *mutationResolver) UpdateSSOProvider(ctx context.Context, id string, inp
 	if input.DisplayName != nil {
 		updates["display_name"] = *input.DisplayName
 	}
-	if input.ProviderType != nil {
-		updates["provider_type"] = *input.ProviderType
-	}
-	if input.ClientID != nil {
-		updates["client_id"] = *input.ClientID
-	}
-	// Only update the secret when a non-empty value is provided (parity with Node).
-	if input.ClientSecret != nil && *input.ClientSecret != "" {
-		updates["client_secret"] = *input.ClientSecret
-	}
-	if input.IssuerURL != nil {
-		updates["issuer_url"] = *input.IssuerURL
-	}
 	if input.Scopes != nil {
 		updates["scopes"] = *input.Scopes
 	}
@@ -2716,15 +2714,39 @@ func (r *mutationResolver) UpdateSSOProvider(ctx context.Context, id string, inp
 		}
 		updates["auto_register"] = v
 	}
-	if input.DefaultRole != nil {
-		updates["default_role"] = *input.DefaultRole
-	}
-	if input.Enabled != nil {
-		v := 0
-		if *input.Enabled {
-			v = 1
+	// The rest decides who vouches for people and what they become. The form
+	// sends every field, so only real changes count.
+	guarded := false
+	for column, field := range map[string]struct {
+		to  *string
+		old string
+	}{
+		"provider_type": {input.ProviderType, existing.ProviderType},
+		"client_id":     {input.ClientID, existing.ClientID},
+		"issuer_url":    {input.IssuerURL, existing.IssuerURL},
+		"default_role":  {input.DefaultRole, existing.DefaultRole},
+	} {
+		if field.to != nil && *field.to != field.old {
+			updates[column] = *field.to
+			guarded = true
 		}
-		updates["enabled"] = v
+	}
+	// Only update the secret when a non-empty value is provided (parity with Node).
+	if input.ClientSecret != nil && *input.ClientSecret != "" {
+		updates["client_secret"] = *input.ClientSecret
+		guarded = true
+	}
+	if input.Enabled != nil && *input.Enabled != (existing.Enabled == 1) {
+		updates["enabled"] = 0
+		if *input.Enabled {
+			updates["enabled"] = 1
+			guarded = true
+		}
+	}
+	if guarded {
+		if err := r.confirmAdmin(ctx, adminID, input.CurrentPassword); err != nil {
+			return nil, err
+		}
 	}
 	if err := db.ChangeOAuthProvider(ctx, r.DB, existing, updates, input.SameProvider, r.envProvider()); err != nil {
 		return nil, providerError(err)
