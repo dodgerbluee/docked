@@ -10,7 +10,7 @@
   "license": "SEE LICENSE IN LICENSE",
   "devDependencies": {
     "better-npm-audit": "^3.11.0",
-    "concurrently": "^9.2.1",
+    "concurrently": "^9.2.5",
     "eslint": "^10.1.0",
     "prettier": "^3.8.1",
     "semver": "^7.7.4"
