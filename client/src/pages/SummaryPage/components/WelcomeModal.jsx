@@ -5,7 +5,8 @@
 
 import React from "react";
 import PropTypes from "prop-types";
-import { Server, BookOpen, Github, MonitorSmartphone } from "lucide-react";
+import { Server, BookOpen, MonitorSmartphone } from "lucide-react";
+import GitHubIcon from "../../../components/icons/GitHubIcon";
 import Modal from "../../../components/ui/Modal";
 import Button from "../../../components/ui/Button";
 import { GITHUB_REPO } from "../../../constants/api";
@@ -222,7 +223,7 @@ const WelcomeModal = ({ isOpen, onClose, onAddInstance, onAddTrackedApp }) => {
               className={styles.githubLink}
               aria-label="View on GitHub"
             >
-              <Github className={styles.githubIcon} size={20} />
+              <GitHubIcon className={styles.githubIcon} size={20} />
               <span>View on GitHub</span>
             </a>
           </div>

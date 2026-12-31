@@ -23,6 +23,7 @@ export function useAppInitialization({
 }) {
   // Track if initial fetch has been done to prevent re-fetching on every render
   const initialFetchDoneRef = useRef(false);
+  const secondaryFetchDoneRef = useRef(false);
 
   // Fetch cached data on page load/refresh (no Docker Hub calls)
   useEffect(() => {
@@ -73,7 +74,6 @@ export function useAppInitialization({
   ]);
 
   // Fetch avatar on app load (once only)
-  const secondaryFetchDoneRef = useRef(false);
   useEffect(() => {
     if (isAuthenticated && authToken && !secondaryFetchDoneRef.current) {
       secondaryFetchDoneRef.current = true;

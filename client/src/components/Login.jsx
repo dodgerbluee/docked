@@ -132,7 +132,7 @@ function Login({ onLogin }) {
     // Navigate to the backend OAuth initiation endpoint
     // This will redirect the user to the provider's login page
     const loginUrl = `${API_BASE_URL}/api/auth/oauth/login?provider=${encodeURIComponent(providerName)}`;
-    window.location.href = loginUrl;
+    window.location.assign(loginUrl);
   };
 
   return (

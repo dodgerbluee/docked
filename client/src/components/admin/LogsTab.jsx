@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { ChevronDown, ChevronRight, Pause, Play } from "lucide-react";
 import { graphqlClient } from "../../graphql/client";
 import { LOGS_QUERY } from "../../graphql/queries";
@@ -151,7 +151,9 @@ function LogsTab() {
     },
     [runFetchLogs]
   );
-  fetchLogsRef.current = fetchLogs;
+  useLayoutEffect(() => {
+    fetchLogsRef.current = fetchLogs;
+  }, [fetchLogs]);
 
   // A new line limit needs a fresh tail. Retire pending reads on unmount.
   useEffect(() => {
