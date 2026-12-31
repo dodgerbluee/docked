@@ -162,4 +162,5 @@ Found a bug or have a recommendation? [Open an issue](https://github.com/dodgerb
 
 ## License
 
-MIT
+[PolyForm Noncommercial 1.0.0](LICENSE): free to use, change and share for noncommercial purposes.
+Versions published before this change were offered under the MIT license.
