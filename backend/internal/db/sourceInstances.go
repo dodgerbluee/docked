@@ -120,7 +120,7 @@ func CreateSourceInstance(ctx context.Context, database *sql.DB, userID int64, n
 	result, err := database.ExecContext(ctx,
 		`INSERT INTO source_instances (user_id, name, url, username, password, api_key, auth_type, display_order, ip_address)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		userID, name, url, finalUsername, finalPassword, finalAPIKey, authType, nextOrder, ipAddress)
+		userID, name, url, finalUsername, sealed{&finalPassword}, sealed{finalAPIKey}, authType, nextOrder, ipAddress)
 	if err != nil {
 		return 0, fmt.Errorf("create source instance: %w", err)
 	}

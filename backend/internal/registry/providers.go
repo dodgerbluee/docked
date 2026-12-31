@@ -13,6 +13,8 @@ import (
 
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
+
+	"github.com/dockedapp/backend/internal/db"
 )
 
 // TokenFingerprint scopes credential-dependent caches by the credential used:
@@ -249,9 +251,7 @@ func (p *GitLabProvider) lookupDeployToken(ctx context.Context, userID int64, im
 	if err != nil {
 		return ""
 	}
-	var accessToken string
-	err = p.db.QueryRowContext(ctx,
-		"SELECT access_token FROM repository_access_tokens WHERE id = ?", tokenID).Scan(&accessToken)
+	accessToken, err := db.RepositoryTokenValue(ctx, p.db, tokenID)
 	if err != nil {
 		return ""
 	}

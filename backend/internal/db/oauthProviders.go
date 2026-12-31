@@ -30,7 +30,7 @@ const oauthProviderCols = `id, name, display_name, provider_type, client_id, cli
 
 func scanOAuthProvider(scan func(dest ...any) error) (*OAuthProviderRow, error) {
 	var r OAuthProviderRow
-	err := scan(&r.ID, &r.Name, &r.DisplayName, &r.ProviderType, &r.ClientID, &r.ClientSecret,
+	err := scan(&r.ID, &r.Name, &r.DisplayName, &r.ProviderType, &r.ClientID, sealed{&r.ClientSecret},
 		&r.IssuerURL, &r.Scopes, &r.AutoRegister, &r.DefaultRole, &r.Enabled, &r.CreatedAt, &r.UpdatedAt)
 	if err != nil {
 		return nil, err
@@ -112,7 +112,7 @@ func CreateOAuthProvider(ctx context.Context, database *sql.DB, r *OAuthProvider
 		 (name, display_name, provider_type, client_id, client_secret, issuer_url,
 		  scopes, auto_register, default_role, enabled)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		r.Name, r.DisplayName, r.ProviderType, r.ClientID, r.ClientSecret, r.IssuerURL,
+		r.Name, r.DisplayName, r.ProviderType, r.ClientID, sealed{&r.ClientSecret}, r.IssuerURL,
 		r.Scopes, r.AutoRegister, r.DefaultRole, r.Enabled)
 	if err != nil {
 		return 0, fmt.Errorf("create oauth provider: %w", err)
@@ -129,6 +129,9 @@ func UpdateOAuthProvider(ctx context.Context, database *sql.DB, id int64, update
 	sets := make([]string, 0, len(updates))
 	args := make([]any, 0, len(updates)+1)
 	for col, val := range updates {
+		if v, ok := val.(string); ok && col == "client_secret" {
+			val = sealed{&v}
+		}
 		sets = append(sets, col+" = ?")
 		args = append(args, val)
 	}
