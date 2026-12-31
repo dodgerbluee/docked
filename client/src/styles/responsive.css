@@ -98,3 +98,21 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* The name of a clickable card, which opens it by keyboard as well. */
+.card-name {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.card-name:focus-visible {
+  outline: 2px solid var(--dodger-blue);
+  outline-offset: 2px;
+}

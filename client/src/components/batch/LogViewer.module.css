@@ -49,31 +49,31 @@ body.dark-mode .content {
 }
 
 .logInfo {
-  color: var(--success-green);
+  color: var(--text-success);
   font-weight: 600;
 }
 
 .logWarn {
-  color: #fbbf24; /* Yellow/amber for warnings */
+  color: var(--text-warning); /* Yellow/amber for warnings */
   font-weight: 600;
 }
 
 body.dark-mode .logWarn {
-  color: #fcd34d; /* Lighter yellow for dark mode */
+  color: var(--text-warning); /* Lighter yellow for dark mode */
 }
 
 .logError {
-  color: var(--dodger-red);
+  color: var(--text-danger);
   font-weight: 600;
 }
 
 .logDebug {
-  color: #fb923c; /* Orange for debug logs (lighter than warn) */
+  color: var(--text-warning); /* Orange for debug logs (lighter than warn) */
   font-weight: 600;
 }
 
 body.dark-mode .logDebug {
-  color: #fdba74; /* Lighter orange for dark mode */
+  color: var(--text-warning); /* Lighter orange for dark mode */
 }
 
 .empty {

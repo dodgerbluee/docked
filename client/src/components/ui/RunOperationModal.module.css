@@ -14,7 +14,7 @@
 }
 
 .statusDone {
-  color: #22c55e;
+  color: var(--text-success);
 }
 
 .statusError {

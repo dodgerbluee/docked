@@ -159,7 +159,7 @@
 }
 
 .statusDone {
-  color: #22c55e;
+  color: var(--text-success);
 }
 
 .statusError {
@@ -167,12 +167,12 @@
 }
 
 .statusReconnecting {
-  color: #f59e0b;
+  color: var(--text-warning);
 }
 
 /* Status chips in the tab list */
 .chipDone {
-  color: #22c55e;
+  color: var(--text-success);
 }
 
 .chipError {
@@ -180,7 +180,7 @@
 }
 
 .chipReconnecting {
-  color: #f59e0b;
+  color: var(--text-warning);
 }
 
 .statusMeta {

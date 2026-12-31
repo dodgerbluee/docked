@@ -56,7 +56,7 @@ const HeroStats = ({ stats, shouldShowEmptyState, onSourceStatClick, onTrackedAp
   heroCards.push({
     id: "unusedImages",
     icon: AlertCircle,
-    label: "Unused Images",
+    label: "Unused images",
     value: shouldShowEmptyState ? 0 : stats.unusedImages,
     color: "purple",
     clickable: !shouldShowEmptyState,

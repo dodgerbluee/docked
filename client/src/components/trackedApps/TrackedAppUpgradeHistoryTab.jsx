@@ -109,7 +109,7 @@ function TrackedAppUpgradeHistoryTab() {
   if (loading) {
     return (
       <div className={styles.container}>
-        <LoadingSpinner size="md" message="Loading upgrade history..." />
+        <LoadingSpinner size="md" message="Loading upgrade history…" />
       </div>
     );
   }
@@ -195,7 +195,7 @@ function TrackedAppUpgradeHistoryTab() {
           <Search size={18} className={styles.searchIcon} />
           <input
             type="text"
-            placeholder="Search by app name, repository, or version..."
+            placeholder="Search by app name, repository, or version…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className={styles.searchInput}
@@ -208,7 +208,7 @@ function TrackedAppUpgradeHistoryTab() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className={styles.filterSelect}
           >
-            <option value="all">All Status</option>
+            <option value="all">Any result</option>
             <option value="success">Success</option>
             <option value="failed">Failed</option>
           </select>

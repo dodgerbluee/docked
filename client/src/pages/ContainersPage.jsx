@@ -340,7 +340,7 @@ function ContainersPage({
                 {containersPage.aggregatedContainers.isLoading && (
                   <LoadingSpinner
                     size="sm"
-                    message="Loading data..."
+                    message="Loading data…"
                     className={styles.loadingIndicator}
                   />
                 )}

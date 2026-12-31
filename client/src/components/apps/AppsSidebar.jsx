@@ -1,6 +1,6 @@
 /**
  * AppsSidebar
- * Sidebar for the Apps page. Provides view switching (All / By Runner)
+ * Sidebar for the Apps page. Provides view switching (All / By source)
  * and per-runner filtering when multiple runners are configured.
  * Mirrors the TrackedAppsSidebar pattern.
  */
@@ -61,7 +61,7 @@ const AppsSidebar = memo(function AppsSidebar({
           onClick={() => onViewChange(APPS_VIEWS.ALL)}
         >
           <Layers size={16} className={styles.sidebarItemIcon} />
-          <span className={styles.sidebarItemName}>All Apps</span>
+          <span className={styles.sidebarItemName}>All apps</span>
           {totalOps > 0 && <span className={styles.countBadge}>{totalOps}</span>}
         </button>
         <button
@@ -69,7 +69,7 @@ const AppsSidebar = memo(function AppsSidebar({
           onClick={() => onViewChange(APPS_VIEWS.GROUPED)}
         >
           <Server size={16} className={styles.sidebarItemIcon} />
-          <span className={styles.sidebarItemName}>By Runner</span>
+          <span className={styles.sidebarItemName}>By source</span>
         </button>
         <button
           className={`${styles.sidebarItem} ${view === APPS_VIEWS.HISTORY ? styles.active : ""}`}
@@ -84,7 +84,7 @@ const AppsSidebar = memo(function AppsSidebar({
       {runners.length > 1 && (
         <>
           <div className={styles.sidebarHeader}>
-            <h3>Filter by Runner</h3>
+            <h3>Filter by source</h3>
           </div>
           <div className={styles.filterContainer}>
             <div className={styles.filterBox}>

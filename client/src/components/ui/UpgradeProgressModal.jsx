@@ -44,23 +44,23 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
     if (container?.providesNetwork) {
       return [
         {
-          label: "Stopping dependent containers...",
+          label: "Stopping dependent containers…",
           duration: TIMING.STEP_DURATION_START_DEPENDENTS,
         },
         {
-          label: "Removing dependent containers...",
+          label: "Removing dependent containers…",
           duration: TIMING.STEP_DURATION_START_DEPENDENTS,
         },
-        { label: "Waiting for cleanup...", duration: TIMING.STEP_DURATION_CLEANUP },
-        { label: "Stopping tunnel container...", duration: TIMING.STEP_DURATION_STOP },
-        { label: "Pulling latest image...", duration: TIMING.STEP_DURATION_PULL },
-        { label: "Removing old tunnel container...", duration: TIMING.STEP_DURATION_REMOVE },
-        { label: "Creating new tunnel container...", duration: TIMING.STEP_DURATION_CREATE },
-        { label: "Starting tunnel container...", duration: TIMING.STEP_DURATION_START },
-        { label: "Waiting for tunnel to be ready...", duration: TIMING.STEP_DURATION_WAIT_NETWORK },
-        { label: "Recreating dependent containers...", duration: TIMING.STEP_DURATION_RECREATE },
+        { label: "Waiting for cleanup…", duration: TIMING.STEP_DURATION_CLEANUP },
+        { label: "Stopping tunnel container…", duration: TIMING.STEP_DURATION_STOP },
+        { label: "Pulling latest image…", duration: TIMING.STEP_DURATION_PULL },
+        { label: "Removing old tunnel container…", duration: TIMING.STEP_DURATION_REMOVE },
+        { label: "Creating new tunnel container…", duration: TIMING.STEP_DURATION_CREATE },
+        { label: "Starting tunnel container…", duration: TIMING.STEP_DURATION_START },
+        { label: "Waiting for tunnel to be ready…", duration: TIMING.STEP_DURATION_WAIT_NETWORK },
+        { label: "Recreating dependent containers…", duration: TIMING.STEP_DURATION_RECREATE },
         {
-          label: "Starting dependent containers...",
+          label: "Starting dependent containers…",
           duration: TIMING.STEP_DURATION_START_DEPENDENTS,
         },
       ];
@@ -69,17 +69,17 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
     // For dependent containers (usesNetworkMode) - show steps including network wait
     if (container?.usesNetworkMode) {
       return [
-        { label: "Stopping container...", duration: TIMING.STEP_DURATION_STOP },
-        { label: "Pulling latest image...", duration: TIMING.STEP_DURATION_PULL },
-        { label: "Removing old container...", duration: TIMING.STEP_DURATION_REMOVE },
+        { label: "Stopping container…", duration: TIMING.STEP_DURATION_STOP },
+        { label: "Pulling latest image…", duration: TIMING.STEP_DURATION_PULL },
+        { label: "Removing old container…", duration: TIMING.STEP_DURATION_REMOVE },
         {
-          label: "Waiting for network container to be ready...",
+          label: "Waiting for network container to be ready…",
           duration: TIMING.STEP_DURATION_WAIT_NETWORK,
         },
-        { label: "Creating new container...", duration: TIMING.STEP_DURATION_CREATE },
-        { label: "Starting container...", duration: TIMING.STEP_DURATION_START },
+        { label: "Creating new container…", duration: TIMING.STEP_DURATION_CREATE },
+        { label: "Starting container…", duration: TIMING.STEP_DURATION_START },
         {
-          label: "Waiting for container to be ready...",
+          label: "Waiting for container to be ready…",
           duration: TIMING.STEP_DURATION_WAIT_READY_SHORT,
         },
       ];
@@ -87,12 +87,12 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
 
     // Default steps for regular containers
     return [
-      { label: "Stopping container...", duration: TIMING.STEP_DURATION_STOP },
-      { label: "Pulling latest image...", duration: TIMING.STEP_DURATION_PULL },
-      { label: "Removing old container...", duration: TIMING.STEP_DURATION_REMOVE },
-      { label: "Creating new container...", duration: TIMING.STEP_DURATION_CREATE },
-      { label: "Starting container...", duration: TIMING.STEP_DURATION_START },
-      { label: "Waiting for container to be ready...", duration: TIMING.STEP_DURATION_WAIT_READY },
+      { label: "Stopping container…", duration: TIMING.STEP_DURATION_STOP },
+      { label: "Pulling latest image…", duration: TIMING.STEP_DURATION_PULL },
+      { label: "Removing old container…", duration: TIMING.STEP_DURATION_REMOVE },
+      { label: "Creating new container…", duration: TIMING.STEP_DURATION_CREATE },
+      { label: "Starting container…", duration: TIMING.STEP_DURATION_START },
+      { label: "Waiting for container to be ready…", duration: TIMING.STEP_DURATION_WAIT_READY },
     ];
   }, [container]);
 
@@ -432,7 +432,7 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
             <div className={styles.progressIconContainer}>
               <Wifi size={48} className={styles.reconnectingIcon} />
             </div>
-            <h3 className={styles.title}>Reconnecting...</h3>
+            <h3 className={styles.title}>Reconnecting…</h3>
             <p className={styles.message}>
               The UI connection was lost during the upgrade. We{"'"}re automatically reconnecting
               and verifying the upgrade completed.

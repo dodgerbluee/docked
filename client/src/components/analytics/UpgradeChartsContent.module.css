@@ -45,12 +45,12 @@ body.dark-mode .statItem:hover {
 }
 
 .statIconSuccess {
-  color: #10b981;
+  color: var(--text-success);
   flex-shrink: 0;
 }
 
 .statIconWarning {
-  color: #f59e0b;
+  color: var(--text-warning);
   flex-shrink: 0;
 }
 

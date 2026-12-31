@@ -30,12 +30,12 @@
 }
 
 .statIconSuccess {
-  color: #10b981;
+  color: var(--text-success);
   flex-shrink: 0;
 }
 
 .statIconError {
-  color: #ef4444;
+  color: var(--text-danger);
   flex-shrink: 0;
 }
 
@@ -228,12 +228,12 @@ body.dark-mode .historyCard:hover {
 }
 
 .successIcon {
-  color: #10b981;
+  color: var(--text-success);
   flex-shrink: 0;
 }
 
 .errorIcon {
-  color: #ef4444;
+  color: var(--text-danger);
   flex-shrink: 0;
 }
 
@@ -307,12 +307,12 @@ body.dark-mode .opBadge {
 
 .exitOk {
   background: rgba(16, 185, 129, 0.12);
-  color: #10b981;
+  color: var(--text-success);
 }
 
 .exitFail {
   background: rgba(239, 68, 68, 0.12);
-  color: #ef4444;
+  color: var(--text-danger);
 }
 
 /* ── Empty state ──────────────────────────────────────────────────── */

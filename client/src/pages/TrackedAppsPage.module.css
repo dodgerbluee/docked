@@ -271,7 +271,7 @@ body.dark-mode .checkmark {
 .errorMessage {
   background: rgba(239, 62, 66, 0.1);
   border: 1px solid rgba(239, 62, 66, 0.3);
-  color: var(--dodger-red);
+  color: var(--text-danger);
   padding: 12px;
   border-radius: 6px;
   margin-bottom: 16px;

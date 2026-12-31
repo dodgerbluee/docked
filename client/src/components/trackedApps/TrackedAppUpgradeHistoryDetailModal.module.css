@@ -26,11 +26,11 @@
 }
 
 .statusSuccess .statusIcon {
-  color: #10b981;
+  color: var(--text-success);
 }
 
 .statusFailed .statusIcon {
-  color: #ef4444;
+  color: var(--text-danger);
 }
 
 .statusContent {
@@ -183,7 +183,7 @@
   background: rgba(239, 68, 68, 0.1);
   border: 1px solid rgba(239, 68, 68, 0.3);
   border-radius: 6px;
-  color: #ef4444;
+  color: var(--text-danger);
   font-family: monospace;
   font-size: 0.9rem;
   white-space: pre-wrap;

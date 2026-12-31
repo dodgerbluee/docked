@@ -115,7 +115,7 @@ const DataTab = React.memo(function DataTab() {
                   <SearchInput
                     value={searchQuery}
                     onChange={handleSearchChange}
-                    placeholder="Search entries..."
+                    placeholder="Search entries…"
                     className={styles.searchInput}
                   />
                   {viewMode === "formatted" ? (

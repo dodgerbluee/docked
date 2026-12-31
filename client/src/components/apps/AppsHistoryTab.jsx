@@ -187,7 +187,7 @@ export default function AppsHistoryTab({ runners }) {
   if (loading) {
     return (
       <div className={styles.container}>
-        <LoadingSpinner size="md" message="Loading history..." />
+        <LoadingSpinner size="md" message="Loading history…" />
       </div>
     );
   }
@@ -251,7 +251,7 @@ export default function AppsHistoryTab({ runners }) {
             onChange={(e) => setStatusFilter(e.target.value)}
             className={styles.filterSelect}
           >
-            <option value="all">All Status</option>
+            <option value="all">Any result</option>
             <option value="success">Success</option>
             <option value="failed">Failed</option>
           </select>

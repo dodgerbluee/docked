@@ -32,17 +32,17 @@
 }
 
 .successIcon {
-  color: #10b981;
+  color: var(--text-success);
   animation: successScale 0.5s ease-out;
 }
 
 .errorIcon {
-  color: #ef4444;
+  color: var(--text-danger);
   animation: shake 0.5s ease-out;
 }
 
 .errorIconSmall {
-  color: #ef4444;
+  color: var(--text-danger);
   flex-shrink: 0;
 }
 
@@ -270,7 +270,7 @@
 }
 
 .containerErrorText {
-  color: #ef4444;
+  color: var(--text-danger);
   font-size: 0.85rem;
   margin-left: 32px;
   margin-top: 4px;
@@ -289,7 +289,7 @@
 }
 
 .checkIcon {
-  color: #10b981;
+  color: var(--text-success);
   animation: checkmarkPop 0.3s ease-out;
 }
 
@@ -342,7 +342,7 @@
 }
 
 .errorItemMessage {
-  color: #ef4444;
+  color: var(--text-danger);
   font-size: 0.85rem;
   flex: 1;
   word-break: break-word;
@@ -354,7 +354,7 @@
 }
 
 .errorMessage {
-  color: #ef4444;
+  color: var(--text-danger);
   background: rgba(239, 68, 68, 0.1);
   border: 1px solid rgba(239, 68, 68, 0.2);
   border-radius: 8px;

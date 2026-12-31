@@ -43,7 +43,7 @@ const ContainersHeader = ({
   }, [mobileSearchOpen]);
 
   const mobileRefreshTitle = useMemo(() => {
-    return pullingDockerHub ? "Checking for updates..." : "Check for updates";
+    return pullingDockerHub ? "Checking for updates…" : "Check for updates";
   }, [pullingDockerHub]);
 
   return (
@@ -57,7 +57,7 @@ const ContainersHeader = ({
             <SearchInput
               value={searchQuery}
               onChange={onSearchChange}
-              placeholder="Search containers..."
+              placeholder="Search containers…"
               className={styles.searchInput}
             />
           </div>
@@ -74,7 +74,7 @@ const ContainersHeader = ({
                 icon={RefreshCw}
                 size="sm"
               >
-                {pullingDockerHub ? "Checking for Updates..." : "Check for Updates"}
+                {pullingDockerHub ? "Checking…" : "Check for updates"}
               </Button>
               {showCheckmark && <Check className={styles.checkmark} size={20} />}
             </div>
@@ -130,7 +130,7 @@ const ContainersHeader = ({
           <SearchInput
             value={searchQuery}
             onChange={onSearchChange}
-            placeholder="Search containers..."
+            placeholder="Search containers…"
             className={styles.mobileSearchInput}
             autoFocus
           />

@@ -50,7 +50,7 @@ body.dark-mode .runCard.selected {
 }
 
 .successIcon {
-  color: var(--success-green);
+  color: var(--text-success);
   flex-shrink: 0;
 }
 
@@ -66,7 +66,7 @@ body.dark-mode .runCard.selected {
 }
 
 .errorIcon {
-  color: var(--dodger-red);
+  color: var(--text-danger);
   flex-shrink: 0;
 }
 

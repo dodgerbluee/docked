@@ -322,7 +322,7 @@ export const useAuth = () => {
           !logoutInProgressRef.current &&
           handleLogoutRef.current
         ) {
-          console.warn("Authentication token invalid, logging out...");
+          console.warn("Authentication token invalid, logging out…");
           logoutInProgressRef.current = true;
           handleLogoutRef.current();
           setTimeout(() => {

@@ -60,7 +60,7 @@ const ContainerHealthOverview = ({
       <div className={styles.header}>
         <div className={styles.headerContent}>
           <Activity size={20} className={styles.headerIcon} />
-          <h3 className={styles.title}>Container Health</h3>
+          <h3 className={styles.title}>Container health</h3>
         </div>
       </div>
 

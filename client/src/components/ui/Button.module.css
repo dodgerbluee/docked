@@ -62,8 +62,8 @@
 }
 
 .primary:hover:not(:disabled) {
-  background: var(--dodger-blue-light);
-  border-color: var(--dodger-blue-light);
+  background: var(--dodger-blue-dark);
+  border-color: var(--dodger-blue-dark);
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(30, 144, 255, 0.3);
 }
@@ -81,14 +81,14 @@
 }
 
 .danger {
-  background: var(--dodger-red);
+  background: #c8252a;
   color: white;
-  border: 1px solid var(--dodger-red);
+  border: 1px solid #c8252a;
 }
 
 .danger:hover:not(:disabled) {
-  background: var(--dodger-red-light);
-  border-color: var(--dodger-red-light);
+  background: #a81d21;
+  border-color: #a81d21;
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(220, 53, 69, 0.3);
 }
@@ -137,8 +137,8 @@
 }
 
 body.dark-mode .primary {
-  background: var(--dodger-blue-light);
-  border-color: var(--dodger-blue-light);
+  background: #1a73c8;
+  border-color: #1a73c8;
 }
 
 body.dark-mode .primary:hover:not(:disabled) {
@@ -155,8 +155,8 @@ body.dark-mode .primary:hover:not(:disabled) {
   .sm {
     padding: var(--spacing-mobile-sm) var(--spacing-mobile-md);
     font-size: var(--font-size-mobile-sm);
-    min-height: 40px;
-    min-width: 40px;
+    min-height: var(--touch-target-min);
+    min-width: var(--touch-target-min);
   }
 
   .md {

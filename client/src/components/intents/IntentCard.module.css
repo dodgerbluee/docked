@@ -101,12 +101,12 @@ body.dark-mode .badgeScheduled {
 
 .badgeDryRun {
   background: rgba(245, 158, 11, 0.12);
-  color: #d97706;
+  color: var(--text-warning);
 }
 
 body.dark-mode .badgeDryRun {
   background: rgba(245, 158, 11, 0.2);
-  color: #fbbf24;
+  color: var(--text-warning);
 }
 
 .toggleButton {
@@ -226,12 +226,12 @@ body.dark-mode .actionButton:hover {
 }
 
 .dryRunAction:hover {
-  color: #d97706 !important;
+  color: var(--text-warning) !important;
   background: rgba(245, 158, 11, 0.08) !important;
 }
 
 body.dark-mode .dryRunAction:hover {
-  color: #fbbf24 !important;
+  color: var(--text-warning) !important;
   background: rgba(245, 158, 11, 0.15) !important;
 }
 

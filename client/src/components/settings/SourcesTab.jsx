@@ -118,7 +118,7 @@ const SourcesTab = React.memo(function SourcesTab({
             {isAnyUpdating ? (
               <>
                 <Loader size={13} className={styles.spinIcon} />
-                Updating {runner.updatingRunners.size} runner
+                Updating {runner.updatingRunners.size} source
                 {runner.updatingRunners.size !== 1 ? "s" : ""}…
               </>
             ) : (
@@ -147,22 +147,22 @@ const SourcesTab = React.memo(function SourcesTab({
                   padding="sm"
                   className={styles.sourceCard}
                   onClick={() => runner.setDetailRunner(r)}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Open ${r.name}`}
-                  onKeyDown={(e) => {
-                    if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
-                      e.preventDefault();
-                      runner.setDetailRunner(r);
-                    }
-                  }}
                 >
                   <div className={styles.runnerHeader}>
                     <div className={styles.runnerIcon}>
                       <Server size={18} />
                     </div>
                     <div className={styles.runnerMeta}>
-                      <strong className={styles.runnerName}>{r.name}</strong>
+                      <button
+                        type="button"
+                        className={`card-name ${styles.runnerName}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          runner.setDetailRunner(r);
+                        }}
+                      >
+                        {r.name}
+                      </button>
                       <span className={styles.runnerUrl}>{r.url}</span>
                     </div>
                     <div className={styles.statusColumn}>
@@ -196,10 +196,6 @@ const SourcesTab = React.memo(function SourcesTab({
                         );
                       })()}
                     </div>
-                  </div>
-
-                  <div className={styles.instanceBadges}>
-                    <span className={`${styles.typeBadge} ${styles.typeBadgeRunner}`}>Runner</span>
                   </div>
 
                   {!!r.docker_enabled && hs && !hs.checking && (

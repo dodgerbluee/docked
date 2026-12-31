@@ -91,7 +91,7 @@ it("selects eligible updates, keeps runner identities distinct and restores sing
   expect(screen.getByLabelText("Select Video on core")).not.toBeChecked();
   fireEvent.change(screen.getByLabelText("Bulk action"), { target: { value: "restart" } });
   expect(screen.getByLabelText("Select Other on media")).toBeChecked();
-  const search = screen.getByPlaceholderText("Search apps...");
+  const search = screen.getByPlaceholderText("Search apps…");
   fireEvent.change(search, { target: { value: "missingapp" } });
   expect(button("Review 0 apps →")).toBeDisabled();
   fireEvent.change(search, { target: { value: "" } });
@@ -116,7 +116,7 @@ it("submits only the filtered and confirmed targets and streams separate results
   fetch.mockResolvedValue(new Response(lines));
   await enter();
   fireEvent.click(screen.getByLabelText("Filter by core"));
-  fireEvent.change(screen.getByPlaceholderText("Search apps..."), { target: { value: "Video" } });
+  fireEvent.change(screen.getByPlaceholderText("Search apps…"), { target: { value: "Video" } });
   fireEvent.click(button("Review 2 apps →"));
   expect(fetch).not.toHaveBeenCalled();
   fireEvent.click(button("Run Upgrade (2)"));

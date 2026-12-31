@@ -180,14 +180,14 @@ const SourceContainerCard = React.memo(function SourceContainerCard({
                   isPortainer
                     ? blockedMessage
                     : upgrading
-                      ? "Rebuilding..."
+                      ? "Rebuilding…"
                       : "Rebuild container with latest image"
                 }
                 aria-label={
                   isPortainer
                     ? blockedMessage
                     : upgrading
-                      ? "Rebuilding..."
+                      ? "Rebuilding…"
                       : "Rebuild container with latest image"
                 }
                 onClick={(e) => {
@@ -212,7 +212,7 @@ const SourceContainerCard = React.memo(function SourceContainerCard({
                 }}
               >
                 {upgrading ? (
-                  <span className={styles.upgradingText}>Rebuilding...</span>
+                  <span className={styles.upgradingText}>Rebuilding…</span>
                 ) : (
                   <span className={styles.rebuildText}>Rebuild</span>
                 )}
@@ -240,7 +240,7 @@ const SourceContainerCard = React.memo(function SourceContainerCard({
               title="Container was checked but no digest was returned from the registry"
             >
               <AlertCircle size={14} />
-              <span>No Digest</span>
+              <span>No digest</span>
             </div>
           )
         )}

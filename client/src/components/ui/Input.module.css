@@ -11,7 +11,7 @@
 }
 
 .required {
-  color: var(--dodger-red);
+  color: var(--text-danger);
   margin-left: 4px;
 }
 
@@ -51,7 +51,7 @@
 
 .errorMessage {
   margin-top: 6px;
-  color: var(--dodger-red);
+  color: var(--text-danger);
   font-size: 0.875rem;
   font-weight: 500;
 }

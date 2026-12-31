@@ -39,7 +39,7 @@ const TrackedAppsHeader = ({
   }, [mobileSearchOpen]);
 
   const mobileRefreshTitle = useMemo(() => {
-    return checkingUpdates ? "Checking for updates..." : "Check for updates";
+    return checkingUpdates ? "Checking for updates…" : "Check for updates";
   }, [checkingUpdates]);
 
   return (
@@ -54,7 +54,7 @@ const TrackedAppsHeader = ({
             <SearchInput
               value={searchQuery}
               onChange={onSearchChange}
-              placeholder="Search apps..."
+              placeholder="Search apps…"
               className={styles.searchInput}
             />
           </div>
@@ -71,7 +71,7 @@ const TrackedAppsHeader = ({
                 icon={RefreshCw}
                 size="sm"
               >
-                {checkingUpdates ? "Checking for Updates..." : "Check for Updates"}
+                {checkingUpdates ? "Checking…" : "Check for updates"}
               </Button>
             </div>
           </div>
@@ -124,7 +124,7 @@ const TrackedAppsHeader = ({
           <SearchInput
             value={searchQuery}
             onChange={onSearchChange}
-            placeholder="Search apps..."
+            placeholder="Search apps…"
             className={styles.mobileSearchInput}
             autoFocus
           />

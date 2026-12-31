@@ -22,7 +22,7 @@ const RateLimitError = ({ error, onDismiss, onRetry, pulling, loading }) => {
           <p className={rateLimitStyles.rateLimitMessage}>{error}</p>
           <div className={rateLimitStyles.rateLimitActions}>
             <Button onClick={onRetry} disabled={pulling || loading} variant="primary" size="sm">
-              {pulling || loading ? "Retrying..." : "Try Again"}
+              {pulling || loading ? "Retrying…" : "Try Again"}
             </Button>
           </div>
         </div>

@@ -98,7 +98,7 @@ const TrackedAppsSidebar = React.memo(function TrackedAppsSidebar({
 
       {/* Source Filter */}
       <div className={styles.sidebarHeader}>
-        <h3>Filter by Source</h3>
+        <h3>Filter by source</h3>
       </div>
       <div className={styles.filterContainer}>
         <div className={styles.filterBox}>

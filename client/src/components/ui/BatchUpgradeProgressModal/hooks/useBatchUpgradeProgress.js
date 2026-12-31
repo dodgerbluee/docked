@@ -24,12 +24,12 @@ export const useBatchUpgradeProgress = (isOpen, containers, onSuccess, onError, 
 
   const steps = useMemo(
     () => [
-      { label: "Stopping container...", duration: 2000 },
-      { label: "Pulling latest image...", duration: 5000 },
-      { label: "Removing old container...", duration: 1500 },
-      { label: "Creating new container...", duration: 2000 },
-      { label: "Starting container...", duration: 2000 },
-      { label: "Waiting for container to be ready...", duration: 10000 },
+      { label: "Stopping container…", duration: 2000 },
+      { label: "Pulling latest image…", duration: 5000 },
+      { label: "Removing old container…", duration: 1500 },
+      { label: "Creating new container…", duration: 2000 },
+      { label: "Starting container…", duration: 2000 },
+      { label: "Waiting for container to be ready…", duration: 10000 },
     ],
     []
   );

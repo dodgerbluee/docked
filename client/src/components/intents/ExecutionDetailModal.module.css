@@ -8,7 +8,7 @@
 
 .error {
   padding: 16px;
-  color: var(--dodger-red);
+  color: var(--text-danger);
   font-size: 0.85rem;
   text-align: center;
 }
@@ -85,19 +85,19 @@
 }
 
 .counterSuccess .counterNumber {
-  color: var(--success-green);
+  color: var(--text-success);
 }
 
 .counterFailed .counterNumber {
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 .counterSkipped .counterNumber {
-  color: #d97706;
+  color: var(--text-warning);
 }
 
 body.dark-mode .counterSkipped .counterNumber {
-  color: #fbbf24;
+  color: var(--text-warning);
 }
 
 .executionError {
@@ -108,7 +108,7 @@ body.dark-mode .counterSkipped .counterNumber {
   background: rgba(239, 62, 66, 0.08);
   border: 1px solid rgba(239, 62, 66, 0.2);
   border-radius: 8px;
-  color: var(--dodger-red);
+  color: var(--text-danger);
   font-size: 0.8125rem;
   margin-top: 4px;
 }
@@ -239,7 +239,7 @@ body.dark-mode .containerRow:hover {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  color: var(--dodger-red);
+  color: var(--text-danger);
   font-size: 0.8125rem;
   margin-top: 2px;
 }

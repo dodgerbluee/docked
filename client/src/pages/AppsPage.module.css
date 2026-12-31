@@ -293,7 +293,7 @@ body.dark-mode .stackHeader:hover {
 
 .runnerVersionOutdated {
   border-color: #f59e0b;
-  color: #f59e0b;
+  color: var(--text-warning);
 }
 
 .updateDot {
@@ -388,7 +388,7 @@ body.dark-mode .emptyStateLink:hover {
 }
 
 .updateCardIcon {
-  color: #f59e0b;
+  color: var(--text-warning);
   flex-shrink: 0;
 }
 
@@ -402,7 +402,7 @@ body.dark-mode .emptyStateLink:hover {
 .updateCardTitle {
   font-size: 0.85rem;
   font-weight: 600;
-  color: #f59e0b;
+  color: var(--text-warning);
 }
 
 .updateCardVersions {
@@ -413,7 +413,7 @@ body.dark-mode .emptyStateLink:hover {
 
 .updateCardArrow {
   font-weight: 700;
-  color: #f59e0b;
+  color: var(--text-warning);
 }
 
 .updateCardBtn {
@@ -426,7 +426,7 @@ body.dark-mode .emptyStateLink:hover {
   background: rgba(245, 158, 11, 0.12);
   border: 1px solid rgba(245, 158, 11, 0.4);
   border-radius: 6px;
-  color: #f59e0b;
+  color: var(--text-warning);
   cursor: pointer;
   flex-shrink: 0;
   transition:
@@ -503,7 +503,7 @@ body.dark-mode .emptyStateLink:hover {
 }
 
 .confirmLastRunOk {
-  color: #22c55e;
+  color: var(--text-success);
 }
 
 .confirmLastRunFail {
