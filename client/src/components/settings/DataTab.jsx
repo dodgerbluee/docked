@@ -6,7 +6,6 @@ import Alert from "../ui/Alert";
 import SearchInput from "../ui/SearchInput";
 import { CardSkeleton } from "../ui/LoadingSkeleton";
 import styles from "./DataTab.module.css";
-import { useDeveloperMode } from "./DataTab/hooks/useDeveloperMode";
 import { useContainerData } from "./DataTab/hooks/useContainerData";
 import { useContainerExpansion } from "./DataTab/hooks/useContainerExpansion";
 import { useDataTabSearch } from "./DataTab/hooks/useDataTabSearch";
@@ -19,7 +18,6 @@ import { formatDate } from "./DataTab/utils/containerDataProcessing";
  */
 const DataTab = React.memo(function DataTab() {
   // Use extracted hooks
-  const { developerModeEnabled, checkingDeveloperMode } = useDeveloperMode();
   const { dataEntries, loading, error, fetchContainerData } = useContainerData();
   const { searchQuery, setSearchQuery, filteredDataEntries } = useDataTabSearch(dataEntries);
   const {
@@ -81,24 +79,10 @@ const DataTab = React.memo(function DataTab() {
     return null;
   }, [dataEntries]);
 
-  if (checkingDeveloperMode || loading) {
+  if (loading) {
     return (
       <div className={styles.dataTab}>
         <CardSkeleton />
-      </div>
-    );
-  }
-
-  // If developer mode is not enabled, show message
-  if (!developerModeEnabled) {
-    return (
-      <div className={styles.dataTab}>
-        <Card>
-          <Alert variant="warning">
-            Data viewer is only available when Developer Mode is enabled. Enable it in General
-            Settings.
-          </Alert>
-        </Card>
       </div>
     );
   }

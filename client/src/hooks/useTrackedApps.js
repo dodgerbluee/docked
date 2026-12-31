@@ -377,7 +377,7 @@ export function useTrackedApps(isAuthenticated, authToken) {
           message: `Are you sure you want to mark ${displayName} as upgraded to version ${latestVersion}?`,
           onConfirm: handleConfirm,
           onClose: handleCancel,
-          variant: "success", // Use green success variant like upgrade modal
+          variant: "primary",
         });
       });
     },

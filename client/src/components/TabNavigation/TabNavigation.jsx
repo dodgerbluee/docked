@@ -1,8 +1,10 @@
 import React, { memo } from "react";
 import { LayoutDashboard, MonitorSmartphone, BarChart3, Layers, Cpu } from "lucide-react";
 import PropTypes from "prop-types";
+import { Link } from "react-router-dom";
 import { containerShape } from "../../utils/propTypes";
 import { TAB_NAMES } from "../../constants/apiConstants";
+import { PAGE_PATHS } from "../../constants/routes";
 import "./TabNavigation.css";
 
 /**
@@ -17,55 +19,61 @@ const TabNavigation = ({
   appsWithUpdates = 0,
 }) => {
   return (
-    <div className="tabs-container">
+    <nav className="tabs-container" aria-label="Main navigation">
       <div className="tabs">
-        <button
+        <Link
+          to={PAGE_PATHS[TAB_NAMES.SUMMARY]}
           className={`tab ${activeTab === TAB_NAMES.SUMMARY ? "active" : ""}`}
           onClick={() => onTabChange(TAB_NAMES.SUMMARY)}
-          aria-label="Summary tab"
+          aria-current={activeTab === TAB_NAMES.SUMMARY ? "page" : undefined}
         >
           <LayoutDashboard size={18} />
           Summary
-        </button>
-        <button
+        </Link>
+        <Link
+          to={PAGE_PATHS[TAB_NAMES.CONTAINERS]}
           className={`tab ${activeTab === TAB_NAMES.CONTAINERS ? "active" : ""}`}
           onClick={() => onTabChange(TAB_NAMES.CONTAINERS)}
-          aria-label="Containers tab"
+          aria-current={activeTab === TAB_NAMES.CONTAINERS ? "page" : undefined}
         >
           <Layers size={18} />
           Containers
           {containersWithUpdates.length > 0 && (
             <span className="tab-badge">{containersWithUpdates.length}</span>
           )}
-        </button>
-        <button
+        </Link>
+        <Link
+          to={PAGE_PATHS[TAB_NAMES.APPS]}
           className={`tab ${activeTab === TAB_NAMES.APPS ? "active" : ""}`}
           onClick={() => onTabChange(TAB_NAMES.APPS)}
-          aria-label={`Apps tab${appsWithUpdates > 0 ? `, ${appsWithUpdates} updates` : ""}`}
+          aria-current={activeTab === TAB_NAMES.APPS ? "page" : undefined}
+          aria-label={`Apps${appsWithUpdates > 0 ? `, ${appsWithUpdates} updates` : ""}`}
         >
           <Cpu size={18} />
           Apps
           {appsWithUpdates > 0 && <span className="tab-badge">{appsWithUpdates}</span>}
-        </button>
-        <button
+        </Link>
+        <Link
+          to={PAGE_PATHS[TAB_NAMES.TRACKED_APPS]}
           className={`tab ${activeTab === TAB_NAMES.TRACKED_APPS ? "active" : ""}`}
           onClick={() => onTabChange(TAB_NAMES.TRACKED_APPS)}
-          aria-label="Repos tab"
+          aria-current={activeTab === TAB_NAMES.TRACKED_APPS ? "page" : undefined}
         >
           <MonitorSmartphone size={18} />
           Repos
           {trackedAppsBehind > 0 && <span className="tab-badge">{trackedAppsBehind}</span>}
-        </button>
-        <button
+        </Link>
+        <Link
+          to={PAGE_PATHS[TAB_NAMES.ANALYTICS]}
           className={`tab ${activeTab === TAB_NAMES.ANALYTICS ? "active" : ""}`}
           onClick={() => onTabChange(TAB_NAMES.ANALYTICS)}
-          aria-label="Analytics tab"
+          aria-current={activeTab === TAB_NAMES.ANALYTICS ? "page" : undefined}
         >
           <BarChart3 size={18} />
           Analytics
-        </button>
+        </Link>
       </div>
-    </div>
+    </nav>
   );
 };
 

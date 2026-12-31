@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { Provider as UrqlProvider } from "urql";
 import { graphqlClient } from "./graphql/client";
 import "./index.css";
@@ -29,14 +29,14 @@ if (typeof window !== "undefined") {
   window.addEventListener("wheel", handleScroll, { passive: true });
 }
 
+const router = createBrowserRouter([{ path: "*", element: <App /> }]);
+
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(
   <React.StrictMode>
     <ErrorBoundary>
       <UrqlProvider value={graphqlClient}>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <RouterProvider router={router} />
       </UrqlProvider>
     </ErrorBoundary>
   </React.StrictMode>

@@ -5,335 +5,34 @@
  * when at least one source exists.
  */
 
-import React, { useState, useCallback, useEffect, lazy, Suspense } from "react";
+import React, { useState, lazy, Suspense } from "react";
 import PropTypes from "prop-types";
-import axios from "axios";
-import {
-  Server,
-  Wifi,
-  WifiOff,
-  ArrowUpCircle,
-  Plus,
-  X,
-  Trash2,
-  Loader,
-  Terminal,
-  Clock,
-  Play,
-  RotateCcw,
-} from "lucide-react";
-import { API_BASE_URL } from "../../constants/api";
-import { uninstallRunner } from "../../graphql/runnerOps";
-import { graphqlClient } from "../../graphql/client";
-import { DELETE_RUNNER_MUTATION } from "../../graphql/queries";
+import { Server, Wifi, WifiOff, ArrowUpCircle, Loader, Terminal } from "lucide-react";
 import Card from "../ui/Card";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import Button from "../ui/Button";
 import LoadingSpinner from "../ui/LoadingSpinner";
-import Alert from "../ui/Alert";
-import ContainerBlocklist from "./ContainerBlocklist";
+import LoadError from "../ui/LoadError";
+import { SettingRow, SettingRows, SettingSection } from "../ui/Settings";
+import BlocklistModal from "./sources/BlocklistModal";
+import EnrollmentModal from "./sources/EnrollmentModal";
+import OperationsModal from "./sources/OperationsModal";
+import RunnerDeleteDialog from "./sources/RunnerDeleteDialog";
+import RunnerEditModal from "./sources/RunnerEditModal";
 import RunnerDetailModal from "./RunnerDetailModal";
 import RunOperationModal from "../ui/RunOperationModal";
-import { EnrollmentModal } from "./RunnerTab";
 import { hasVersionUpdate } from "../../utils/versionHelpers";
+import { useBlocklist } from "../../hooks/useBlocklist";
 import { useRunnerState } from "../../hooks/useRunnerState";
+import { toast } from "../../utils/toast";
 import styles from "./SourcesTab.module.css";
-import runnerStyles from "./RunnerTab.module.css";
 
 const IntentsPage = lazy(() => import("../../pages/IntentsPage"));
-
-/* ── Runner sub-components (imported from RunnerTab for reuse) ─────────── */
-
-// RunnerEditForm — inline edit form for runner name/URL
-function RunnerEditForm({ runner, onSave, onCancel, saving }) {
-  const [form, setForm] = useState({
-    name: runner.name,
-    url: runner.url,
-    enabled: runner.enabled !== 0,
-  });
-  const [error, setError] = useState("");
-
-  const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!form.name.trim()) return setError("Name is required");
-    if (!form.url.trim()) return setError("URL is required");
-    try {
-      new URL(form.url.trim());
-    } catch {
-      return setError("Invalid URL format");
-    }
-    setError("");
-    // urql resolves GraphQL failures through result.error rather than
-    // rejecting, so the save must report back: otherwise the form closes as if
-    // the runner had been updated and the typed values are lost.
-    const res = await onSave({
-      name: form.name.trim(),
-      url: form.url.trim(),
-      enabled: form.enabled,
-    });
-    if (res && !res.success) setError(res.error || "Failed to update runner");
-  };
-
-  return (
-    <form className={runnerStyles.form} onSubmit={handleSubmit}>
-      <div className={runnerStyles.formRow}>
-        <label className={runnerStyles.label}>Name</label>
-        <input
-          className={runnerStyles.input}
-          type="text"
-          value={form.name}
-          onChange={set("name")}
-          autoFocus
-        />
-      </div>
-      <div className={runnerStyles.formRow}>
-        <label className={runnerStyles.label}>URL</label>
-        <input
-          className={runnerStyles.input}
-          type="url"
-          value={form.url}
-          onChange={set("url")}
-          placeholder="http://192.168.1.100:7777"
-        />
-      </div>
-      {error && <p className={runnerStyles.formError}>{error}</p>}
-      <div className={runnerStyles.formActions}>
-        <Button type="submit" variant="primary" disabled={saving}>
-          {saving ? "Saving..." : "Update Runner"}
-        </Button>
-        <Button type="button" variant="secondary" onClick={onCancel} disabled={saving}>
-          Cancel
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-// OperationsModal — shows runner operations grouped by app
-function formatAge(ts) {
-  if (!ts) return null;
-  const secs = Math.floor((Date.now() - new Date(ts).getTime()) / 1000);
-  if (secs < 60) return `${secs}s ago`;
-  if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
-  if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`;
-  return `${Math.floor(secs / 86400)}d ago`;
-}
-
-/* ── Inline imports for runner modals (re-using RunnerTab CSS) ─────────── */
-// We import OperationsModal and DeleteRunnerDialog inline since they're
-// private to RunnerTab and not exported. We duplicate them here minimally.
-
-function OperationsModal({ runner, onClose, onRun }) {
-  const [apps, setApps] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState(null);
-
-  const fetchData = useCallback(
-    async (isRefresh = false) => {
-      if (isRefresh) setRefreshing(true);
-      else setLoading(true);
-      setError(null);
-      try {
-        const { data } = await axios.get(`${API_BASE_URL}/api/runners/${runner.id}/apps`);
-        setApps(data.apps || []);
-      } catch (err) {
-        setError(err.response?.data?.error || err.message);
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [runner.id]
-  );
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-
-  const totalOps = apps.reduce((sum, app) => sum + (app.operations?.length || 0), 0);
-  const multiApp = apps.length > 1;
-
-  return (
-    <div className={runnerStyles.modalOverlay} onClick={onClose}>
-      <div className={runnerStyles.opsModal} onClick={(e) => e.stopPropagation()}>
-        <div className={runnerStyles.modalHeader}>
-          <div className={runnerStyles.opsModalTitle}>
-            <Terminal size={16} />
-            <h3 className={runnerStyles.modalTitle}>Operations</h3>
-            <span className={runnerStyles.opsModalRunner}>{runner.name}</span>
-          </div>
-          <div className={runnerStyles.opsModalHeaderActions}>
-            <button
-              className={runnerStyles.opsRefreshBtn}
-              onClick={() => fetchData(true)}
-              disabled={refreshing || loading}
-              title="Refresh"
-            >
-              <RotateCcw size={14} className={refreshing ? runnerStyles.spinIcon : undefined} />
-            </button>
-            <button className={runnerStyles.modalClose} onClick={onClose}>
-              <X size={18} />
-            </button>
-          </div>
-        </div>
-
-        <div className={runnerStyles.opsModalMeta}>
-          <span>{runner.url}</span>
-        </div>
-
-        <div className={runnerStyles.opsModalBody}>
-          {loading && <LoadingSpinner size="sm" message="Loading operations..." />}
-          {error && <p className={runnerStyles.formError}>{error}</p>}
-          {!loading && !error && totalOps === 0 && (
-            <p className={runnerStyles.opsEmpty}>No operations configured on this runner.</p>
-          )}
-          {!loading &&
-            apps.map((app) => (
-              <React.Fragment key={app.name}>
-                {multiApp && <div className={runnerStyles.opsAppGroup}>{app.name}</div>}
-                {(app.operations || []).map((op) => {
-                  const last = op.lastRun;
-                  return (
-                    <div key={`${app.name}:${op.name}`} className={runnerStyles.opsModalRow}>
-                      <div className={runnerStyles.opsModalOpInfo}>
-                        <span className={runnerStyles.opsModalOpName}>{op.label || op.name}</span>
-                        {app.description && !multiApp && (
-                          <span className={runnerStyles.opsModalOpDesc}>{app.description}</span>
-                        )}
-                        {last && (
-                          <span
-                            className={`${runnerStyles.opsModalLastRun} ${last.exitCode === 0 ? runnerStyles.opLastRunOk : runnerStyles.opLastRunFail}`}
-                            title={`Exit code: ${last.exitCode}`}
-                          >
-                            <Clock size={11} />
-                            {formatAge(last.startedAt)} · exit {last.exitCode}
-                          </span>
-                        )}
-                      </div>
-                      <button
-                        className={runnerStyles.opRunBtn}
-                        onClick={() => onRun(runner, app.name, op.name)}
-                        title={`Run ${op.label || op.name}`}
-                      >
-                        <Play size={12} />
-                        Run
-                      </button>
-                    </div>
-                  );
-                })}
-              </React.Fragment>
-            ))}
-        </div>
-
-        <div className={runnerStyles.modalFooter}>
-          <Button variant="secondary" onClick={onClose}>
-            Close
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function DeleteRunnerDialog({ runner, onClose, onDeleted }) {
-  const [uninstall, setUninstall] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-
-  const handleConfirm = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      if (uninstall) {
-        await uninstallRunner(runner.id);
-      } else {
-        const result = await graphqlClient
-          .mutation(DELETE_RUNNER_MUTATION, { id: runner.id })
-          .toPromise();
-        // result.error, not a rejection: without this the source is reported
-        // deleted (and removed from the list) even when the server refused.
-        if (result.error) throw new Error(result.error.message || "Failed to delete source");
-        if (!result.data?.deleteRunner?.success) {
-          throw new Error(result.data?.deleteRunner?.message || "Failed to delete source");
-        }
-      }
-      onDeleted();
-    } catch (err) {
-      setError(err.response?.data?.error || err.message);
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className={runnerStyles.modalOverlay} onClick={onClose}>
-      <div
-        className={runnerStyles.modal}
-        style={{ maxWidth: 440 }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className={runnerStyles.modalHeader}>
-          <h3 className={runnerStyles.modalTitle}>Delete Runner?</h3>
-          <button className={runnerStyles.modalClose} onClick={onClose} disabled={busy}>
-            <X size={18} />
-          </button>
-        </div>
-        <div className={runnerStyles.modalBody}>
-          <p className={runnerStyles.deleteMsg}>
-            Remove <strong>{runner.name}</strong> from Docked? Containers managed by this runner
-            will not be affected.
-          </p>
-          <label className={runnerStyles.uninstallCheck}>
-            <input
-              type="checkbox"
-              checked={uninstall}
-              onChange={(e) => setUninstall(e.target.checked)}
-              disabled={busy}
-            />
-            <span>
-              Uninstall dockhand from host
-              <span className={runnerStyles.uninstallCheckSub}>
-                Stops the service and removes all dockhand files from the remote machine
-              </span>
-            </span>
-          </label>
-          {error && (
-            <p className={runnerStyles.formError} style={{ marginTop: 10 }}>
-              {error}
-            </p>
-          )}
-        </div>
-        <div className={runnerStyles.modalFooter}>
-          <button className={runnerStyles.actionBtn} onClick={onClose} disabled={busy}>
-            Cancel
-          </button>
-          <button
-            className={`${runnerStyles.actionBtn} ${runnerStyles.actionBtnDanger}`}
-            onClick={handleConfirm}
-            disabled={busy}
-          >
-            {busy ? <Loader size={13} className={runnerStyles.spinIcon} /> : <Trash2 size={13} />}
-            {busy
-              ? uninstall
-                ? "Uninstalling..."
-                : "Deleting..."
-              : uninstall
-                ? "Uninstall & Delete"
-                : "Delete"}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 /* ── Main SourcesTab Component ────────────────────────────────────────── */
 
 const SourcesTab = React.memo(function SourcesTab({
   onClearSourceData,
-  clearingSourceData,
   containers = [],
   sourceInstancesProp = [],
 }) {
@@ -343,22 +42,10 @@ const SourcesTab = React.memo(function SourcesTab({
   // Clear-data confirmation
   const [clearDataConfirm, setClearDataConfirm] = useState(false);
 
-  const handleClearSourceData = useCallback(async () => {
-    if (!onClearSourceData) {
-      alert("Error: Clear Source Data handler is not available. Please refresh the page.");
-      return;
-    }
-    try {
-      await onClearSourceData(true);
-      setClearDataConfirm(false);
-    } catch (error) {
-      console.error("Error clearing source data:", error);
-      alert("Error clearing source data: " + (error.message || "Unknown error"));
-    }
-  }, [onClearSourceData]);
+  const blocklist = useBlocklist(containers);
+  const [editingBlocklist, setEditingBlocklist] = useState(false);
 
-  const hasDockerRunners = runner.runners && runner.runners.length > 0;
-  const hasAnySources = hasDockerRunners;
+  const hasAnySources = runner.runners.length > 0;
 
   // Runners that are online and have a pending version update
   const runnersWithUpdates = runner.runners.filter(
@@ -408,51 +95,44 @@ const SourcesTab = React.memo(function SourcesTab({
   return (
     <div className={styles.wrapper}>
       {/* ── Source card grid ────────────────────────────────────────── */}
-      <div className={styles.section}>
-        <div className={styles.sectionHeader}>
-          <h4 className={styles.sectionTitle}>Sources</h4>
-          {(runnersWithUpdates.length > 0 || isAnyUpdating) && (
-            <button
-              className={styles.updateAllBtn}
-              onClick={runner.handleUpdateAll}
-              disabled={isAnyUpdating || runnersWithUpdates.length === 0}
-            >
-              {isAnyUpdating ? (
-                <>
-                  <Loader size={13} className={styles.spinIcon} />
-                  Updating {runner.updatingRunners.size} runner
-                  {runner.updatingRunners.size !== 1 ? "s" : ""}...
-                </>
-              ) : (
-                <>
-                  <ArrowUpCircle size={13} />
-                  Update All ({runnersWithUpdates.length})
-                </>
-              )}
-            </button>
-          )}
-        </div>
-        <div className={styles.description}>
-          <p className={styles.descriptionIntro}>
-            Sources are the machines Docked monitors for container updates.
-          </p>
-          <ul className={styles.sourceTypeList}>
-            <li>
-              <strong>Dockhand Runner</strong> &mdash; a lightweight agent installed directly on
-              your machine, or via Docker, to manage containers and run operations.
-            </li>
-          </ul>
-        </div>
+      <SettingSection
+        title="Sources"
+        description="The machines whose containers Docked watches. Each runs dockhand, a small agent."
+        action={
+          <Button size="sm" onClick={() => runner.setShowEnrollment(true)}>
+            Add source
+          </Button>
+        }
+      >
         {runner.runnersError && (
-          <Alert variant="error" role="alert">
-            <p>
-              Runners could not be loaded: {runner.runnersError} The list below may be incomplete or
-              empty even though runners exist.
-            </p>
-            <Button type="button" onClick={() => runner.fetchRunners()}>
-              Retry
-            </Button>
-          </Alert>
+          <LoadError onRetry={runner.fetchRunners}>
+            The sources could not be loaded, so some may be missing here: {runner.runnersError}
+          </LoadError>
+        )}
+        {(runnersWithUpdates.length > 0 || isAnyUpdating) && (
+          <button
+            className={styles.updateAllBtn}
+            onClick={runner.handleUpdateAll}
+            disabled={isAnyUpdating || runnersWithUpdates.length === 0}
+          >
+            {isAnyUpdating ? (
+              <>
+                <Loader size={13} className={styles.spinIcon} />
+                Updating {runner.updatingRunners.size} runner
+                {runner.updatingRunners.size !== 1 ? "s" : ""}…
+              </>
+            ) : (
+              <>
+                <ArrowUpCircle size={13} />
+                Update all ({runnersWithUpdates.length})
+              </>
+            )}
+          </button>
+        )}
+        {!hasAnySources && !runner.runnersError && (
+          <SettingRows>
+            <SettingRow title="No sources yet" detail="Add one to see its containers." />
+          </SettingRows>
         )}
         <div className={styles.sourceGrid}>
           {/* Runner cards, sorted alphabetically */}
@@ -469,7 +149,13 @@ const SourcesTab = React.memo(function SourcesTab({
                   onClick={() => runner.setDetailRunner(r)}
                   role="button"
                   tabIndex={0}
-                  onKeyDown={(e) => e.key === "Enter" && runner.setDetailRunner(r)}
+                  aria-label={`Open ${r.name}`}
+                  onKeyDown={(e) => {
+                    if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      runner.setDetailRunner(r);
+                    }
+                  }}
                 >
                   <div className={styles.runnerHeader}>
                     <div className={styles.runnerIcon}>
@@ -489,7 +175,7 @@ const SourcesTab = React.memo(function SourcesTab({
                           {hs.online ? "Online" : "Offline"}
                         </span>
                       )}
-                      {hs?.checking && <span className={styles.statusChecking}>Checking...</span>}
+                      {hs?.checking && <span className={styles.statusChecking}>Checking…</span>}
                       {(() => {
                         const liveVersion = hs?.health?.version;
                         const dbVersion = r.version;
@@ -549,27 +235,15 @@ const SourcesTab = React.memo(function SourcesTab({
                 </Card>
               );
             })}
-
-          {/* Add source card */}
-          <div
-            className={styles.addCard}
-            onClick={() => runner.setShowEnrollment(true)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => e.key === "Enter" && runner.setShowEnrollment(true)}
-          >
-            <Plus size={24} className={styles.addIcon} />
-            <span className={styles.addText}>Add Source</span>
-          </div>
         </div>
-      </div>
+      </SettingSection>
 
       {/* ── Intents & Blocklist (when any sources exist) ── */}
       {hasAnySources && (
         <>
           {/* Intents Section */}
           <div className={styles.intentsSection}>
-            <Suspense fallback={<LoadingSpinner size="sm" message="Loading intents..." />}>
+            <Suspense fallback={<LoadingSpinner size="sm" message="Loading intents…" />}>
               <IntentsPage
                 containers={containers}
                 sourceInstances={sourceInstancesProp}
@@ -578,91 +252,74 @@ const SourcesTab = React.memo(function SourcesTab({
             </Suspense>
           </div>
 
-          {/* Upgrade Blocklist */}
-          <div className={styles.disallowedSection}>
-            <h4 className={styles.sectionTitle}>Upgrade Blocklist</h4>
-            <p className={styles.sectionDescription}>
-              Containers in the blocked panel will still appear on the Containers page but cannot be
-              upgraded by Docked. By default, critical infrastructure containers (Portainer, Nginx
-              Proxy Manager, Docked itself) are blocked to prevent accidental upgrades.
-            </p>
-            <ContainerBlocklist containers={containers} />
-          </div>
-        </>
-      )}
-
-      {/* ── Data Management ─────────────────────────────────────────── */}
-      {hasAnySources && (
-        <div className={styles.dataManagement}>
-          <h4 className={styles.sectionTitle}>Data Management</h4>
-          <div className={styles.dataActions}>
-            <div className={styles.dataActionItem}>
-              <Button
-                type="button"
-                variant="danger"
-                onClick={() => setClearDataConfirm(true)}
-                disabled={clearingSourceData}
-                className={styles.dangerButton}
+          <SettingSection title="Upgrades and data">
+            {blocklist.error && (
+              <LoadError onRetry={blocklist.load}>
+                The upgrade blocklist could not be loaded: {blocklist.error}
+              </LoadError>
+            )}
+            <SettingRows>
+              <SettingRow
+                title="Upgrade blocklist"
+                badge={blocklist.blocked ? `${blocklist.blocked.length} blocked` : undefined}
+                detail={
+                  blocklist.blocked?.join(", ") || "Containers that Docked must never upgrade."
+                }
               >
-                {clearingSourceData ? "Clearing..." : "Clear Source Data"}
-              </Button>
-              <small className={styles.dataActionHelper}>
-                Removes all cached container information. This will clear container data, stacks,
-                and unused images. Source configurations will be preserved.
-              </small>
-            </div>
-          </div>
-        </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!blocklist.blocked}
+                  onClick={() => setEditingBlocklist(true)}
+                >
+                  Edit blocklist
+                </Button>
+              </SettingRow>
+              <SettingRow
+                title="Stored container data"
+                detail="Forget what was read from your sources and read it again. The sources stay."
+              >
+                <Button variant="danger" size="sm" onClick={() => setClearDataConfirm(true)}>
+                  Clear data
+                </Button>
+              </SettingRow>
+            </SettingRows>
+          </SettingSection>
+        </>
       )}
 
       {/* ── Modals ──────────────────────────────────────────────────── */}
 
-      {/* Source: Clear Data Confirmation */}
+      {editingBlocklist && (
+        <BlocklistModal
+          containers={containers}
+          blocked={blocklist.blocked}
+          onClose={() => setEditingBlocklist(false)}
+          onSave={async (names) => {
+            await blocklist.save(names);
+            toast.success("Blocklist saved.");
+          }}
+        />
+      )}
+
       <ConfirmDialog
         isOpen={clearDataConfirm}
         onClose={() => setClearDataConfirm(false)}
-        onConfirm={handleClearSourceData}
-        title="Clear Source Data?"
-        message="This will remove all cached container information from sources. This action cannot be undone."
-        confirmText="Clear Data"
-        cancelText="Cancel"
-        variant="danger"
+        onConfirm={onClearSourceData}
+        title="Clear the stored container data?"
+        message="Containers, stacks and unused images disappear from Docked until they are read again. Nothing changes on your machines."
+        confirmText="Clear data"
+        busyText="Clearing…"
       />
 
-      {/* Runner: Edit modal */}
       {runner.editRunner && (
-        <div
-          className={runnerStyles.modalOverlay}
-          onClick={() => !runner.saving && runner.setEditRunner(null)}
-        >
-          <div
-            className={runnerStyles.modal}
-            style={{ maxWidth: 480 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className={runnerStyles.modalHeader}>
-              <h3 className={runnerStyles.modalTitle}>Edit Runner</h3>
-              <button
-                className={runnerStyles.modalClose}
-                onClick={() => runner.setEditRunner(null)}
-                disabled={runner.saving}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div className={runnerStyles.modalBody}>
-              <RunnerEditForm
-                runner={runner.editRunner}
-                onSave={runner.handleEdit}
-                onCancel={() => runner.setEditRunner(null)}
-                saving={runner.saving}
-              />
-            </div>
-          </div>
-        </div>
+        <RunnerEditModal
+          runner={runner.editRunner}
+          onSave={runner.handleEdit}
+          onClose={() => runner.setEditRunner(null)}
+        />
       )}
 
-      {/* Runner: Enrollment modal */}
       {runner.showEnrollment && (
         <EnrollmentModal
           onClose={() => runner.setShowEnrollment(false)}
@@ -670,26 +327,21 @@ const SourcesTab = React.memo(function SourcesTab({
         />
       )}
 
-      {/* Runner: Delete dialog */}
       {runner.deleteConfirm && (
-        <DeleteRunnerDialog
+        <RunnerDeleteDialog
           runner={runner.deleteConfirm}
           onClose={() => runner.setDeleteConfirm(null)}
-          onDeleted={() => {
-            runner.setDeleteConfirm(null);
-            runner.fetchRunners();
-          }}
+          onDeleted={runner.fetchRunners}
         />
       )}
 
-      {/* Runner: Operations modal */}
       {runner.showOpsRunner && (
         <OperationsModal
           runner={runner.showOpsRunner}
           onClose={() => runner.setShowOpsRunner(null)}
-          onRun={(r, appName, operationName) => {
+          onRun={(appName, operationName) => {
+            runner.setRunOp({ runner: runner.showOpsRunner, appName, operationName });
             runner.setShowOpsRunner(null);
-            runner.setRunOp({ runner: r, appName, operationName });
           }}
         />
       )}
@@ -733,7 +385,6 @@ const SourcesTab = React.memo(function SourcesTab({
 
 SourcesTab.propTypes = {
   onClearSourceData: PropTypes.func,
-  clearingSourceData: PropTypes.bool,
   containers: PropTypes.array,
   sourceInstancesProp: PropTypes.array,
 };

@@ -1,252 +1,141 @@
-import React, { useState, useEffect } from "react";
-import Alert from "../ui/Alert";
-import Button from "../ui/Button";
-import { CardSkeleton } from "../ui/LoadingSkeleton";
-import { formatDate } from "../../utils/batchFormatters";
-import ImportUsersModal from "../ImportUsersModal";
-import UserDetailsModal from "./UserDetailsModal";
-import { Upload, Download, Crown, Shield, User } from "lucide-react";
-import { useExport } from "../../hooks/useExport";
+import React, { useCallback, useEffect, useState } from "react";
+import PropTypes from "prop-types";
 import { graphqlClient } from "../../graphql/client";
 import { USERS_QUERY } from "../../graphql/queries";
+import { useExport } from "../../hooks/useExport";
+import { useUserAvatar } from "../../hooks/useUserAvatar";
+import { formatDate } from "../../utils/batchFormatters";
+import ImportUsersModal from "../ImportUsersModal";
+import Alert from "../ui/Alert";
+import Button from "../ui/Button";
+import LoadError from "../ui/LoadError";
+import LoadingSpinner from "../ui/LoadingSpinner";
+import { SettingRow, SettingRows, SettingSection } from "../ui/Settings";
+import StatusBadge from "../ui/StatusBadge";
+import UserAvatar from "../ui/UserAvatar";
+import UserModal from "./UserModal";
 import styles from "./UsersTab.module.css";
 
-/**
- * UsersTab Component
- * Displays a list of all users with their information
- */
-const UsersTab = React.memo(function UsersTab() {
-  const [users, setUsers] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [showImportModal, setShowImportModal] = useState(false);
-  const [selectedUser, setSelectedUser] = useState(null);
-  const [showUserDetailsModal, setShowUserDetailsModal] = useState(false);
+const roleLabel = (user) => (user.role === "ADMINISTRATOR" ? "Administrator" : "Member");
 
-  // Use reusable export hook
-  const { exporting, exportError, exportSuccess, handleExport } = useExport();
-
-  useEffect(() => {
-    fetchUsers();
-  }, []);
-
-  const fetchUsers = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const result = await graphqlClient.query(USERS_QUERY).toPromise();
-      if (!result.error && result.data?.users) {
-        setUsers(
-          result.data.users.map((u) => ({
-            ...u,
-            role: u.role === "ADMINISTRATOR" ? "Administrator" : "Member",
-          }))
-        );
-      } else {
-        setError(result.error?.message || "Failed to fetch users");
-      }
-    } catch (err) {
-      setError(err.message || "Failed to fetch users");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const getRoleBadge = (user) => {
-    if (user.instanceAdmin) {
-      return {
-        label: "Instance Admin",
-        icon: Crown,
-        className: styles.roleBadgeInstanceAdmin,
-      };
-    } else if (user.role === "Administrator") {
-      return {
-        label: "Admin",
-        icon: Shield,
-        className: styles.roleBadgeAdmin,
-      };
-    } else {
-      return {
-        label: "Member",
-        icon: User,
-        className: styles.roleBadgeMember,
-      };
-    }
-  };
-
-  const handleExportUsers = () => {
-    handleExport("/api/auth/export-users", "docked-users-export", "Users exported successfully!");
-  };
-
-  const handleImportSuccess = () => {
-    setShowImportModal(false);
-    fetchUsers(); // Refresh the users list
-  };
-
-  const handleUserClick = (user) => {
-    setSelectedUser(user);
-    setShowUserDetailsModal(true);
-  };
-
-  const handleUserDetailsClose = () => {
-    setShowUserDetailsModal(false);
-    setSelectedUser(null);
-  };
-
-  const handleUserUpdated = () => {
-    fetchUsers(); // Refresh the users list
-  };
-
-  if (loading) {
-    return (
-      <div className={styles.usersTab}>
-        <CardSkeleton count={3} />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className={styles.usersTab}>
-        <Alert variant="error">{error}</Alert>
-      </div>
-    );
-  }
-
+function UserRow({ user, isYou, onOpen }) {
+  const avatar = useUserAvatar(user.id);
   return (
-    <div className={styles.usersTab}>
-      <div className={styles.header}>
-        <h3 className={styles.title}>Users</h3>
-        <p className={styles.subtitle}>Manage and view all system users</p>
-      </div>
-
-      {users && users.length === 0 ? (
-        <Alert variant="info">No users found.</Alert>
-      ) : (
-        <div className={styles.tableContainer}>
-          <table className={styles.usersTable}>
-            <thead>
-              <tr>
-                <th>Username</th>
-                <th>Role</th>
-                <th className={styles.dateHeader}>Creation Date</th>
-                <th className={styles.dateHeader}>Last Logged In</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((user) => (
-                <tr
-                  key={user.id}
-                  className={styles.clickableRow}
-                  onClick={() => handleUserClick(user)}
-                  // The row is the only way to open a user's details, so it has
-                  // to be reachable and operable without a pointer.
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`View details for ${user.username}`}
-                  onKeyDown={(e) => {
-                    if (e.target !== e.currentTarget) return;
-                    if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
-                      e.preventDefault();
-                      handleUserClick(user);
-                    }
-                  }}
-                >
-                  <td className={styles.username}>{user.username}</td>
-                  <td className={styles.role}>
-                    {(() => {
-                      const badge = getRoleBadge(user);
-                      const Icon = badge.icon;
-                      return (
-                        <span className={`${styles.roleBadge} ${badge.className}`}>
-                          <Icon size={14} className={styles.roleBadgeIcon} />
-                          {badge.label}
-                        </span>
-                      );
-                    })()}
-                  </td>
-                  <td className={styles.date}>{formatDate(user.createdAt)}</td>
-                  <td className={styles.date}>
-                    {user.lastLogin ? formatDate(user.lastLogin) : "Never"}
-                  </td>
-                  <td className={styles.actionsCell}>
-                    {/* The row itself is only clickable with a pointer; keyboard
-                        users need a real control to reach the user's actions. */}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Manage ${user.username}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleUserClick(user);
-                      }}
-                    >
-                      Manage
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* User Management Actions */}
-      <div className={styles.userActions}>
-        {exportSuccess && <Alert variant="info">{exportSuccess}</Alert>}
-        {exportError && <Alert variant="error">{exportError}</Alert>}
-
-        <div className={styles.actionButtons}>
-          <Button
-            type="button"
-            variant="outline"
-            size="md"
-            onClick={() => setShowImportModal(true)}
-            icon={Upload}
-            iconPosition="left"
-            className={styles.actionButton}
-          >
-            Import Users
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="md"
-            onClick={handleExportUsers}
-            disabled={exporting}
-            icon={Download}
-            iconPosition="left"
-            className={styles.actionButton}
-          >
-            {exporting ? "Exporting..." : "Export Users"}
-          </Button>
-        </div>
-      </div>
-
-      <ImportUsersModal
-        isOpen={showImportModal}
-        onClose={() => setShowImportModal(false)}
-        onSuccess={handleImportSuccess}
-      />
-
-      {selectedUser && (
-        <UserDetailsModal
-          isOpen={showUserDetailsModal}
-          onClose={handleUserDetailsClose}
-          user={selectedUser}
-          onUserUpdated={handleUserUpdated}
-          currentUsername={localStorage.getItem("username")}
-        />
-      )}
-    </div>
+    <li>
+      <button type="button" className={styles.user} onClick={onOpen}>
+        <UserAvatar src={avatar} name={user.name || user.username} />
+        <span className={styles.who}>
+          <span className={styles.name}>
+            {user.name || user.username}
+            {isYou && " (you)"}
+          </span>
+          <span className={styles.detail}>
+            {user.username} ·{" "}
+            {user.lastLogin ? `Last signed in ${formatDate(user.lastLogin)}` : "Never signed in"}
+          </span>
+        </span>
+        <span className={styles.badges}>
+          <StatusBadge>{roleLabel(user)}</StatusBadge>
+          {user.instanceAdmin && <StatusBadge tone="good">Instance admin</StatusBadge>}
+          {user.disabled && <StatusBadge tone="bad">Disabled</StatusBadge>}
+        </span>
+      </button>
+    </li>
   );
-});
+}
 
-UsersTab.propTypes = {
-  // UsersTab is a self-contained component with no props
-  // All data is fetched via hooks internally
+UserRow.propTypes = {
+  user: PropTypes.object.isRequired,
+  isYou: PropTypes.bool,
+  onOpen: PropTypes.func.isRequired,
 };
 
-export default UsersTab;
+/** Everyone with an account. A row opens that account. */
+export default function UsersTab({ accountId }) {
+  const [users, setUsers] = useState(null);
+  const [error, setError] = useState("");
+  const [open, setOpen] = useState(null); // {} adds, a user edits
+  const [importing, setImporting] = useState(false);
+  const { exporting, exportError, handleExport } = useExport();
+
+  const load = useCallback(async () => {
+    const { data, error: failure } = await graphqlClient.query(USERS_QUERY).toPromise();
+    setError(failure?.message || "");
+    if (data?.users) setUsers(data.users);
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  return (
+    <>
+      <SettingSection
+        title="Users"
+        action={
+          <Button size="sm" onClick={() => setOpen({})}>
+            Add user
+          </Button>
+        }
+      >
+        {error && <LoadError onRetry={load}>The users could not be loaded: {error}</LoadError>}
+        {!users && !error && <LoadingSpinner size="md" message="Loading users…" />}
+        {users && (
+          <ul className={styles.users}>
+            {users.map((user) => (
+              <UserRow
+                key={user.id}
+                user={user}
+                isYou={String(user.id) === String(accountId)}
+                onOpen={() => setOpen(user)}
+              />
+            ))}
+          </ul>
+        )}
+      </SettingSection>
+
+      <SettingSection title="Move users">
+        {exportError && <Alert variant="error">{exportError}</Alert>}
+        <SettingRows>
+          <SettingRow title="Import users" detail="Adds accounts from a Docked user export.">
+            <Button variant="outline" size="sm" onClick={() => setImporting(true)}>
+              Import users
+            </Button>
+          </SettingRow>
+          <SettingRow
+            title="Export users"
+            detail="A JSON file with every account. Keep it safe: it names your users."
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={exporting}
+              onClick={() => handleExport("/api/auth/export-users", "docked-users-export")}
+            >
+              {exporting ? "Exporting…" : "Export users"}
+            </Button>
+          </SettingRow>
+        </SettingRows>
+      </SettingSection>
+
+      {open && (
+        <UserModal
+          user={open.id ? open : null}
+          isYou={Boolean(open.id) && String(open.id) === String(accountId)}
+          onSaved={load}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      <ImportUsersModal
+        isOpen={importing}
+        onClose={() => setImporting(false)}
+        onSuccess={() => {
+          setImporting(false);
+          load();
+        }}
+      />
+    </>
+  );
+}
+
+UsersTab.propTypes = { accountId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]) };

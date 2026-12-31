@@ -1,18 +1,14 @@
-/**
- * Admin Tab Constants
- * Defines the available tabs for the Admin page
- */
-
+/** Admin tabs in order. */
 export const ADMIN_TABS = {
-  GENERAL: "general",
   USERS: "users",
-  SSO: "sso",
+  SIGN_IN: "sign-in",
   LOGS: "logs",
+  ADVANCED: "advanced",
 };
 
 export const ADMIN_TAB_LABELS = {
-  [ADMIN_TABS.GENERAL]: "General",
   [ADMIN_TABS.USERS]: "Users",
-  [ADMIN_TABS.SSO]: "SSO",
+  [ADMIN_TABS.SIGN_IN]: "Sign-in",
   [ADMIN_TABS.LOGS]: "Logs",
+  [ADMIN_TABS.ADVANCED]: "Advanced",
 };

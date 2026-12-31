@@ -4,6 +4,7 @@ import { API_BASE_URL } from "../../../utils/api";
 import { getErrorMessage } from "../../../utils/errorHandling";
 import { clearAllCaches, getSessionGeneration, isSessionStale } from "../../../utils/cacheRegistry";
 import { resetGraphQLClient } from "../../../graphql/client";
+import { beginSession } from "../../../utils/session";
 
 // Step types
 const STEP_TYPES = {
@@ -30,6 +31,7 @@ async function bootstrapSessionToken(username, password, generation) {
       { headers: { "Content-Type": "application/json" } }
     );
     if (res.data?.success && res.data.token) {
+      const session = await beginSession(res.data.token);
       if (isSessionStale(generation)) return;
       // Mirror useAuth.handleLogin: a fresh urql+graphql-ws pair and a fresh
       // cache generation before installing credentials, so nothing in flight
@@ -37,7 +39,7 @@ async function bootstrapSessionToken(username, password, generation) {
       // into, or pass staleness guards against, this session.
       resetGraphQLClient();
       clearAllCaches();
-      localStorage.setItem("authToken", res.data.token);
+      localStorage.setItem("authToken", session);
       if (res.data.role) localStorage.setItem("userRole", res.data.role);
       if (res.data.instanceAdmin !== undefined) {
         localStorage.setItem("instanceAdmin", res.data.instanceAdmin ? "true" : "false");

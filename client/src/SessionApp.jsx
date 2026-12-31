@@ -1,8 +1,5 @@
-import React, { lazy, Suspense, useState, useEffect, useRef, useCallback } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
-// Formatter utilities are now used in their respective components
-const LogsPage = lazy(() => import("./pages/LogsPage"));
-import { API_BASE_URL } from "./constants/api";
+import React, { useState, useRef } from "react";
+import { Navigate, useLocation } from "react-router-dom";
 import { useNotifications } from "./hooks/useNotifications";
 import { useContainersData } from "./hooks/useContainersData";
 import { useBatchProcessing } from "./hooks/useBatchProcessing";
@@ -16,15 +13,17 @@ import { useTrackedApps } from "./hooks/useTrackedApps";
 import { useSourceInstances } from "./hooks/useSourceInstances";
 import { useSidebarHeight } from "./hooks/useSidebarHeight";
 import { useVersion } from "./hooks/useVersion";
-import { useMenuState } from "./hooks/useMenuState";
+import { useAccount } from "./hooks/useAccount";
 import { useTabState } from "./hooks/useTabState";
 import { useGitHubCache } from "./hooks/useGitHubCache";
 import { useAppInitialization } from "./hooks/useAppInitialization";
-import { useDiscordSettings } from "./hooks/useDiscordSettings";
 import { useContainerUpgrade } from "./hooks/useContainersPage/hooks/useContainerUpgrade";
 import HomePage from "./components/HomePage";
-import LoadingSpinner from "./components/ui/LoadingSpinner";
 import { TAB_NAMES } from "./constants/apiConstants";
+import { adminPath, pageForPath, settingsPath } from "./constants/routes";
+
+// Addresses that worked in earlier releases.
+const MOVED_PATHS = { "/logs": adminPath("logs"), "/batch": settingsPath("batch") };
 
 /**
  * The entire session-scoped application tree.
@@ -41,35 +40,14 @@ import { TAB_NAMES } from "./constants/apiConstants";
 function SessionApp({
   authToken,
   username,
-  userRole,
   instanceAdmin,
   handleUsernameUpdate,
   handlePasswordUpdateSuccess,
   handleLogoutWithCleanup,
 }) {
-  // Menu state - using custom hook
-  const menuState = useMenuState();
-  const {
-    showAvatarMenu,
-    showNotificationMenu,
-    toggleAvatarMenu,
-    toggleNotificationMenu,
-    setShowAvatarMenu,
-    setShowNotificationMenu,
-  } = menuState;
-
-  // Tab state - using custom hook
-  const tabState = useTabState();
-  const {
-    activeTab,
-    contentTab,
-    settingsTab,
-    configurationTab,
-    setActiveTab,
-    setContentTab,
-    setSettingsTab,
-    setConfigurationTab,
-  } = tabState;
+  const { pathname } = useLocation();
+  const { account, accountError, refreshAccount } = useAccount();
+  const { activeTab, contentTab, setActiveTab, setContentTab } = useTabState();
 
   // Selection state
   const [selectedSourceInstances, setSelectedSourceInstances] = useState(new Set());
@@ -92,13 +70,8 @@ function SessionApp({
   });
 
   // Theme management - using custom hook
-  const {
-    colorScheme,
-    darkMode,
-    fetchColorScheme,
-    handleColorSchemeChange,
-    handleTemporaryThemeToggle,
-  } = useTheme(true, authToken);
+  const { colorScheme, darkMode, fetchColorScheme, handleColorSchemeChange, handleThemeToggle } =
+    useTheme(true, authToken);
 
   // Docker Hub credentials removed - crane/skopeo use system Docker credentials
 
@@ -117,7 +90,7 @@ function SessionApp({
   } = avatarManagement;
 
   // Version - using custom hook
-  const { version, isDevBuild } = useVersion();
+  const { version } = useVersion();
 
   // Batch config - using custom hook
   const {
@@ -127,9 +100,6 @@ function SessionApp({
     handleBatchConfigUpdate,
     refetchBatchConfig,
   } = useBatchConfig(true, authToken);
-
-  // Discord webhooks - using custom hook
-  const { discordWebhooks } = useDiscordSettings(true, authToken);
 
   // Container data management - using custom hook
   // Containers whose upgrade just succeeded, mapped to when that grace period
@@ -227,17 +197,8 @@ function SessionApp({
     setContentTab,
     setSelectedSourceInstances,
   });
-  const {
-    handleNavigateToSummary,
-    handleNavigateToContainers,
-    handleNavigateToTrackedApps,
-    handleNavigateToSettings,
-    handleNavigateToBatch,
-  } = navigation;
-
-  const handleNavigateToAdmin = useCallback(() => {
-    setActiveTab(TAB_NAMES.ADMIN);
-  }, [setActiveTab]);
+  const { handleNavigateToSummary, handleNavigateToContainers, handleNavigateToTrackedApps } =
+    navigation;
 
   // App initialization - using custom hook
   useAppInitialization({
@@ -255,10 +216,6 @@ function SessionApp({
     setUnusedImages,
     setUnusedImagesCount,
     setTrackedApps,
-    showAvatarMenu,
-    showNotificationMenu,
-    setShowAvatarMenu,
-    setShowNotificationMenu,
   });
 
   // Notification management - using custom hook
@@ -279,46 +236,6 @@ function SessionApp({
   // Source instances management - using custom hook
   const { sourceInstances, containersBySource } = useSourceInstances({ containers, runners });
 
-  // Safety check: If activeTab is a source instance name but that instance doesn't exist,
-  // switch back to summary to avoid broken state
-  useEffect(() => {
-    const validTabs = [
-      TAB_NAMES.SUMMARY,
-      TAB_NAMES.CONTAINERS,
-      TAB_NAMES.APPS,
-      TAB_NAMES.TRACKED_APPS,
-      TAB_NAMES.INTENTS,
-      TAB_NAMES.ANALYTICS,
-      TAB_NAMES.SETTINGS,
-      TAB_NAMES.CONFIGURATION,
-      TAB_NAMES.BATCH_LOGS,
-      TAB_NAMES.ADMIN,
-    ];
-
-    if (
-      !validTabs.includes(activeTab) &&
-      sourceInstances.length > 0 &&
-      !sourceInstances.find((inst) => inst.name === activeTab)
-    ) {
-      console.warn(`Active tab "${activeTab}" no longer exists, switching to summary`);
-      setActiveTab(TAB_NAMES.SUMMARY);
-    }
-  }, [activeTab, sourceInstances, setActiveTab]);
-
-  // Initialize selectedSourceInstances to empty (show all) when Containers tab is first opened
-  // Empty set means show all instances
-  useEffect(() => {
-    if (
-      activeTab === TAB_NAMES.CONTAINERS &&
-      selectedSourceInstances.size === 0 &&
-      sourceInstances.length > 0 &&
-      !sourceInstances.some((inst) => selectedSourceInstances.has(inst.name))
-    ) {
-      // Start with empty set - show all by default
-      // No need to set anything, empty set is the default
-    }
-  }, [activeTab, sourceInstances, selectedSourceInstances]);
-
   // Match sidebar height to stacks container height - using custom hook
   useSidebarHeight(activeTab);
 
@@ -334,165 +251,102 @@ function SessionApp({
     });
   };
 
-  // Use React Router for routing
+  if (MOVED_PATHS[pathname]) return <Navigate to={MOVED_PATHS[pathname]} replace />;
+  const page = pageForPath(pathname);
+  if (!page || (page === TAB_NAMES.ADMIN && !instanceAdmin)) return <Navigate to="/" replace />;
+
   return (
-    <Suspense fallback={<LoadingSpinner />}>
-      <Routes>
-        <Route
-          path="/logs"
-          element={
-            <LogsPage
-              headerProps={{
-                username,
-                userRole,
-                avatar,
-                darkMode,
-                showAvatarMenu,
-                onToggleAvatarMenu: toggleAvatarMenu,
-                onTemporaryThemeToggle: handleTemporaryThemeToggle,
-                onLogout: handleLogoutWithCleanup,
-              }}
-              settingsProps={{
-                username,
-                avatar,
-                recentAvatars,
-                onUsernameUpdate: handleUsernameUpdate,
-                onLogout: handleLogoutWithCleanup,
-                onPasswordUpdateSuccess: handlePasswordUpdateSuccess,
-                onAvatarChange: handleAvatarChange,
-                onRecentAvatarsChange: (avatars) => {
-                  setRecentAvatars(avatars);
-                  fetchRecentAvatars();
-                },
-                onAvatarUploaded: async () => {
-                  await fetchAvatar();
-                },
-                onBatchConfigUpdate: handleBatchConfigUpdate,
-                colorScheme,
-                onColorSchemeChange: handleColorSchemeChange,
-                onClearSourceData: handleClear,
-                onClearTrackedAppData: handleClearGitHubCache,
-              }}
-              onNavigateToSummary={handleNavigateToSummary}
-              onNavigateToSettings={handleNavigateToSettings}
-              onNavigateToBatch={handleNavigateToBatch}
-              onNavigateToContainers={handleNavigateToContainers}
-              onNavigateToTrackedApps={handleNavigateToTrackedApps}
-              onSetSettingsTab={setSettingsTab}
-              API_BASE_URL={API_BASE_URL}
-            />
-          }
-        />
-        <Route
-          path="/"
-          element={
-            <HomePage
-              username={username}
-              userRole={userRole}
-              avatar={avatar}
-              darkMode={darkMode}
-              instanceAdmin={instanceAdmin}
-              authToken={authToken}
-              activeTab={activeTab}
-              contentTab={contentTab}
-              settingsTab={settingsTab}
-              configurationTab={configurationTab}
-              selectedSourceInstances={selectedSourceInstances}
-              selectedContainers={selectedContainers}
-              selectedImages={selectedImages}
-              collapsedStacks={collapsedStacks}
-              pulling={pulling}
-              loading={loading}
-              error={error}
-              pullError={pullError}
-              pullSuccess={pullSuccess}
-              containers={containers}
-              stacks={stacks}
-              unusedImages={unusedImages}
-              unusedImagesCount={unusedImagesCount}
-              unusedImagesError={unusedImagesError}
-              trackedApps={trackedApps}
-              sourceInstances={sourceInstances || []}
-              containersBySource={containersBySource}
-              loadingInstances={loadingInstances}
-              dockerHubDataPulled={dockerHubDataPulled}
-              dataFetched={dataFetched}
-              lastPullTime={lastPullTime}
-              successfullyUpdatedContainersRef={successfullyUpdatedContainersRef}
-              notificationCount={notificationCount}
-              activeContainersWithUpdates={activeContainersWithUpdates}
-              activeTrackedAppsBehind={activeTrackedAppsBehind}
-              versionUpdateInfo={versionUpdateInfo}
-              dismissedTrackedAppNotifications={dismissedTrackedAppNotifications}
-              trackedAppsBehind={trackedAppsBehind}
-              showAvatarMenu={showAvatarMenu}
-              showNotificationMenu={showNotificationMenu}
-              toggleAvatarMenu={toggleAvatarMenu}
-              toggleNotificationMenu={toggleNotificationMenu}
-              setActiveTab={setActiveTab}
-              setContentTab={setContentTab}
-              setSettingsTab={setSettingsTab}
-              setConfigurationTab={setConfigurationTab}
-              setSelectedSourceInstances={setSelectedSourceInstances}
-              setError={setError}
-              handleNavigateToSummary={handleNavigateToSummary}
-              handleNavigateToSettings={handleNavigateToSettings}
-              handleNavigateToBatch={handleNavigateToBatch}
-              handleNavigateToAdmin={handleNavigateToAdmin}
-              handleNavigateToContainers={handleNavigateToContainers}
-              handleNavigateToTrackedApps={handleNavigateToTrackedApps}
-              handleDismissContainerNotification={handleDismissContainerNotification}
-              handleDismissTrackedAppNotification={handleDismissTrackedAppNotification}
-              onDismissVersionUpdateNotification={handleDismissVersionUpdateNotification}
-              handleTemporaryThemeToggle={handleTemporaryThemeToggle}
-              handleLogoutWithCleanup={handleLogoutWithCleanup}
-              handleUsernameUpdate={handleUsernameUpdate}
-              handlePasswordUpdateSuccessWithNavigation={handlePasswordUpdateSuccess}
-              handleAvatarChange={handleAvatarChange}
-              handleRecentAvatarsChange={(avatars) => {
-                setRecentAvatars(avatars);
-                fetchRecentAvatars();
-              }}
-              handleAvatarUploaded={async () => {
-                await fetchAvatar();
-              }}
-              handleBatchConfigUpdate={handleBatchConfigUpdate}
-              handleClear={handleClear}
-              handleClearGitHubCache={handleClearGitHubCache}
-              handlePull={handlePull}
-              handleToggleSelect={handleToggleSelect}
-              handleSelectAll={handleSelectAll}
-              handleToggleImageSelect={handleToggleImageSelect}
-              handleSelectAllImages={handleSelectAllImages}
-              handleBatchPull={handleBatchPull}
-              handleBatchTrackedAppsCheck={handleBatchTrackedAppsCheck}
-              fetchContainers={fetchContainers}
-              fetchUnusedImages={fetchUnusedImages}
-              fetchRecentAvatars={fetchRecentAvatars}
-              fetchAvatar={fetchAvatar}
-              fetchTrackedApps={fetchTrackedApps}
-              setContainers={setContainers}
-              setStacks={setStacks}
-              setUnusedImages={setUnusedImages}
-              setUnusedImagesCount={setUnusedImagesCount}
-              colorScheme={colorScheme}
-              handleColorSchemeChange={handleColorSchemeChange}
-              batchConfig={batchConfig}
-              batchConfigError={batchConfigError}
-              refetchBatchConfig={refetchBatchConfig}
-              setBatchConfig={setBatchConfig}
-              version={version}
-              isDevBuild={isDevBuild}
-              API_BASE_URL={API_BASE_URL}
-              toggleStack={toggleStack}
-              discordWebhooks={discordWebhooks}
-              containerUpgrade={containerUpgrade}
-            />
-          }
-        />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </Suspense>
+    <HomePage
+      username={username}
+      avatar={avatar}
+      recentAvatars={recentAvatars}
+      account={account}
+      accountError={accountError}
+      refreshAccount={refreshAccount}
+      darkMode={darkMode}
+      instanceAdmin={instanceAdmin}
+      authToken={authToken}
+      activeTab={activeTab}
+      contentTab={contentTab}
+      selectedSourceInstances={selectedSourceInstances}
+      selectedContainers={selectedContainers}
+      selectedImages={selectedImages}
+      collapsedStacks={collapsedStacks}
+      pulling={pulling}
+      loading={loading}
+      error={error}
+      pullError={pullError}
+      pullSuccess={pullSuccess}
+      containers={containers}
+      stacks={stacks}
+      unusedImages={unusedImages}
+      unusedImagesCount={unusedImagesCount}
+      unusedImagesError={unusedImagesError}
+      trackedApps={trackedApps}
+      sourceInstances={sourceInstances || []}
+      containersBySource={containersBySource}
+      loadingInstances={loadingInstances}
+      dockerHubDataPulled={dockerHubDataPulled}
+      dataFetched={dataFetched}
+      lastPullTime={lastPullTime}
+      successfullyUpdatedContainersRef={successfullyUpdatedContainersRef}
+      notificationCount={notificationCount}
+      activeContainersWithUpdates={activeContainersWithUpdates}
+      activeTrackedAppsBehind={activeTrackedAppsBehind}
+      versionUpdateInfo={versionUpdateInfo}
+      dismissedTrackedAppNotifications={dismissedTrackedAppNotifications}
+      trackedAppsBehind={trackedAppsBehind}
+      setActiveTab={setActiveTab}
+      setContentTab={setContentTab}
+      setSelectedSourceInstances={setSelectedSourceInstances}
+      setError={setError}
+      handleNavigateToSummary={handleNavigateToSummary}
+      handleNavigateToContainers={handleNavigateToContainers}
+      handleNavigateToTrackedApps={handleNavigateToTrackedApps}
+      handleDismissContainerNotification={handleDismissContainerNotification}
+      handleDismissTrackedAppNotification={handleDismissTrackedAppNotification}
+      onDismissVersionUpdateNotification={handleDismissVersionUpdateNotification}
+      handleThemeToggle={handleThemeToggle}
+      handleLogoutWithCleanup={handleLogoutWithCleanup}
+      handleUsernameUpdate={handleUsernameUpdate}
+      handlePasswordUpdateSuccessWithNavigation={handlePasswordUpdateSuccess}
+      handleAvatarChange={handleAvatarChange}
+      handleRecentAvatarsChange={(avatars) => {
+        setRecentAvatars(avatars);
+        fetchRecentAvatars();
+      }}
+      handleAvatarUploaded={async () => {
+        await fetchAvatar();
+      }}
+      handleBatchConfigUpdate={handleBatchConfigUpdate}
+      handleClear={handleClear}
+      handleClearGitHubCache={handleClearGitHubCache}
+      handlePull={handlePull}
+      handleToggleSelect={handleToggleSelect}
+      handleSelectAll={handleSelectAll}
+      handleToggleImageSelect={handleToggleImageSelect}
+      handleSelectAllImages={handleSelectAllImages}
+      handleBatchPull={handleBatchPull}
+      handleBatchTrackedAppsCheck={handleBatchTrackedAppsCheck}
+      fetchContainers={fetchContainers}
+      fetchUnusedImages={fetchUnusedImages}
+      fetchRecentAvatars={fetchRecentAvatars}
+      fetchAvatar={fetchAvatar}
+      fetchTrackedApps={fetchTrackedApps}
+      setContainers={setContainers}
+      setStacks={setStacks}
+      setUnusedImages={setUnusedImages}
+      setUnusedImagesCount={setUnusedImagesCount}
+      colorScheme={colorScheme}
+      handleColorSchemeChange={handleColorSchemeChange}
+      batchConfig={batchConfig}
+      batchConfigError={batchConfigError}
+      refetchBatchConfig={refetchBatchConfig}
+      setBatchConfig={setBatchConfig}
+      version={version}
+      toggleStack={toggleStack}
+      containerUpgrade={containerUpgrade}
+    />
   );
 }
 

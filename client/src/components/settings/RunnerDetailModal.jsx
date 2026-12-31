@@ -1,8 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import PropTypes from "prop-types";
 import {
-  Pencil,
-  Trash2,
   Wifi,
   WifiOff,
   Loader,
@@ -22,6 +20,8 @@ import {
 } from "lucide-react";
 import Modal from "../ui/Modal";
 import Button from "../ui/Button";
+import ConfirmDialog from "../ui/ConfirmDialog";
+import ModalActions from "../ui/ModalActions";
 import { hasVersionUpdate } from "../../utils/versionHelpers";
 import {
   checkRunnerHealth,
@@ -111,6 +111,7 @@ function RunnerDetailModal({
   const logsEndRef = useRef(null);
   const [restarting, setRestarting] = useState(false);
   const [restartError, setRestartError] = useState("");
+  const [confirmRestart, setConfirmRestart] = useState(false);
   // Identifies the currently open modal/runner. Requests capture it and discard
   // their response if it changed while they were in flight, so a slow response
   // for one runner can never be shown for another (or after the modal closed).
@@ -235,10 +236,6 @@ function RunnerDetailModal({
 
   const handleRestart = useCallback(async () => {
     if (!runner) return;
-    const confirmed = window.confirm(
-      `Restart dockhand on "${runner.name}"? The runner will be briefly unavailable.`
-    );
-    if (!confirmed) return;
     setRestarting(true);
     setRestartError("");
     try {
@@ -288,13 +285,7 @@ function RunnerDetailModal({
         : "Unknown";
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={runner.name || "Runner Details"}
-      size="xl"
-      fullScreenMobile
-    >
+    <Modal isOpen={isOpen} onClose={onClose} title={runner.name || "Source"} size="xl">
       <div className={styles.modalBody}>
         {/* Tab bar */}
         <div className={styles.tabBar}>
@@ -330,7 +321,7 @@ function RunnerDetailModal({
               <span className={styles.detailValue}>
                 {hs?.checking ? (
                   <span className={`${styles.statusBadge} ${styles.statusChecking}`}>
-                    Checking...
+                    Checking…
                   </span>
                 ) : hs ? (
                   <span
@@ -392,7 +383,7 @@ function RunnerDetailModal({
 
             {/* Last seen */}
             <div className={styles.detailRow}>
-              <span className={styles.detailLabel}>Last Seen</span>
+              <span className={styles.detailLabel}>Last seen</span>
               <span className={styles.detailValue}>
                 <span className={styles.lastSeen}>
                   <Clock size={12} />
@@ -420,7 +411,7 @@ function RunnerDetailModal({
                 >
                   {updatingRunner?.has?.(runner.id) ? (
                     <>
-                      <Loader size={11} className={styles.spinIcon} /> Updating...
+                      <Loader size={11} className={styles.spinIcon} /> Updating…
                     </>
                   ) : (
                     "Update"
@@ -438,12 +429,12 @@ function RunnerDetailModal({
               {checking ? (
                 <>
                   <Loader size={13} className={styles.spinIcon} />
-                  Checking...
+                  Checking…
                 </>
               ) : (
                 <>
                   <RefreshCw size={13} />
-                  Check for Updates
+                  Check for updates
                 </>
               )}
             </button>
@@ -452,7 +443,6 @@ function RunnerDetailModal({
             <button
               className={styles.checkUpdatesBtn}
               onClick={() => {
-                onClose();
                 if (onOperations) onOperations(runner);
               }}
             >
@@ -460,21 +450,21 @@ function RunnerDetailModal({
               Operations
             </button>
 
-            {/* Restart Dockhand button */}
+            {/* Restart dockhand button */}
             <button
               className={styles.checkUpdatesBtn}
-              onClick={handleRestart}
+              onClick={() => setConfirmRestart(true)}
               disabled={restarting}
             >
               {restarting ? (
                 <>
                   <Loader size={13} className={styles.spinIcon} />
-                  Restarting...
+                  Restarting…
                 </>
               ) : (
                 <>
                   <RotateCcw size={13} />
-                  Restart Dockhand
+                  Restart dockhand
                 </>
               )}
             </button>
@@ -492,7 +482,7 @@ function RunnerDetailModal({
             {eventsLoading && events.length === 0 ? (
               <div className={styles.loadingState}>
                 <Loader size={16} className={styles.spinIcon} />
-                Loading events...
+                Loading events…
               </div>
             ) : eventsError ? (
               <div className={styles.eventsError} role="alert">
@@ -562,8 +552,13 @@ function RunnerDetailModal({
         {activeTab === TABS.LOGS && (
           <div className={styles.logsSection}>
             <div className={styles.logsToolbar}>
-              <span className={styles.logsLabel}>Dockhand Service Logs</span>
-              <button className={styles.logsRefreshBtn} onClick={fetchLogs} disabled={logsLoading}>
+              <span className={styles.logsLabel}>dockhand logs</span>
+              <button
+                className={styles.logsRefreshBtn}
+                onClick={fetchLogs}
+                disabled={logsLoading}
+                aria-label="Refresh logs"
+              >
                 {logsLoading ? (
                   <Loader size={12} className={styles.spinIcon} />
                 ) : (
@@ -574,7 +569,7 @@ function RunnerDetailModal({
             {logsLoading && logs.length === 0 ? (
               <div className={styles.loadingState}>
                 <Loader size={16} className={styles.spinIcon} />
-                Fetching logs...
+                Fetching logs…
               </div>
             ) : logsError ? (
               <div className={styles.logsError}>
@@ -596,29 +591,24 @@ function RunnerDetailModal({
           </div>
         )}
 
-        {/* Footer */}
-        <div className={styles.footer}>
-          <Button
-            variant="danger"
-            size="sm"
-            icon={Trash2}
-            onClick={() => {
-              onClose();
-              if (onDelete) onDelete(runner);
-            }}
-          >
-            Delete
-          </Button>
-          <div className={styles.footerRight}>
-            <button type="button" className={styles.editButton} onClick={() => onEdit(runner)}>
-              <Pencil size={16} className={styles.editButtonIcon} />
-              <span className={styles.editButtonText}>Edit Runner</span>
-            </button>
-            <Button variant="ghost" size="sm" onClick={onClose}>
-              Close
-            </Button>
-          </div>
-        </div>
+        <ModalActions
+          cancelLabel="Close"
+          submitLabel="Edit source"
+          onSubmit={() => onEdit(runner)}
+          deleteLabel="Delete source"
+          onDelete={() => onDelete(runner)}
+        />
+        <ConfirmDialog
+          isOpen={confirmRestart}
+          onClose={() => setConfirmRestart(false)}
+          onConfirm={() => {
+            handleRestart();
+          }}
+          title={`Restart dockhand on ${runner.name}?`}
+          message="Docked cannot reach this source for a few seconds. Its containers keep running."
+          confirmText="Restart"
+          variant="primary"
+        />
       </div>
     </Modal>
   );
@@ -629,7 +619,7 @@ RunnerDetailModal.propTypes = {
   isOpen: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
   onEdit: PropTypes.func.isRequired,
-  onDelete: PropTypes.func,
+  onDelete: PropTypes.func.isRequired,
   onUpdate: PropTypes.func,
   onOperations: PropTypes.func,
   healthStatus: PropTypes.object,

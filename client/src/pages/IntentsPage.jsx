@@ -5,13 +5,14 @@
 
 import React, { useState, useCallback } from "react";
 import PropTypes from "prop-types";
-import { Zap } from "lucide-react";
 import { useIntents } from "../hooks/useIntents";
 import AppIntentCard from "../components/intents/AppIntentCard";
 import IntentCard from "../components/intents/IntentCard";
 import CreateIntentModal from "../components/intents/CreateIntentModal";
 import IntentDetailModal from "../components/intents/IntentDetailModal";
 import ExecutionDetailModal from "../components/intents/ExecutionDetailModal"; // Used for standalone detail (e.g. after dry run)
+import Button from "../components/ui/Button";
+import { SettingRow, SettingRows, SettingSection } from "../components/ui/Settings";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import LoadingSpinner from "../components/ui/LoadingSpinner";
 import { MAX_INTENTS_PER_USER } from "../constants/intents";
@@ -125,19 +126,17 @@ function IntentsPage({ containers = [], sourceInstances = [], runners = [] }) {
   const canCreateMore = intents.length < MAX_INTENTS_PER_USER;
 
   return (
-    <div className={styles.intentsPage}>
-      {/* Header */}
-      <div className={styles.header}>
-        <div className={styles.headerLeft}>
-          <h4 className={styles.title}>Intents</h4>
-        </div>
-      </div>
-
-      <p className={styles.sectionDescription}>
-        Automate container upgrades and app actions on a schedule, when updates appear, or on
-        demand.
-      </p>
-
+    <SettingSection
+      title="Intents"
+      description="Upgrades and app actions that run on a schedule, when an update appears, or when you start them."
+      action={
+        canCreateMore && (
+          <Button size="sm" onClick={handleAddNew}>
+            Add intent
+          </Button>
+        )
+      }
+    >
       {/* Error/Success messages */}
       {error && (
         <div className={styles.errorMessage}>
@@ -158,6 +157,11 @@ function IntentsPage({ containers = [], sourceInstances = [], runners = [] }) {
         <LoadingSpinner />
       ) : (
         <div className={styles.grid}>
+          {intents.length === 0 && !error && (
+            <SettingRows>
+              <SettingRow title="No intents yet" detail="Nothing is upgraded by itself." />
+            </SettingRows>
+          )}
           {intents.map((intent) =>
             intent.appPolicy ? (
               <AppIntentCard
@@ -181,17 +185,6 @@ function IntentsPage({ containers = [], sourceInstances = [], runners = [] }) {
                 onViewDetails={handleViewDetails}
               />
             )
-          )}
-          {/* Add card — always visible when under the limit */}
-          {canCreateMore && (
-            <button
-              className={styles.addCard}
-              onClick={handleAddNew}
-              aria-label="Create new intent"
-            >
-              <Zap size={24} className={styles.addCardIcon} />
-              <span className={styles.addCardText}>Create New Intent</span>
-            </button>
           )}
         </div>
       )}
@@ -258,7 +251,7 @@ function IntentsPage({ containers = [], sourceInstances = [], runners = [] }) {
           }
         }}
       />
-    </div>
+    </SettingSection>
   );
 }
 

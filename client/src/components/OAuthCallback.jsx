@@ -5,7 +5,7 @@
  * URL query parameters and completes the login flow.
  *
  * URL params (on success):
- *   token, refreshToken, username, role, instanceAdmin
+ *   token, username, role, instanceAdmin
  *
  * URL params (on error):
  *   error - Error message from provider or backend
@@ -21,6 +21,7 @@ import axios from "axios";
 import Cookies from "js-cookie";
 import LoadingSpinner from "./ui/LoadingSpinner";
 import { API_BASE_URL } from "../constants/api";
+import { beginSession } from "../utils/session";
 
 function OAuthCallback({ onLogin }) {
   const [searchParams] = useSearchParams();
@@ -33,13 +34,16 @@ function OAuthCallback({ onLogin }) {
   const processedRef = useRef(false);
 
   const completeLogin = useCallback(
-    ({ token, refreshToken, username, role, instanceAdmin }) => {
-      // Store tokens in localStorage (same as Login.jsx)
+    async ({ token: issued, username, role, instanceAdmin }) => {
+      let token;
+      try {
+        token = await beginSession(issued);
+      } catch {
+        setError("The session could not be started. Please try again.");
+        return;
+      }
       localStorage.setItem("authToken", token);
       localStorage.setItem("username", username);
-      if (refreshToken) {
-        localStorage.setItem("refreshToken", refreshToken);
-      }
       if (role) {
         localStorage.setItem("userRole", role);
       }
@@ -49,7 +53,6 @@ function OAuthCallback({ onLogin }) {
 
       // Clear cookies after reading
       Cookies.remove("authToken");
-      Cookies.remove("refreshToken");
       Cookies.remove("username");
       Cookies.remove("userRole");
       Cookies.remove("instanceAdmin");
@@ -91,7 +94,6 @@ function OAuthCallback({ onLogin }) {
     const username = Cookies.get("username");
     const role = Cookies.get("userRole");
     const instanceAdmin = Cookies.get("instanceAdmin") === "true";
-    const refreshToken = Cookies.get("refreshToken");
 
     if (!token || !username) {
       setError("Invalid authentication response. Please try again.");
@@ -101,7 +103,7 @@ function OAuthCallback({ onLogin }) {
       return;
     }
 
-    completeLogin({ token, refreshToken, username, role, instanceAdmin });
+    completeLogin({ token, username, role, instanceAdmin });
   }, [searchParams, completeLogin, navigate]);
 
   async function handleLinkSubmit(e) {
@@ -116,9 +118,8 @@ function OAuthCallback({ onLogin }) {
       });
 
       if (response.data.success) {
-        completeLogin({
+        await completeLogin({
           token: response.data.token,
-          refreshToken: response.data.refreshToken,
           username: response.data.username,
           role: response.data.role,
           instanceAdmin: response.data.instanceAdmin,

@@ -128,7 +128,7 @@ function ExecutionDetailModal({ isOpen, onClose, executionId, fetchExecutionDeta
   }, [isOpen, executionId, loadDetail]);
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Execution Detail" size="xl" fullScreenMobile>
+    <Modal isOpen={isOpen} onClose={onClose} title="Execution Detail" size="xl">
       <div className={styles.content}>
         {isLoading && <LoadingSpinner message="Loading execution detail..." />}
         {error && <div className={styles.error}>{error}</div>}
