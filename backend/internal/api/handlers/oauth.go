@@ -185,7 +185,10 @@ func startOAuthFlow(w http.ResponseWriter, r *http.Request, database *sql.DB, pr
 }
 
 // OAuthConnect handles POST /auth/oauth/connect: a signed-in user starts
-// connecting their account and gets the address to open.
+// connecting their account, or replacing its connection, and gets the address to
+// open. The identity will be able to sign in, so a session alone is not enough:
+// it takes the current password. Refusals are never 401, which would tell the
+// web app that the session has ended.
 func OAuthConnect(registry *oauth.Registry, database *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		session, ok := auth.SessionFrom(r.Context())
@@ -193,8 +196,33 @@ func OAuthConnect(registry *oauth.Registry, database *sql.DB) http.HandlerFunc {
 			runnerFail(w, http.StatusUnauthorized, "Authentication required")
 			return
 		}
-		body, ok := decodeJSONObject(w, r)
+		body, ok := decodeJSONUpTo(w, r, signInBodyBytes)
 		if !ok {
+			return
+		}
+		user, err := db.GetUserByID(r.Context(), database, session.UserID)
+		if err != nil || user == nil {
+			internalFail(w)
+			return
+		}
+		if user.PasswordHash.String == "" {
+			runnerFail(w, http.StatusForbidden, "This account has no password. Ask an admin to set one before you connect single sign-on.")
+			return
+		}
+		password := asString(body["currentPassword"])
+		if password == "" {
+			runnerFail(w, http.StatusBadRequest, "Enter your current password.")
+			return
+		}
+		switch err := auth.ConfirmPassword(user, password); {
+		case errors.Is(err, auth.ErrTooManyAttempts):
+			runnerFail(w, http.StatusTooManyRequests, "Too many tries. Try again in a few minutes.")
+			return
+		case errors.Is(err, auth.ErrBusy):
+			runnerFail(w, http.StatusTooManyRequests, err.Error())
+			return
+		case err != nil:
+			runnerFail(w, http.StatusForbidden, "The current password is incorrect.")
 			return
 		}
 		registry.EnsureFresh(r.Context())

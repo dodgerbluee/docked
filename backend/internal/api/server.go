@@ -586,8 +586,9 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 			// The web app's cookie session (see auth.CookieSessions).
 			r.Post("/auth/session", handlers.StartSession())
 			r.Delete("/auth/session", handlers.EndSession(database, cfg.JWTSecret))
-			r.With(apimiddleware.RateLimit(oauthLimiter, apimiddleware.RESTTooManyRequests)).
-				Post("/auth/oauth/connect", handlers.OAuthConnect(oauthRegistry, database))
+			// Limited by its password check. The sign-in budget of the address is
+			// shared with everyone behind it, so wrong passwords must not use it.
+			r.Post("/auth/oauth/connect", handlers.OAuthConnect(oauthRegistry, database))
 
 			// Avatar serving routes (limiter after auth, like Node).
 			r.Group(func(r chi.Router) {

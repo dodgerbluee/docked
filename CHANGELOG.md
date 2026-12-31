@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A session ends after 12 hours without use, and 7 days after signing in at the latest. Existing sessions and API tokens keep working.
 - Failed sign-ins are limited per account and address. Many of them slow sign-in down before they block it, and they never keep out a browser or address that signed in since the last password change.
 - Changing a password or role, or disabling an account, also ends what it had pending: connecting single sign-on and unused runner codes.
+- Connecting single sign-on to an account asks for its current password.
 - `X-Forwarded-For` is only fully trusted from the addresses in `TRUSTED_PROXIES`.
 - An SSO account belongs to the issuer address of its provider. Changing that address, or adding a provider with the short name of an earlier one, asks whether it is still the same provider.
 - New usernames may not differ from another in upper and lower case alone, and have at most 100 characters.
@@ -28,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 The first start saves a copy of the database in `backups/` beside it. This needs free space for three times the size of `users.db`; if the copy does not fit, Docked does not start and changes nothing. Earlier versions cannot read the upgraded database; restore that copy to go back. A copy from before tokens were encrypted still holds them as plain text.
 
 Behind a reverse proxy, set `TRUSTED_PROXIES` to its address. Without it, failed sign-ins by anyone slow down everyone whose browser is not known yet. No browser is known right after the upgrade, so open Docked once in each browser that is still signed in.
+
+Two things stay as they were:
+
+- Runners and automations of a disabled account keep running. Remove them if they should stop.
+- Accounts connected to single sign-on from the environment, without a recorded issuer address, are taken to belong to `OAUTH_ISSUER_URL` at startup. Check that it is the provider they were connected to.
 
 ### Added
 

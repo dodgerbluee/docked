@@ -812,6 +812,63 @@ func TestOAuthLinkExpiredToken(t *testing.T) {
 	}
 }
 
+// A session alone cannot add or replace an identity that signs in.
+func TestOAuthConnectAsksForThePassword(t *testing.T) {
+	database := newOAuthTestDB(t)
+	idp := newFakeIdP(t)
+	insertOAuthProvider(t, database, "myidp", idp.srv.URL, 0)
+	contacted := 0
+	inner := idp.srv.Config.Handler
+	idp.srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		contacted++
+		inner.ServeHTTP(w, r)
+	})
+	h := newOAuthRouter(database, config.OAuthConfig{})
+	auth.SetSecret(authTestSecret)
+	auth.ResetLimits()
+	t.Cleanup(auth.ResetLimits)
+	alice := seedUser(t, database, "alice", "password123", 1)
+	token, _, err := auth.GenerateTokens(alice, "alice", "Administrator", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	connect := func(password string, want int, message string) {
+		t.Helper()
+		status, body := doJSON(t, h, http.MethodPost, "/auth/oauth/connect", map[string]any{"provider": "myidp", "currentPassword": password}, token)
+		if got, _ := body["error"].(string); status != want || !strings.Contains(got, message) {
+			t.Fatalf("connect with %q = %d %v", password, status, body)
+		}
+	}
+	exec := func(q string) {
+		t.Helper()
+		if _, err := database.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	untouched := func() {
+		t.Helper()
+		var pending int
+		if err := database.QueryRow("SELECT COUNT(*) FROM oauth_states").Scan(&pending); err != nil || pending != 0 || contacted != 0 {
+			t.Fatalf("%d redirects pending, provider contacted %d times, %v", pending, contacted, err)
+		}
+	}
+
+	connect("", http.StatusBadRequest, "Enter your current password")
+	connect("wrong", http.StatusForbidden, "incorrect")
+	// Replacing a connection asks too.
+	exec("UPDATE users SET oauth_provider = 'myidp', oauth_provider_id = 'old' WHERE username = 'alice'")
+	for range 19 {
+		connect("wrong", http.StatusForbidden, "incorrect")
+	}
+	connect("password123", http.StatusTooManyRequests, "Too many tries")
+	untouched()
+
+	auth.ResetLimits()
+	exec("UPDATE users SET password_hash = NULL")
+	connect("password123", http.StatusForbidden, "Ask an admin")
+	untouched()
+}
+
 // decodeJWTClaims parses a docked access token without signature checks
 // (payload inspection only).
 func decodeJWTClaims(t *testing.T, raw string) jwt.MapClaims {
@@ -856,7 +913,7 @@ func TestOAuthConnectWhileSignedIn(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req := httptest.NewRequest(http.MethodPost, "/auth/oauth/connect", strings.NewReader(`{"provider":"myidp"}`))
+		req := httptest.NewRequest(http.MethodPost, "/auth/oauth/connect", strings.NewReader(`{"provider":"myidp","currentPassword":"password123"}`))
 		req.Header.Set("Authorization", "Bearer "+token)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
