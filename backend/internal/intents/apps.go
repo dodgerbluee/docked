@@ -109,14 +109,15 @@ func (p AppPolicy) resolve(ctx context.Context, host db.RunnerRow, app map[strin
 		return item
 	}
 	ops, _ := app["operations"].([]any)
+	actions := appops.Actions(name, ops)
 	count := 0
-	for _, raw := range ops {
+	for i, raw := range ops {
 		op, _ := raw.(map[string]any)
 		if op["active"] == true {
 			item.Reason = "Already running"
 			return item
 		}
-		if appops.Action(name, op) != p.Action {
+		if actions[i] != p.Action {
 			continue
 		}
 		count++

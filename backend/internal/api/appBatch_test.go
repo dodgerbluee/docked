@@ -22,7 +22,7 @@ func TestAppBatchRoute(t *testing.T) {
    {"name":"Grafana","operations":[{"name":"upgrade-grafana"}]},
    {"name":"busy","operations":[{"name":"upgrade"},{"name":"backup","active":true}]},
    {"name":"changed","operations":[{"name":"update","command":"changed.sh"}]},
-   {"name":"ambiguous","operations":[{"name":"update"},{"name":"upgrade"}]},
+   {"name":"ambiguous","operations":[{"name":"install-update"},{"name":"upgrade"}]},
    {"name":"wrong","operations":[{"name":"check-update"}]},
    {"name":"custom","operations":[{"name":"patch","bulkAction":"Upgrade"}]}
    ]}`)
@@ -75,7 +75,7 @@ func TestAppBatchRoute(t *testing.T) {
  {"runnerId":1,"app":"Grafana","operation":"upgrade-grafana"},
  {"runnerId":1,"app":"busy","operation":"upgrade"},
  {"runnerId":1,"app":"changed","operation":"update","command":"old.sh"},
- {"runnerId":1,"app":"ambiguous","operation":"update"},
+ {"runnerId":1,"app":"ambiguous","operation":"upgrade"},
  {"runnerId":1,"app":"wrong","operation":"check-update"},
  {"runnerId":1,"app":"custom","operation":"patch"}`, 200)
 	events := map[int]string{}
