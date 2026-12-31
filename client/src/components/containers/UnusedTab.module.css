@@ -24,7 +24,7 @@
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .stackHeader:hover {
+:global(body.dark-mode) .stackHeader:hover {
   border-color: var(--dodger-blue-light);
 }
 
@@ -61,7 +61,7 @@ body.dark-mode .stackHeader:hover {
   font-weight: 500;
 }
 
-body.dark-mode .stackCount {
+:global(body.dark-mode) .stackCount {
   color: var(--text-primary);
 }
 
@@ -100,11 +100,11 @@ body.dark-mode .stackCount {
   border-color: var(--border-color);
 }
 
-body.dark-mode .imageCard {
+:global(body.dark-mode) .imageCard {
   border-left: 2px solid #a855f7 !important;
 }
 
-body.dark-mode .imageCard:hover {
+:global(body.dark-mode) .imageCard:hover {
   border-left: 2px solid #a855f7 !important;
 }
 
@@ -185,7 +185,7 @@ body.dark-mode .imageCard:hover {
   box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.1);
 }
 
-body.dark-mode .checkbox:hover::before {
+:global(body.dark-mode) .checkbox:hover::before {
   border-color: var(--dodger-blue-light);
   box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.15);
 }
@@ -195,7 +195,7 @@ body.dark-mode .checkbox:hover::before {
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .checkbox:has(input[type="checkbox"]:checked)::before {
+:global(body.dark-mode) .checkbox:has(input[type="checkbox"]:checked)::before {
   background: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
 }
@@ -228,7 +228,7 @@ body.dark-mode .checkbox:has(input[type="checkbox"]:checked)::before {
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .checkbox:has(input[type="checkbox"]:focus-visible)::before {
+:global(body.dark-mode) .checkbox:has(input[type="checkbox"]:focus-visible)::before {
   box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.3);
   border-color: var(--dodger-blue-light);
 }
@@ -323,6 +323,9 @@ body.dark-mode .checkbox:has(input[type="checkbox"]:focus-visible)::before {
 }
 
 .deleteIcon {
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--text-danger);
   flex-shrink: 0;
   cursor: pointer;
@@ -341,12 +344,12 @@ body.dark-mode .checkbox:has(input[type="checkbox"]:focus-visible)::before {
   transform: scale(1.1);
 }
 
-.deleteIcon.disabled {
+.deleteIcon:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.deleteIcon.disabled:hover {
+.deleteIcon:disabled:hover {
   transform: none;
   color: var(--text-danger);
 }
@@ -376,7 +379,7 @@ body.dark-mode .checkbox:has(input[type="checkbox"]:focus-visible)::before {
   text-decoration: none;
 }
 
-body.dark-mode .portainerBadge:hover {
+:global(body.dark-mode) .portainerBadge:hover {
   color: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
   background: rgba(30, 136, 229, 0.15);
@@ -438,5 +441,33 @@ body.dark-mode .portainerBadge:hover {
 
   .cardHeader h3 {
     font-size: 1rem;
+  }
+}
+
+/* Fingers need more room than the drawn box. */
+@media (max-width: 768px) {
+  .checkbox {
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
+    margin: -12px;
+  }
+
+  .checkbox::before {
+    top: 12px;
+    left: 12px;
+  }
+
+  .checkbox::after {
+    left: 18px;
+    top: 15px;
+  }
+
+  .deleteIcon {
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
+  }
+
+  .portainerSection .deleteIcon {
+    margin: -12px;
   }
 }

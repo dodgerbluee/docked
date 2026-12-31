@@ -187,6 +187,7 @@ function UpgradeHistoryTab() {
         <div className={styles.filterGroup}>
           <Filter size={16} className={styles.filterIcon} />
           <select
+            aria-label="Filter by result"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className={styles.filterSelect}

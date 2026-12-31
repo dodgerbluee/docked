@@ -61,7 +61,7 @@
   animation: spin 1s linear infinite;
 }
 
-body.dark-mode .spinner {
+:global(body.dark-mode) .spinner {
   color: var(--dodger-blue-light);
 }
 

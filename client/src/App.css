@@ -576,6 +576,7 @@ body.dark-mode .instance-loading-indicator {
 }
 
 .tab {
+  text-decoration: none;
   padding: 9px 18px;
   background: transparent;
   border: none;

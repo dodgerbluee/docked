@@ -59,7 +59,7 @@
 }
 
 /* Keep dark mode using bg-primary for better contrast */
-body.dark-mode .content {
+:global(body.dark-mode) .content {
   background: var(--bg-primary);
 }
 
@@ -228,7 +228,7 @@ body.dark-mode .content {
   font-weight: 600;
 }
 
-body.dark-mode .logWarn {
+:global(body.dark-mode) .logWarn {
   color: var(--text-warning); /* Lighter yellow for dark mode */
 }
 
@@ -242,7 +242,7 @@ body.dark-mode .logWarn {
   font-weight: 600;
 }
 
-body.dark-mode .logDebug {
+:global(body.dark-mode) .logDebug {
   color: var(--text-warning); /* Lighter orange for dark mode */
 }
 
@@ -345,5 +345,11 @@ body.dark-mode .logDebug {
 
   .empty {
     padding: 24px;
+  }
+}
+
+@media (max-width: 768px) {
+  .tailLinesInput {
+    font-size: 1rem;
   }
 }

@@ -51,7 +51,7 @@
   color: var(--dodger-blue);
 }
 
-body.dark-mode .sourceTypeButton.active {
+:global(body.dark-mode) .sourceTypeButton.active {
   background: rgba(30, 136, 229, 0.15);
   color: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
@@ -70,7 +70,7 @@ body.dark-mode .sourceTypeButton.active {
   color: var(--text-primary);
 }
 
-body.dark-mode .icon {
+:global(body.dark-mode) .icon {
   color: #ffffff;
 }
 

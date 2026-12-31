@@ -96,7 +96,7 @@
   color: var(--text-warning);
 }
 
-body.dark-mode .counterSkipped .counterNumber {
+:global(body.dark-mode) .counterSkipped .counterNumber {
   color: var(--text-warning);
 }
 
@@ -159,7 +159,7 @@ body.dark-mode .counterSkipped .counterNumber {
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .containerRow:hover {
+:global(body.dark-mode) .containerRow:hover {
   border-color: var(--dodger-blue-light);
 }
 

@@ -53,11 +53,11 @@
   border-color: var(--border-color);
 }
 
-body.dark-mode .updateAvailable {
+:global(body.dark-mode) .updateAvailable {
   border-left: 2px solid #f59e0b !important;
 }
 
-body.dark-mode .updateAvailable:hover {
+:global(body.dark-mode) .updateAvailable:hover {
   border-left: 2px solid #f59e0b !important;
 }
 
@@ -70,11 +70,11 @@ body.dark-mode .updateAvailable:hover {
   border-color: var(--border-color);
 }
 
-body.dark-mode .noUpdate {
+:global(body.dark-mode) .noUpdate {
   border-left: 2px solid #10b981 !important;
 }
 
-body.dark-mode .noUpdate:hover {
+:global(body.dark-mode) .noUpdate:hover {
   border-left: 2px solid #10b981 !important;
 }
 
@@ -87,11 +87,11 @@ body.dark-mode .noUpdate:hover {
   border-color: var(--border-color);
 }
 
-body.dark-mode .noCurrentVersion {
+:global(body.dark-mode) .noCurrentVersion {
   border-left: 2px solid var(--dodger-red) !important;
 }
 
-body.dark-mode .noCurrentVersion:hover {
+:global(body.dark-mode) .noCurrentVersion:hover {
   border-left: 2px solid var(--dodger-red) !important;
 }
 
@@ -167,11 +167,11 @@ body.dark-mode .noCurrentVersion:hover {
 }
 
 .repoInfoWithUpdates {
-  border-bottom-color: #ffffff;
+  border-bottom-color: var(--border-color);
 }
 
-body.dark-mode .repoInfoWithUpdates {
-  border-bottom-color: #ffffff;
+:global(body.dark-mode) .repoInfoWithUpdates {
+  border-bottom-color: var(--border-color);
 }
 
 .repoInfoWithUpdates .repoName {
@@ -185,11 +185,11 @@ body.dark-mode .repoInfoWithUpdates {
   opacity: 0.8;
 }
 
-body.dark-mode .repoInfoWithUpdates .repoName {
+:global(body.dark-mode) .repoInfoWithUpdates .repoName {
   color: #ffffff;
 }
 
-body.dark-mode .repoInfoWithUpdates .repoName:hover {
+:global(body.dark-mode) .repoInfoWithUpdates .repoName:hover {
   color: #ffffff;
   opacity: 0.8;
 }
@@ -214,7 +214,7 @@ body.dark-mode .repoInfoWithUpdates .repoName:hover {
   text-decoration: underline;
 }
 
-body.dark-mode .repoName:hover {
+:global(body.dark-mode) .repoName:hover {
   color: var(--dodger-blue-light);
 }
 
@@ -261,7 +261,7 @@ body.dark-mode .repoName:hover {
   text-decoration: underline;
 }
 
-body.dark-mode .versionLink:hover {
+:global(body.dark-mode) .versionLink:hover {
   color: var(--dodger-blue-light);
 }
 

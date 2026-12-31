@@ -24,6 +24,7 @@
   min-height: var(--touch-target-min);
   background: transparent;
   border: none;
+  text-decoration: none;
   color: var(--text-tertiary);
   font-size: 0.8125rem;
   font-weight: 500;

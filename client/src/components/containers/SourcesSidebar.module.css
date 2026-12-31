@@ -75,7 +75,7 @@
   color: var(--text-primary);
 }
 
-body.dark-mode .sidebarItem:hover {
+:global(body.dark-mode) .sidebarItem:hover {
   border-color: var(--dodger-blue-light);
 }
 
@@ -86,7 +86,7 @@ body.dark-mode .sidebarItem:hover {
   font-weight: 600;
 }
 
-body.dark-mode .sidebarItem.active {
+:global(body.dark-mode) .sidebarItem.active {
   background: rgba(30, 144, 255, 0.15);
   border-color: var(--dodger-blue-light);
   color: var(--dodger-blue-light);
@@ -192,7 +192,7 @@ body.dark-mode .sidebarItem.active {
   box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.1);
 }
 
-body.dark-mode .checkbox:hover::before {
+:global(body.dark-mode) .checkbox:hover::before {
   border-color: var(--dodger-blue-light);
   box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.15);
 }
@@ -202,7 +202,7 @@ body.dark-mode .checkbox:hover::before {
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .checkbox:has(input[type="checkbox"]:checked)::before {
+:global(body.dark-mode) .checkbox:has(input[type="checkbox"]:checked)::before {
   background: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
 }
@@ -235,7 +235,7 @@ body.dark-mode .checkbox:has(input[type="checkbox"]:checked)::before {
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .checkbox:has(input[type="checkbox"]:focus-visible)::before {
+:global(body.dark-mode) .checkbox:has(input[type="checkbox"]:focus-visible)::before {
   box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.3);
   border-color: var(--dodger-blue-light);
 }
@@ -295,7 +295,7 @@ body.dark-mode .checkbox:has(input[type="checkbox"]:focus-visible)::before {
   color: var(--dodger-blue) !important;
 }
 
-body.dark-mode .addButton:hover {
+:global(body.dark-mode) .addButton:hover {
   border-color: var(--dodger-blue-light) !important;
   color: var(--dodger-blue-light) !important;
 }
@@ -316,7 +316,7 @@ body.dark-mode .addButton:hover {
   color: var(--dodger-blue) !important;
 }
 
-body.dark-mode .manageIntentsButton:hover {
+:global(body.dark-mode) .manageIntentsButton:hover {
   border-color: var(--dodger-blue-light) !important;
   color: var(--dodger-blue-light) !important;
 }

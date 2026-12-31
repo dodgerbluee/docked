@@ -200,7 +200,7 @@
   color: #fff;
 }
 
-body.dark-mode .opBtn:hover:not(:disabled) {
+:global(body.dark-mode) .opBtn:hover:not(:disabled) {
   background: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
 }

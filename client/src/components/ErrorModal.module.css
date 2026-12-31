@@ -100,15 +100,15 @@
 }
 
 /* Dark mode adjustments */
-body.dark-mode .errorIcon {
+:global(body.dark-mode) .errorIcon {
   background: rgba(239, 68, 68, 0.15);
 }
 
-body.dark-mode .errorMessage {
+:global(body.dark-mode) .errorMessage {
   background: rgba(239, 68, 68, 0.08);
   border-color: rgba(239, 68, 68, 0.3);
 }
 
-body.dark-mode .detailsContent {
+:global(body.dark-mode) .detailsContent {
   background: var(--bg-secondary);
 }

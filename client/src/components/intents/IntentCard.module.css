@@ -20,7 +20,7 @@
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .card:hover {
+:global(body.dark-mode) .card:hover {
   border-color: var(--dodger-blue-light);
 }
 
@@ -84,7 +84,7 @@ body.dark-mode .card:hover {
   color: var(--dodger-blue);
 }
 
-body.dark-mode .badgeImmediate {
+:global(body.dark-mode) .badgeImmediate {
   background: rgba(30, 144, 255, 0.2);
   color: var(--dodger-blue-light);
 }
@@ -94,7 +94,7 @@ body.dark-mode .badgeImmediate {
   color: #7c3aed;
 }
 
-body.dark-mode .badgeScheduled {
+:global(body.dark-mode) .badgeScheduled {
   background: rgba(139, 92, 246, 0.2);
   color: #a78bfa;
 }
@@ -104,7 +104,7 @@ body.dark-mode .badgeScheduled {
   color: var(--text-warning);
 }
 
-body.dark-mode .badgeDryRun {
+:global(body.dark-mode) .badgeDryRun {
   background: rgba(245, 158, 11, 0.2);
   color: var(--text-warning);
 }
@@ -123,7 +123,7 @@ body.dark-mode .badgeDryRun {
   color: var(--dodger-blue);
 }
 
-body.dark-mode .toggleOn {
+:global(body.dark-mode) .toggleOn {
   color: var(--dodger-blue-light);
 }
 
@@ -201,6 +201,8 @@ body.dark-mode .toggleOn {
 }
 
 .actionButton {
+  min-width: 32px;
+  min-height: 32px;
   background: none;
   border: none;
   cursor: pointer;
@@ -220,7 +222,7 @@ body.dark-mode .toggleOn {
   background: rgba(30, 144, 255, 0.08);
 }
 
-body.dark-mode .actionButton:hover {
+:global(body.dark-mode) .actionButton:hover {
   color: var(--dodger-blue-light);
   background: rgba(30, 144, 255, 0.15);
 }
@@ -230,7 +232,7 @@ body.dark-mode .actionButton:hover {
   background: rgba(245, 158, 11, 0.08) !important;
 }
 
-body.dark-mode .dryRunAction:hover {
+:global(body.dark-mode) .dryRunAction:hover {
   color: var(--text-warning) !important;
   background: rgba(245, 158, 11, 0.15) !important;
 }
@@ -280,6 +282,7 @@ body.dark-mode .dryRunAction:hover {
   /* Override global responsive.css min-width: 44px on buttons */
   .actionButton,
   .toggleButton {
-    min-width: unset;
+    min-width: var(--touch-target-min);
+    min-height: var(--touch-target-min);
   }
 }

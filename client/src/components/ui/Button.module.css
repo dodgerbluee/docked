@@ -136,12 +136,12 @@
   margin-left: -1px;
 }
 
-body.dark-mode .primary {
+:global(body.dark-mode) .primary {
   background: #1a73c8;
   border-color: #1a73c8;
 }
 
-body.dark-mode .primary:hover:not(:disabled) {
+:global(body.dark-mode) .primary:hover:not(:disabled) {
   box-shadow: 0 4px 12px rgba(30, 136, 229, 0.4);
 }
 

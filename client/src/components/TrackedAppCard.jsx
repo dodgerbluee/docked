@@ -172,24 +172,26 @@ const TrackedAppCard = React.memo(function TrackedAppCard({ image, onEdit, onUpg
       onPointerLeave={cancelLongPress}
       onContextMenu={handleContextMenu}
       style={image.has_update ? { cursor: "pointer" } : undefined}
-      role={image.has_update ? "button" : undefined}
-      tabIndex={image.has_update ? 0 : undefined}
-      onKeyDown={(e) => {
-        // Keys pressed on the buttons inside the card bubble here, and Enter
-        // on "Edit" would otherwise also fire the card's upgrade action.
-        if (e.target !== e.currentTarget) return;
-        if (image.has_update && (e.key === "Enter" || e.key === " ")) {
-          e.preventDefault();
-          handleCardClick();
-        }
-      }}
-      aria-label={image.has_update ? `Mark ${image.name} as upgraded` : undefined}
     >
       <div className={styles.content}>
         <div className={styles.header}>
           <div className={styles.titleRow}>
             <span className={styles.name} title={image.name}>
-              {image.name}
+              {image.has_update ? (
+                <button
+                  type="button"
+                  className="card-name"
+                  aria-label={`Mark ${image.name} as upgraded`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleCardClick();
+                  }}
+                >
+                  {image.name}
+                </button>
+              ) : (
+                image.name
+              )}
             </span>
           </div>
           {/* Revealed on keyboard focus; pointer users retain press-and-hold. */}
