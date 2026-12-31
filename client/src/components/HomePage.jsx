@@ -18,7 +18,7 @@ function HomePage({
   handleThemeToggle,
   ...pageProps
 }) {
-  const { username, account, avatar, darkMode, instanceAdmin, containers } = pageProps;
+  const { username, account, avatar, darkMode, userRole, instanceAdmin, containers } = pageProps;
   const batchConfigContextValue = useMemo(
     () => ({ batchConfig, batchConfigError, refetchBatchConfig, setBatchConfig }),
     [batchConfig, batchConfigError, refetchBatchConfig, setBatchConfig]
@@ -36,6 +36,7 @@ function HomePage({
         <Header
           username={username}
           name={account?.name || ""}
+          userRole={userRole}
           avatar={avatar}
           darkMode={darkMode}
           instanceAdmin={instanceAdmin}

@@ -39,6 +39,7 @@ function App() {
     isAuthenticated,
     authToken,
     username,
+    userRole,
     instanceAdmin,
     isValidating,
     sessionKey,
@@ -118,6 +119,7 @@ function App() {
         key={sessionKey}
         authToken={authToken}
         username={username}
+        userRole={userRole}
         instanceAdmin={instanceAdmin}
         handleUsernameUpdate={handleUsernameUpdate}
         handlePasswordUpdateSuccess={handlePasswordUpdateSuccess}
