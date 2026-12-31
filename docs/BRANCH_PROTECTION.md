@@ -1,5 +1,7 @@
 # Branch Protection Rules
 
+> **Out of date.** Pull requests and releases now run through `.github/workflows/ci.yml` and `promote.yml`. Merging to `main` publishes `dev`, and the "Promote to latest" workflow releases it. The rest of this page describes the old setup.
+
 This document describes the recommended branch protection rules for the Docked repository.
 
 ## Overview

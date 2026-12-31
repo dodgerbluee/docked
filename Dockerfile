@@ -13,19 +13,11 @@ WORKDIR /app/backend
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/ ./
-COPY package.json /tmp/package.json
 ARG TARGETOS TARGETARCH
 # The released number, for example 3.32.0. The app shows it in the account menu.
 ARG VERSION=dev
-# Release workflows that do not pass VERSION yet write the number to
-# package.json before the build, so it is used when VERSION is not given.
-# Remove this fallback once every workflow passes VERSION.
-RUN version="$VERSION"; \
-    if [ "$version" = dev ]; then \
-      version="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' /tmp/package.json)"; \
-    fi; \
-    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
-      -ldflags "-s -w -X github.com/dockedapp/backend/internal/buildinfo.version=${version:-dev}" \
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+      -ldflags "-s -w -X github.com/dockedapp/backend/internal/buildinfo.version=$VERSION" \
       -o /docked-graphql ./cmd/api
 
 # Stage 3: the server, the built web app and nothing else.
