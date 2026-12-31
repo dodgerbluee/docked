@@ -19,6 +19,7 @@ import (
 
 	"github.com/dockedapp/backend/graph/model"
 	"github.com/dockedapp/backend/internal/auth"
+	"github.com/dockedapp/backend/internal/buildinfo"
 	"github.com/dockedapp/backend/internal/config"
 	"github.com/dockedapp/backend/internal/db"
 	"github.com/dockedapp/backend/internal/imagesync"
@@ -425,6 +426,10 @@ func userRowToModel(u *db.UserRow) *model.User {
 		Role:            model.Role(enumConst(u.Role)),
 		PasswordChanged: u.PasswordChanged == 1,
 		InstanceAdmin:   u.InstanceAdmin == 1,
+		Name:            nullStrPtr(u.Name),
+		Disabled:        u.Disabled == 1,
+		HasPassword:     u.PasswordHash.String != "",
+		SsoProvider:     nullStrPtr(u.OAuthProvider),
 		Email:           nullStrPtr(u.Email),
 		LastLogin:       nullTimePtr(u.LastLogin),
 		CreatedAt:       parseTime(u.CreatedAt),
@@ -1217,19 +1222,8 @@ func httpGet(url string) (int, []byte, error) {
 	return resp.StatusCode, data, nil
 }
 
-// discordHTTPClient re-validates redirect targets: a webhook request must
-// land on a whitelisted Discord webhook endpoint even after a redirect
-// (Node re-parsed the URL right before use; this closes the redirect hole).
-var discordHTTPClient = &http.Client{
-	Timeout: 15 * time.Second,
-	CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 5 {
-			return fmt.Errorf("too many redirects")
-		}
-		_, err := imagesync.ValidateWebhookURL(req.URL.String())
-		return err
-	},
-}
+// discordHTTPClient checks redirects like notification delivery does.
+var discordHTTPClient = &http.Client{Timeout: 15 * time.Second, CheckRedirect: imagesync.CheckWebhookRedirect}
 
 // discordWebhookGet issues a GET against a validated + reconstructed
 // Discord webhook URL (same SSRF guard as notification delivery, ported
@@ -1241,7 +1235,7 @@ func discordWebhookGet(webhookURL string) (int, []byte, error) {
 	}
 	resp, err := discordHTTPClient.Get(safeURL)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, imagesync.WebhookCause(err)
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(resp.Body)
@@ -1258,7 +1252,7 @@ func discordWebhookPost(webhookURL string, payload any) (int, []byte, error) {
 	body, _ := json.Marshal(payload)
 	resp, err := discordHTTPClient.Post(safeURL, "application/json", bytes.NewReader(body))
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, imagesync.WebhookCause(err)
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(resp.Body)
@@ -1392,53 +1386,25 @@ func derefStr(s *string) string {
 	}
 	return *s
 }
+
+// maskedSecret stands in for a saved secret. It shows no part of it.
+const maskedSecret = "********"
+
 func repoTokenToModel(t *db.RepositoryTokenRow) *model.RepositoryAccessToken {
 	if t == nil {
 		return nil
 	}
-	masked := t.AccessToken
-	if len(masked) > 8 {
-		masked = masked[:4] + "..." + masked[len(masked)-4:]
-	} else {
-		masked = "***"
-	}
 	return &model.RepositoryAccessToken{
 		ID:          strconv.FormatInt(t.ID, 10),
 		Provider:    t.Provider,
-		MaskedToken: masked,
+		MaskedToken: maskedSecret,
 		CreatedAt:   parseTime(t.CreatedAt),
 		UpdatedAt:   parseTime(t.UpdatedAt),
 	}
 }
 
-// appVersionInfo mirrors the Node version controller: read version from the
-// root/server package.json (same candidates, same isDevBuild rules), with an
-// APP_VERSION env override for builds that inject it via ldflags.
+// appVersionInfo reports the running build, the same as GET /api/version.
 func appVersionInfo() *model.AppVersion {
-	version := os.Getenv("APP_VERSION")
-	if version == "" {
-		for _, p := range []string{"package.json", "../package.json", "/app/package.json"} {
-			data, err := os.ReadFile(p)
-			if err != nil {
-				continue
-			}
-			var pkg struct {
-				Version string `json:"version"`
-			}
-			if json.Unmarshal(data, &pkg) == nil && pkg.Version != "" {
-				version = pkg.Version
-				break
-			}
-		}
-	}
-	if version == "" {
-		version = "0.0.0-dev"
-	}
-	environment := os.Getenv("NODE_ENV")
-	if environment == "" {
-		environment = "development"
-	}
-	isProd := environment == "production"
-	isDevBuild := version == "1.0.0" || (!strings.Contains(version, "-dev") && !isProd)
-	return &model.AppVersion{Version: version, Environment: environment, IsDevBuild: isDevBuild}
+	info := buildinfo.Current(os.Getenv("NODE_ENV"))
+	return &model.AppVersion{Version: info.Version, Environment: info.Environment, IsDevBuild: info.IsDevBuild}
 }

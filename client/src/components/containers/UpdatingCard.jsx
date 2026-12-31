@@ -53,7 +53,7 @@ function UpdatingCard({ item, onDismiss, onNavigateToLogs }) {
             }}
             className={styles.viewLogsBtn}
           >
-            View Logs
+            View logs
           </Button>
         )}
         {(status === "success" || status === "error") && (

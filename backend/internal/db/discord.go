@@ -26,7 +26,7 @@ const webhookCols = `id, user_id, webhook_url, server_name, channel_name, name, 
 
 func scanWebhook(row interface{ Scan(...any) error }) (DiscordWebhookRow, error) {
 	var r DiscordWebhookRow
-	err := row.Scan(&r.ID, &r.UserID, &r.WebhookURL, &r.ServerName, &r.ChannelName,
+	err := row.Scan(&r.ID, &r.UserID, sealed{&r.WebhookURL}, &r.ServerName, &r.ChannelName,
 		&r.Name, &r.Enabled, &r.AvatarURL, &r.GuildID, &r.ChannelID, &r.CreatedAt, &r.UpdatedAt)
 	return r, err
 }
@@ -74,7 +74,7 @@ func CreateDiscordWebhook(ctx context.Context, database *sql.DB, userID int64, w
 	result, err := database.ExecContext(ctx,
 		`INSERT INTO discord_webhooks (user_id, webhook_url, server_name, channel_name, enabled)
 		 VALUES (?, ?, ?, ?, ?)`,
-		userID, webhookURL, serverName, channelName, enabledInt)
+		userID, sealed{&webhookURL}, serverName, channelName, enabledInt)
 	if err != nil {
 		return 0, fmt.Errorf("create discord webhook: %w", err)
 	}
@@ -94,7 +94,7 @@ func CreateDiscordWebhookFull(ctx context.Context, database *sql.DB, userID int6
 	result, err := database.ExecContext(ctx,
 		`INSERT INTO discord_webhooks (user_id, webhook_url, server_name, channel_name, name, avatar_url, guild_id, channel_id, enabled, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
-		userID, webhookURL, serverName, channelName, name, avatarURL, guildID, channelID, enabledInt)
+		userID, sealed{&webhookURL}, serverName, channelName, name, avatarURL, guildID, channelID, enabledInt)
 	if err != nil {
 		return 0, fmt.Errorf("create discord webhook full: %w", err)
 	}
@@ -109,7 +109,7 @@ func UpdateDiscordWebhook(ctx context.Context, database *sql.DB, id, userID int6
 
 	if webhookURL != nil {
 		setClauses = append(setClauses, "webhook_url = ?")
-		args = append(args, *webhookURL)
+		args = append(args, sealed{webhookURL})
 	}
 	if serverName != nil {
 		setClauses = append(setClauses, "server_name = ?")

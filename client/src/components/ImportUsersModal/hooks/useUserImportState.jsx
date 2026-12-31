@@ -35,6 +35,9 @@ export function useUserImportState(isOpen) {
   const [verificationTokens, setVerificationTokens] = useState({}); // { username: "generated" } sentinel
   const [verificationInputTokens, setVerificationInputTokens] = useState({}); // { username: inputToken }
 
+  // The importing admin's own password, to confirm each account
+  const [ownPassword, setOwnPassword] = useState("");
+
   // Results tracking
   const [importedUsers, setImportedUsers] = useState([]); // Array of successfully imported usernames
   const [importErrors, setImportErrors] = useState([]); // Array of error messages
@@ -62,6 +65,7 @@ export function useUserImportState(isOpen) {
       setGenerating({});
       setVerificationTokens({});
       setVerificationInputTokens({});
+      setOwnPassword("");
       setImportedUsers([]);
       setImportErrors([]);
       if (fileInputRef.current) {
@@ -116,6 +120,8 @@ export function useUserImportState(isOpen) {
     setVerificationTokens,
     verificationInputTokens,
     setVerificationInputTokens,
+    ownPassword,
+    setOwnPassword,
 
     // Results
     importedUsers,

@@ -20,10 +20,6 @@ export function useAppInitialization({
   setUnusedImages,
   setUnusedImagesCount,
   setTrackedApps,
-  showAvatarMenu,
-  showNotificationMenu,
-  setShowAvatarMenu,
-  setShowNotificationMenu,
 }) {
   // Track if initial fetch has been done to prevent re-fetching on every render
   const initialFetchDoneRef = useRef(false);
@@ -89,29 +85,4 @@ export function useAppInitialization({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, authToken]);
-
-  // Close avatar menu and notification menu when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (
-        showAvatarMenu &&
-        !event.target.closest(".avatar-menu") &&
-        !event.target.closest(".avatar-button") &&
-        !event.target.closest("[data-username-role]")
-      ) {
-        setShowAvatarMenu(false);
-      }
-      if (
-        showNotificationMenu &&
-        !event.target.closest(".notification-menu") &&
-        !event.target.closest(".notification-button")
-      ) {
-        setShowNotificationMenu(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [showAvatarMenu, showNotificationMenu, setShowAvatarMenu, setShowNotificationMenu]);
 }

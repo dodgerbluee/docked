@@ -4,6 +4,7 @@ import { API_BASE_URL } from "../../../utils/api";
 import { getErrorMessage } from "../../../utils/errorHandling";
 import { clearAllCaches, getSessionGeneration, isSessionStale } from "../../../utils/cacheRegistry";
 import { resetGraphQLClient } from "../../../graphql/client";
+import { beginSession } from "../../../utils/session";
 
 // Step types
 const STEP_TYPES = {
@@ -30,6 +31,7 @@ async function bootstrapSessionToken(username, password, generation) {
       { headers: { "Content-Type": "application/json" } }
     );
     if (res.data?.success && res.data.token) {
+      const session = await beginSession(res.data.token);
       if (isSessionStale(generation)) return;
       // Mirror useAuth.handleLogin: a fresh urql+graphql-ws pair and a fresh
       // cache generation before installing credentials, so nothing in flight
@@ -37,7 +39,7 @@ async function bootstrapSessionToken(username, password, generation) {
       // into, or pass staleness guards against, this session.
       resetGraphQLClient();
       clearAllCaches();
-      localStorage.setItem("authToken", res.data.token);
+      localStorage.setItem("authToken", session);
       if (res.data.role) localStorage.setItem("userRole", res.data.role);
       if (res.data.instanceAdmin !== undefined) {
         localStorage.setItem("instanceAdmin", res.data.instanceAdmin ? "true" : "false");
@@ -59,6 +61,7 @@ export function useUserCreation({
   userSkippedSteps,
   verificationStatus,
   verificationInputTokens,
+  ownPassword,
   setImporting,
   setError,
   setImportedUsers,
@@ -80,6 +83,7 @@ export function useUserCreation({
       // credentials, so it must know whether the session it belongs to is still
       // the live one by the time the request lands.
       const generation = getSessionGeneration();
+      let needsOwnPassword = false;
 
       try {
         const createAxios = axios.create({
@@ -117,6 +121,13 @@ export function useUserCreation({
         // 3. Verification was successful
         const isInstanceAdmin =
           wasMarkedAsInstanceAdmin && !verificationSkipped && verificationSuccessful;
+
+        // Someone signed in confirms an import with their password.
+        needsOwnPassword = Boolean(sessionToken);
+        if (needsOwnPassword && !ownPassword) {
+          setError("Enter your own current password.");
+          return { success: false, imported: false, username };
+        }
 
         // Build user data
         const userData = {
@@ -163,6 +174,7 @@ export function useUserCreation({
           credentials: Object.keys(credentials).length > 0 ? credentials : null,
           skippedSteps: Array.from(skippedSteps),
           verificationToken: enteredToken,
+          ...(needsOwnPassword && { currentPassword: ownPassword }),
         });
 
         if (response.data.success) {
@@ -224,7 +236,10 @@ export function useUserCreation({
       } catch (err) {
         const errorMsg =
           err.response?.data?.error || getErrorMessage(err) || "Failed to create user";
-        setImportErrors((prev) => [...prev, `User "${currentUser.username}": ${errorMsg}`]);
+        // A refused password is typed again at this step, so it is no result.
+        if (!(needsOwnPassword && [400, 403, 429].includes(err.response?.status))) {
+          setImportErrors((prev) => [...prev, `User "${currentUser.username}": ${errorMsg}`]);
+        }
         setError(errorMsg);
         return { success: false, imported: false, username: currentUser.username };
       } finally {
@@ -238,6 +253,7 @@ export function useUserCreation({
       userSkippedSteps,
       verificationStatus,
       verificationInputTokens,
+      ownPassword,
       setImporting,
       setError,
       setImportedUsers,

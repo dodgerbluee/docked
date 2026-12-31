@@ -24,7 +24,7 @@ vi.mock("../client", () => ({
   },
 }));
 
-const source = { id: "abc123def456", image: "img:1", name: "famOS", runnerId: 16 };
+const source = { id: "abc123def456", image: "img:1", name: "notes", runnerId: 16 };
 
 const opResult = (payload) => ({ toPromise: () => Promise.resolve(payload) });
 
@@ -204,7 +204,7 @@ describe("getUpgradeOutcome", () => {
     };
     await getUpgradeOutcome(source, startedAt);
     expect(seen.filter.runnerId).toBe("16");
-    expect(seen.filter.containerName).toBe("famOS");
+    expect(seen.filter.containerName).toBe("notes");
   });
 
   it("throws on a query error so the caller keeps polling", async () => {

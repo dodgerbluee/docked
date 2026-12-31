@@ -23,7 +23,7 @@
   background: var(--bg-tertiary);
 }
 
-body.dark-mode .uploadArea:hover {
+:global(body.dark-mode) .uploadArea:hover {
   border-color: var(--dodger-blue-light);
 }
 
@@ -52,7 +52,7 @@ body.dark-mode .uploadArea:hover {
   flex-shrink: 0;
 }
 
-body.dark-mode .fileInfo svg {
+:global(body.dark-mode) .fileInfo svg {
   color: var(--dodger-blue-light);
 }
 
@@ -95,7 +95,7 @@ body.dark-mode .fileInfo svg {
   border-bottom: 1px solid var(--border-color);
 }
 
-body.dark-mode .infoMessage {
+:global(body.dark-mode) .infoMessage {
   border-left-color: var(--dodger-blue-light);
 }
 
@@ -115,7 +115,7 @@ body.dark-mode .infoMessage {
   font-weight: 600;
 }
 
-body.dark-mode .infoMessage strong {
+:global(body.dark-mode) .infoMessage strong {
   color: var(--dodger-blue-light);
 }
 
@@ -174,28 +174,28 @@ body.dark-mode .infoMessage strong {
 }
 
 .skipUserButton {
-  color: var(--dodger-red) !important;
+  color: var(--text-danger) !important;
   font-size: 0.9rem;
   padding: 8px 16px;
   white-space: nowrap;
 }
 
 .skipUserButton:hover:not(:disabled) {
-  color: var(--dodger-red) !important;
+  color: var(--text-danger) !important;
   background: rgba(239, 62, 66, 0.1) !important;
 }
 
-body.dark-mode .skipUserButton {
-  color: var(--dodger-red-light) !important;
+:global(body.dark-mode) .skipUserButton {
+  color: var(--text-danger) !important;
 }
 
-body.dark-mode .skipUserButton:hover:not(:disabled) {
-  color: var(--dodger-red-light) !important;
+:global(body.dark-mode) .skipUserButton:hover:not(:disabled) {
+  color: var(--text-danger) !important;
   background: rgba(239, 62, 66, 0.15) !important;
 }
 
 .skipHelperText {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-tertiary);
   text-align: center;
   white-space: nowrap;
@@ -236,7 +236,7 @@ body.dark-mode .skipUserButton:hover:not(:disabled) {
   flex-shrink: 0;
 }
 
-body.dark-mode .stepIcon {
+:global(body.dark-mode) .stepIcon {
   color: var(--dodger-blue-light);
 }
 

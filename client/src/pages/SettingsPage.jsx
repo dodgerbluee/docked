@@ -1,166 +1,114 @@
-import React, { useState, useCallback, useEffect } from "react";
+import React from "react";
 import PropTypes from "prop-types";
-import ErrorBoundary from "../components/ErrorBoundary";
-import Settings from "../components/Settings";
-import SettingsTabNavigation from "../components/settings/SettingsTabNavigation";
-import { SETTINGS_TABS } from "../constants/settings";
-import { graphqlClient } from "../graphql/client";
-import { USER_PREFERENCES_QUERY } from "../graphql/queries";
-import styles from "./SettingsPage.module.css";
+import { settingsPath } from "../constants/routes";
+import { SETTINGS_TABS, SETTINGS_TAB_LABELS } from "../constants/settings";
+import BatchSchedules from "../components/batch/BatchSchedules";
+import HistoryTab from "../components/batch/HistoryTab";
+import AccountTab from "../components/settings/AccountTab";
+import AppearanceTab from "../components/settings/AppearanceTab";
+import DiscordWebhooks from "../components/settings/integrations/DiscordWebhooks";
+import RegistryTokens from "../components/settings/integrations/RegistryTokens";
+import ReposTab from "../components/settings/ReposTab";
+import SourcesTab from "../components/settings/SourcesTab";
+import YourDataTab from "../components/settings/YourDataTab";
+import SectionPage from "./SectionPage";
 
-/**
- * SettingsPage Component
- * Main page component for the Settings section with tab navigation
- */
-function SettingsPage({
-  username,
-  avatar,
-  recentAvatars,
-  containers = [],
-  sourceInstances = [],
-  onUsernameUpdate,
-  onLogout,
-  onPasswordUpdateSuccess,
-  onAvatarChange,
-  onRecentAvatarsChange,
-  onAvatarUploaded,
-  onBatchConfigUpdate,
-  colorScheme,
-  onColorSchemeChange,
-  onClearSourceData,
-  onClearTrackedAppData,
-  activeTab: controlledActiveTab,
-  onTabChange: onControlledTabChange,
-  hideTabNavigation = false,
-}) {
-  const [internalTab, setInternalTab] = useState(controlledActiveTab || SETTINGS_TABS.GENERAL);
-  const [developerModeEnabled, setDeveloperModeEnabled] = useState(false);
+const TABS = Object.values(SETTINGS_TABS).map((id) => ({
+  id,
+  label: SETTINGS_TAB_LABELS[id],
+  path: settingsPath(id),
+}));
 
-  // Fetch developer mode state
-  const fetchDeveloperMode = useCallback(async () => {
-    try {
-      const { data, error } = await graphqlClient.query(USER_PREFERENCES_QUERY).toPromise();
-      if (error) throw error;
-      setDeveloperModeEnabled(data?.userPreferences?.refreshingTogglesEnabled || false);
-    } catch (err) {
-      console.error("Error fetching developer mode:", err);
-      setDeveloperModeEnabled(false);
+function SettingsPage(props) {
+  const renderTab = (tab) => {
+    switch (tab) {
+      case SETTINGS_TABS.SOURCES:
+        return (
+          <SourcesTab
+            containers={props.containers}
+            sourceInstancesProp={props.sourceInstances}
+            onClearSourceData={props.onClearSourceData}
+          />
+        );
+      case SETTINGS_TABS.REPOS:
+        return <ReposTab onClearVersions={props.onClearTrackedAppData} />;
+      case SETTINGS_TABS.BATCH:
+        return (
+          <>
+            <BatchSchedules onSaved={props.onBatchConfigUpdate} />
+            <HistoryTab
+              onTriggerBatch={props.onTriggerBatch}
+              onTriggerTrackedAppsBatch={props.onTriggerTrackedAppsBatch}
+            />
+          </>
+        );
+      case SETTINGS_TABS.INTEGRATIONS:
+        return (
+          <>
+            <RegistryTokens />
+            <DiscordWebhooks />
+          </>
+        );
+      case SETTINGS_TABS.APPEARANCE:
+        return (
+          <AppearanceTab
+            colorScheme={props.colorScheme}
+            onColorSchemeChange={props.onColorSchemeChange}
+          />
+        );
+      case SETTINGS_TABS.ACCOUNT:
+        return (
+          <AccountTab
+            account={props.account}
+            accountError={props.accountError}
+            refreshAccount={props.refreshAccount}
+            avatar={props.avatar}
+            onAvatarChange={props.onAvatarChange}
+            onRecentAvatarsChange={props.onRecentAvatarsChange}
+            onAvatarUploaded={props.onAvatarUploaded}
+            onUsernameUpdate={props.onUsernameUpdate}
+            onPasswordUpdateSuccess={props.onPasswordUpdateSuccess}
+            onSignOut={props.onLogout}
+          />
+        );
+      default:
+        return (
+          <YourDataTab
+            account={props.account}
+            refreshAccount={props.refreshAccount}
+            onSignOut={props.onLogout}
+          />
+        );
     }
-  }, []);
-
-  // Fetch on mount
-  useEffect(() => {
-    fetchDeveloperMode();
-  }, [fetchDeveloperMode]);
-
-  // Listen for settings save events to refetch developer mode
-  useEffect(() => {
-    const handleSettingsSaved = () => {
-      fetchDeveloperMode();
-    };
-    window.addEventListener("generalSettingsSaved", handleSettingsSaved);
-    return () => {
-      window.removeEventListener("generalSettingsSaved", handleSettingsSaved);
-    };
-  }, [fetchDeveloperMode]);
-
-  // Sync internal tab when controlled tab changes
-  useEffect(() => {
-    if (controlledActiveTab !== undefined && controlledActiveTab !== internalTab) {
-      setInternalTab(controlledActiveTab);
-    }
-  }, [controlledActiveTab, internalTab]);
-
-  // Use controlled tab if provided, otherwise use internal state
-  const activeTab = controlledActiveTab !== undefined ? controlledActiveTab : internalTab;
-
-  const handleTabChange = useCallback(
-    (tab) => {
-      if (onControlledTabChange) {
-        onControlledTabChange(tab);
-      } else {
-        setInternalTab(tab);
-      }
-    },
-    [onControlledTabChange]
-  );
-
-  const handleRecentAvatarsChange = useCallback(
-    (avatars) => {
-      if (onRecentAvatarsChange) {
-        onRecentAvatarsChange(avatars);
-      }
-    },
-    [onRecentAvatarsChange]
-  );
+  };
 
   return (
-    <div className={styles.settingsPage}>
-      <div className={styles.summaryHeader}>
-        <div className={styles.headerContent}>
-          <h2 className={styles.settingsHeader}>Settings</h2>
-        </div>
-      </div>
-
-      {/* Tab Navigation */}
-      {!hideTabNavigation && (
-        <SettingsTabNavigation
-          activeTab={activeTab}
-          onTabChange={handleTabChange}
-          developerModeEnabled={developerModeEnabled}
-        />
-      )}
-
-      {/* Tab Content */}
-      <div className={styles.contentTabPanel}>
-        <ErrorBoundary>
-          <Settings
-            username={username}
-            onUsernameUpdate={onUsernameUpdate}
-            onLogout={onLogout}
-            avatar={avatar}
-            recentAvatars={recentAvatars}
-            onAvatarChange={onAvatarChange}
-            onRecentAvatarsChange={handleRecentAvatarsChange}
-            onAvatarUploaded={onAvatarUploaded}
-            onPasswordUpdateSuccess={onPasswordUpdateSuccess}
-            activeSection={activeTab}
-            onSectionChange={handleTabChange}
-            showUserInfoAboveTabs={false}
-            onBatchConfigUpdate={onBatchConfigUpdate}
-            colorScheme={colorScheme}
-            onColorSchemeChange={onColorSchemeChange}
-            onClearSourceData={onClearSourceData}
-            onClearTrackedAppData={onClearTrackedAppData}
-            containers={containers}
-            sourceInstances={sourceInstances}
-          />
-        </ErrorBoundary>
-      </div>
-    </div>
+    <SectionPage title="Settings" tabs={TABS}>
+      {renderTab}
+    </SectionPage>
   );
 }
 
 SettingsPage.propTypes = {
-  username: PropTypes.string.isRequired,
+  account: PropTypes.object,
+  accountError: PropTypes.string,
+  refreshAccount: PropTypes.func.isRequired,
   avatar: PropTypes.string,
-  recentAvatars: PropTypes.arrayOf(PropTypes.string),
-  containers: PropTypes.array,
-  sourceInstances: PropTypes.array,
+  containers: PropTypes.array.isRequired,
+  sourceInstances: PropTypes.array.isRequired,
+  colorScheme: PropTypes.string.isRequired,
+  onColorSchemeChange: PropTypes.func.isRequired,
   onUsernameUpdate: PropTypes.func.isRequired,
-  onLogout: PropTypes.func.isRequired,
   onPasswordUpdateSuccess: PropTypes.func.isRequired,
-  onAvatarChange: PropTypes.func,
+  onLogout: PropTypes.func.isRequired,
+  onAvatarChange: PropTypes.func.isRequired,
   onRecentAvatarsChange: PropTypes.func,
   onAvatarUploaded: PropTypes.func,
   onBatchConfigUpdate: PropTypes.func,
-  colorScheme: PropTypes.string,
-  onColorSchemeChange: PropTypes.func,
-  onClearSourceData: PropTypes.func,
-  onClearTrackedAppData: PropTypes.func,
-  activeTab: PropTypes.string,
-  onTabChange: PropTypes.func,
-  hideTabNavigation: PropTypes.bool,
+  onTriggerBatch: PropTypes.func,
+  onTriggerTrackedAppsBatch: PropTypes.func,
+  onClearSourceData: PropTypes.func.isRequired,
+  onClearTrackedAppData: PropTypes.func.isRequired,
 };
 
 export default SettingsPage;

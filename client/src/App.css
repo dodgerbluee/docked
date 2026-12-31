@@ -1,4 +1,12 @@
 /* CSS Variables - Dodger Home (Light Mode) */
+html {
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 :root {
   /* Dodger Home Colors - White, Blue, Red accents, Black text */
   --bg-primary: #ffffff;
@@ -19,6 +27,10 @@
   --border-color: #e0e0e0;
   --shadow: rgba(0, 0, 0, 0.1);
   --header-bg: #ffffff;
+  /* Red and green that stay readable as text on this theme's background */
+  --text-danger: #b3151a;
+  --text-success: #15803d;
+  --text-warning: #92400e;
 
   /* Spacing Tokens - Design System */
   --spacing-xs: 4px;
@@ -29,7 +41,7 @@
   --spacing-2xl: 40px;
 
   /* Typography Tokens */
-  --font-size-xs: 0.75rem;
+  --font-size-xs: 0.8125rem;
   --font-size-sm: 0.875rem;
   --font-size-base: 1rem;
   --font-size-lg: 1.125rem;
@@ -39,8 +51,8 @@
   --font-size-4xl: 2.25rem;
 
   /* Mobile Typography Tokens */
-  --font-size-mobile-xs: 0.6875rem;
-  --font-size-mobile-sm: 0.75rem;
+  --font-size-mobile-xs: 0.8125rem;
+  --font-size-mobile-sm: 0.8125rem;
   --font-size-mobile-base: 0.875rem;
   --font-size-mobile-lg: 1rem;
   --font-size-mobile-xl: 1.125rem;
@@ -107,6 +119,7 @@
 }
 
 /* Dark Mode - Dodger Away Colors */
+html[data-theme="dark"],
 body.dark-mode {
   --bg-primary: #1a1a1a;
   --bg-secondary: #1a1a1a;
@@ -126,6 +139,9 @@ body.dark-mode {
   --border-color: #404040;
   --shadow: rgba(0, 0, 0, 0.5);
   --header-bg: #1a1a1a;
+  --text-danger: #ff8a8d;
+  --text-success: #4ade80;
+  --text-warning: #fbbf24;
 }
 
 .App {
@@ -145,7 +161,7 @@ body.dark-mode {
 .danger-button {
   background: rgba(239, 62, 66, 0.2) !important;
   border-color: var(--dodger-red) !important;
-  color: var(--dodger-red) !important;
+  color: var(--text-danger) !important;
 }
 
 .danger-button:hover:not(:disabled) {
@@ -560,6 +576,7 @@ body.dark-mode .instance-loading-indicator {
 }
 
 .tab {
+  text-decoration: none;
   padding: 9px 18px;
   background: transparent;
   border: none;
@@ -927,7 +944,7 @@ body.dark-mode .instance-header a {
 }
 
 .instance-stat .stat-number.update {
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 .instance-stat .stat-number.current {
@@ -939,7 +956,7 @@ body.dark-mode .instance-stat .stat-number.current {
 }
 
 .instance-stat .stat-text {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-tertiary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -959,11 +976,11 @@ body.dark-mode .instance-stat .stat-number.current {
 }
 
 .stat-inline.update {
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 .stat-inline.update strong {
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 .pull-status-banner {
@@ -1050,7 +1067,7 @@ body.dark-mode .instance-stat .stat-number.current {
 }
 
 .error {
-  color: var(--dodger-red);
+  color: var(--text-danger);
   background: rgba(239, 62, 66, 0.1);
   border-radius: 8px;
   margin-bottom: 15px;
@@ -1125,7 +1142,7 @@ body.dark-mode .stack-header:hover {
 .stack-toggle {
   background: none;
   border: none;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--dodger-blue);
   cursor: pointer;
   padding: 0;
@@ -1159,11 +1176,11 @@ body.dark-mode .stack-toggle {
 
 .update-count {
   background: rgba(239, 62, 66, 0.2);
-  color: var(--dodger-red);
+  color: var(--text-danger);
   padding: 3px 10px;
   border-radius: 10px;
   font-weight: 600;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .section-header {
@@ -1310,7 +1327,7 @@ body.dark-mode .batch-upgrade-button:hover:not(:disabled) {
 .badge {
   padding: 3px 10px;
   border-radius: 10px;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -1611,7 +1628,7 @@ body.dark-mode .content-tab.active {
   display: inline-block;
   padding: 0;
   border-radius: 0;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   margin-left: 6px;
 }
@@ -1630,7 +1647,7 @@ body.dark-mode .version-badge.current {
 
 .version-badge.new {
   background: none;
-  color: var(--dodger-red);
+  color: var(--text-danger);
   border: none;
 }
 
@@ -1659,11 +1676,11 @@ body.dark-mode .version-badge.current .digest-link {
 }
 
 .version-badge.new .digest-link {
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 body.dark-mode .version-badge.new .digest-link {
-  color: var(--dodger-red-light);
+  color: var(--text-danger);
 }
 
 .card-footer {

@@ -7,11 +7,23 @@ export const ME_QUERY = /* GraphQL */ `
     me {
       id
       username
+      name
+      email
       role
+      instanceAdmin
+      hasPassword
+      ssoProvider
       passwordChanged
       createdAt
       updatedAt
     }
+  }
+`;
+
+export const SIGN_UP_STATUS_QUERY = /* GraphQL */ `
+  query SignUpStatus {
+    registrationOpen
+    registrationCodeRequired
   }
 `;
 
@@ -70,8 +82,12 @@ export const USERS_QUERY = /* GraphQL */ `
     users {
       id
       username
+      name
       role
       instanceAdmin
+      disabled
+      hasPassword
+      ssoProvider
       email
       lastLogin
       createdAt
@@ -80,32 +96,56 @@ export const USERS_QUERY = /* GraphQL */ `
   }
 `;
 
-export const SET_USER_ROLE_MUTATION = /* GraphQL */ `
-  mutation SetUserRole($userId: ID!, $role: Role!, $instanceAdmin: Boolean) {
-    setUserRole(userId: $userId, role: $role, instanceAdmin: $instanceAdmin) {
-      success
-      message
+export const CREATE_USER_MUTATION = /* GraphQL */ `
+  mutation CreateUser($input: CreateUserInput!) {
+    createUser(input: $input) {
+      id
     }
   }
 `;
 
-export const SET_USER_PASSWORD_MUTATION = /* GraphQL */ `
-  mutation SetUserPassword($userId: ID!, $newPassword: String!) {
-    setUserPassword(userId: $userId, newPassword: $newPassword) {
-      success
-      message
+export const UPDATE_USER_MUTATION = /* GraphQL */ `
+  mutation UpdateUser($id: ID!, $input: UpdateUserInput!) {
+    updateUser(id: $id, input: $input) {
+      id
     }
   }
 `;
 
-export const UPDATE_USERNAME_MUTATION = /* GraphQL */ `
-  mutation UpdateUsername($input: UpdateUsernameInput!) {
-    updateUsername(input: $input) {
+export const UPDATE_PROFILE_MUTATION = /* GraphQL */ `
+  mutation UpdateProfile($input: UpdateProfileInput!) {
+    updateProfile(input: $input) {
       success
       message
       username
       token
-      refreshToken
+    }
+  }
+`;
+
+export const DELETE_ACCOUNT_MUTATION = /* GraphQL */ `
+  mutation DeleteAccount($currentPassword: String!) {
+    deleteAccount(currentPassword: $currentPassword) {
+      success
+      message
+    }
+  }
+`;
+
+export const DISCONNECT_SSO_MUTATION = /* GraphQL */ `
+  mutation DisconnectSSO {
+    disconnectSSO {
+      success
+      message
+    }
+  }
+`;
+
+export const SET_ALLOW_REGISTRATION_MUTATION = /* GraphQL */ `
+  mutation SetAllowRegistration($allowed: Boolean!) {
+    setAllowRegistration(allowed: $allowed) {
+      success
+      message
     }
   }
 `;
@@ -1174,6 +1214,7 @@ export const SSO_SETTINGS_QUERY = /* GraphQL */ `
   query SSOSettings {
     ssoSettings {
       allowLocalLogin
+      allowRegistration
     }
   }
 `;

@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
 
+	"github.com/dockedapp/backend/internal/buildinfo"
 	"github.com/dockedapp/backend/internal/config"
 )
 
@@ -33,21 +33,6 @@ func TestHealthEnvelope(t *testing.T) {
 	}
 }
 
-func writePkg(t *testing.T, dir, version string) string {
-	t.Helper()
-	p := dir + "/package.json"
-	var content string
-	if version == "" {
-		content = `{"name":"docked"}`
-	} else {
-		content = `{"name":"docked","version":"` + version + `"}`
-	}
-	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
-		t.Fatalf("write package.json: %v", err)
-	}
-	return p
-}
-
 func TestVersionDevBuildRules(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -61,13 +46,12 @@ func TestVersionDevBuildRules(t *testing.T) {
 		{"unversioned local dev", "1.0.0", "production", "1.0.0", boolPtr(true)},
 		{"versioned local dev", "3.29.3", "development", "3.29.3", boolPtr(true)},
 		{"prod release", "3.29.3", "production", "3.29.3", boolPtr(false)},
-		{"missing version field", "", "production", nil, boolPtr(false)},
+		{"no version built in", "", "production", "dev", boolPtr(true)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
-			pkg := writePkg(t, dir, tc.version)
-			cfg := &config.Config{Edge: config.EdgeConfig{NodeEnv: tc.nodeEnv, PackageJSON: pkg}}
+			t.Cleanup(buildinfo.SetForTest(tc.version))
+			cfg := &config.Config{Edge: config.EdgeConfig{NodeEnv: tc.nodeEnv}}
 			rec := httptest.NewRecorder()
 			Version(cfg)(rec, httptest.NewRequest(http.MethodGet, "/api/version", nil))
 			if rec.Code != http.StatusOK {
@@ -94,16 +78,13 @@ func TestVersionDevBuildRules(t *testing.T) {
 	}
 }
 
-func TestVersionMissingFileOmitsIsDevBuild(t *testing.T) {
-	cfg := &config.Config{Edge: config.EdgeConfig{NodeEnv: "production", PackageJSON: "/nonexistent/package.json"}}
+func TestVersionWithoutAReleaseNumberIsDev(t *testing.T) {
+	cfg := &config.Config{Edge: config.EdgeConfig{NodeEnv: "production"}}
 	rec := httptest.NewRecorder()
 	Version(cfg)(rec, httptest.NewRequest(http.MethodGet, "/api/version", nil))
 	body := decodeBody(t, rec)
-	if body["version"] != nil || body["environment"] != "production" {
+	if body["version"] != "dev" || body["environment"] != "production" || body["isDevBuild"] != true {
 		t.Fatalf("body = %v", body)
-	}
-	if _, ok := body["isDevBuild"]; ok {
-		t.Fatalf("fallback must omit isDevBuild: %v", body)
 	}
 }
 

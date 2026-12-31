@@ -58,7 +58,7 @@ func newContainerDataTestDB(t *testing.T) *sql.DB {
 			name TEXT NOT NULL
 		)`,
 		`INSERT INTO source_instances (id, user_id, name, url) VALUES
-			(1, 1, 'toybox', 'https://portainer.example'),
+			(1, 1, 'attic', 'https://portainer.example'),
 			(2, 2, 'other', 'https://other.example')`,
 		`INSERT INTO deployed_images (id, user_id, image_repo, image_tag, last_seen) VALUES
 			(10, 1, 'ghcr.io/foo/app', '1.2.3', '2026-01-02 00:00:00'),
@@ -114,7 +114,7 @@ func TestGetRawDatabaseRecords(t *testing.T) {
 		t.Fatalf("deployed_image_id is %T (%v), want int64(10)", containers[0]["deployed_image_id"], containers[0]["deployed_image_id"])
 	}
 
-	if instances := records["source_instances"].([]map[string]any); len(instances) != 1 || instances[0]["name"] != "toybox" {
+	if instances := records["source_instances"].([]map[string]any); len(instances) != 1 || instances[0]["name"] != "attic" {
 		t.Fatalf("source_instances: unexpected %#v", instances)
 	}
 	if apps := records["tracked_apps"].([]map[string]any); len(apps) != 1 {

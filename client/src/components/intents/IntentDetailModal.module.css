@@ -64,11 +64,11 @@
   color: var(--dodger-blue);
 }
 
-body.dark-mode .editButton:hover {
+:global(body.dark-mode) .editButton:hover {
   border-color: var(--dodger-blue-light);
 }
 
-body.dark-mode .editButton:hover .editButtonIcon {
+:global(body.dark-mode) .editButton:hover .editButtonIcon {
   color: var(--dodger-blue-light);
 }
 
@@ -122,13 +122,13 @@ body.dark-mode .editButton:hover .editButtonIcon {
   gap: 5px;
   padding: 3px 10px;
   border-radius: 10px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
 
 .statusEnabled {
-  color: var(--success-green);
+  color: var(--text-success);
   background: rgba(34, 197, 94, 0.12);
 }
 
@@ -143,23 +143,23 @@ body.dark-mode .editButton:hover .editButtonIcon {
 }
 
 .statusScheduled {
-  color: #d97706;
+  color: var(--text-warning);
   background: rgba(245, 158, 11, 0.12);
 }
 
 .statusDryRun {
-  color: #d97706;
+  color: var(--text-warning);
   background: rgba(245, 158, 11, 0.12);
 }
 
-body.dark-mode .statusEnabled {
+:global(body.dark-mode) .statusEnabled {
   background: rgba(34, 197, 94, 0.18);
 }
 
-body.dark-mode .statusScheduled,
-body.dark-mode .statusDryRun {
+:global(body.dark-mode) .statusScheduled,
+:global(body.dark-mode) .statusDryRun {
   background: rgba(245, 158, 11, 0.18);
-  color: #fbbf24;
+  color: var(--text-warning);
 }
 
 .descriptionBlock {
@@ -191,11 +191,11 @@ body.dark-mode .statusDryRun {
 }
 
 .sectionTitleExclude {
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 .emptySection {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   padding: 8px 0;
 }
@@ -222,11 +222,11 @@ body.dark-mode .statusDryRun {
   border-color: var(--dodger-red);
 }
 
-body.dark-mode .criteriaCard:hover {
+:global(body.dark-mode) .criteriaCard:hover {
   border-color: var(--dodger-blue-light, var(--dodger-blue));
 }
 
-body.dark-mode .criteriaCardExclude:hover {
+:global(body.dark-mode) .criteriaCardExclude:hover {
   border-color: var(--dodger-red);
 }
 
@@ -239,14 +239,14 @@ body.dark-mode .criteriaCardExclude:hover {
 }
 
 .criteriaLabel {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-primary);
   flex: 1;
 }
 
 .criteriaCount {
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   padding: 1px 6px;
   border-radius: 8px;
   background: rgba(30, 144, 255, 0.1);
@@ -256,7 +256,7 @@ body.dark-mode .criteriaCardExclude:hover {
 
 .criteriaCountExclude {
   background: rgba(239, 62, 66, 0.1);
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 .criteriaValues {
@@ -266,7 +266,7 @@ body.dark-mode .criteriaCardExclude:hover {
 }
 
 .criteriaChip {
-  font-size: 0.73rem;
+  font-size: 0.8125rem;
   padding: 2px 8px;
   border-radius: 6px;
   background: var(--bg-tertiary, var(--bg-primary));
@@ -299,7 +299,7 @@ body.dark-mode .criteriaCardExclude:hover {
 }
 
 .cronDescription {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   font-style: italic;
 }
@@ -314,7 +314,7 @@ body.dark-mode .criteriaCardExclude:hover {
 }
 
 .metaItem {
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
@@ -368,7 +368,7 @@ body.dark-mode .criteriaCardExclude:hover {
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .containerCard:hover {
+:global(body.dark-mode) .containerCard:hover {
   border-color: var(--dodger-blue-light, var(--dodger-blue));
 }
 
@@ -382,7 +382,7 @@ body.dark-mode .containerCard:hover {
   border-color: var(--dodger-red);
 }
 
-body.dark-mode .containerCardExcluded:hover {
+:global(body.dark-mode) .containerCardExcluded:hover {
   border-color: var(--dodger-red);
 }
 
@@ -391,23 +391,23 @@ body.dark-mode .containerCardExcluded:hover {
 }
 
 .excludedIcon {
-  color: var(--dodger-red);
+  color: var(--text-danger);
   flex-shrink: 0;
   opacity: 0.7;
 }
 
 .exclusionBadge {
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   padding: 1px 7px;
   border-radius: 8px;
   background: rgba(239, 62, 66, 0.1);
-  color: var(--dodger-red);
+  color: var(--text-danger);
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
-body.dark-mode .exclusionBadge {
+:global(body.dark-mode) .exclusionBadge {
   background: rgba(239, 62, 66, 0.18);
 }
 
@@ -416,9 +416,9 @@ body.dark-mode .exclusionBadge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
-  color: var(--dodger-red);
+  color: var(--text-danger);
   margin-left: 10px;
 }
 
@@ -455,7 +455,7 @@ body.dark-mode .exclusionBadge {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .detailLabel {
@@ -474,7 +474,7 @@ body.dark-mode .exclusionBadge {
 .detailValueCode {
   color: var(--text-primary);
   font-family: "SF Mono", "Fira Code", "Fira Mono", "Roboto Mono", monospace;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -482,7 +482,7 @@ body.dark-mode .exclusionBadge {
 }
 
 .containerDuration {
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   font-family: "SF Mono", "Fira Code", "Fira Mono", "Roboto Mono", monospace;
   flex-shrink: 0;
@@ -492,8 +492,8 @@ body.dark-mode .exclusionBadge {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  color: var(--dodger-red);
-  font-size: 0.73rem;
+  color: var(--text-danger);
+  font-size: 0.8125rem;
   margin-top: 2px;
 }
 
@@ -502,7 +502,7 @@ body.dark-mode .exclusionBadge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -541,7 +541,7 @@ body.dark-mode .exclusionBadge {
 }
 
 .counterLabel {
-  font-size: 0.65rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -549,24 +549,24 @@ body.dark-mode .exclusionBadge {
 }
 
 .counterSuccess .counterNumber {
-  color: var(--success-green);
+  color: var(--text-success);
 }
 
 .counterFailed .counterNumber {
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 .counterSkipped .counterNumber {
-  color: #d97706;
+  color: var(--text-warning);
 }
 
 .counterDryRun .counterNumber {
-  color: #d97706;
+  color: var(--text-warning);
 }
 
-body.dark-mode .counterSkipped .counterNumber,
-body.dark-mode .counterDryRun .counterNumber {
-  color: #fbbf24;
+:global(body.dark-mode) .counterSkipped .counterNumber,
+:global(body.dark-mode) .counterDryRun .counterNumber {
+  color: var(--text-warning);
 }
 
 /* ==========================================
@@ -587,7 +587,7 @@ body.dark-mode .counterDryRun .counterNumber {
 }
 
 .historyCount {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
@@ -646,7 +646,7 @@ body.dark-mode .counterDryRun .counterNumber {
 }
 
 .execRowMeta {
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -667,7 +667,7 @@ body.dark-mode .counterDryRun .counterNumber {
 }
 
 .countChip {
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   padding: 1px 6px;
   border-radius: 8px;
   background: rgba(128, 128, 128, 0.1);
@@ -678,24 +678,24 @@ body.dark-mode .counterDryRun .counterNumber {
 
 .countSuccess {
   background: rgba(34, 197, 94, 0.12);
-  color: var(--success-green);
+  color: var(--text-success);
 }
 
 .countFailed {
   background: rgba(239, 62, 66, 0.12);
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
-body.dark-mode .countSuccess {
+:global(body.dark-mode) .countSuccess {
   background: rgba(34, 197, 94, 0.18);
 }
 
-body.dark-mode .countFailed {
+:global(body.dark-mode) .countFailed {
   background: rgba(239, 62, 66, 0.18);
 }
 
 .execDuration {
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   font-family: "SF Mono", "Fira Code", "Fira Mono", "Roboto Mono", monospace;
   white-space: nowrap;
@@ -740,7 +740,7 @@ body.dark-mode .countFailed {
   background: rgba(30, 144, 255, 0.08);
 }
 
-body.dark-mode .backButton:hover {
+:global(body.dark-mode) .backButton:hover {
   background: rgba(30, 144, 255, 0.12);
 }
 
@@ -760,7 +760,7 @@ body.dark-mode .backButton:hover {
 }
 
 .summaryLabel {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   font-weight: 500;
   min-width: 80px;
@@ -778,7 +778,7 @@ body.dark-mode .backButton:hover {
   gap: 5px;
   padding: 2px 10px;
   border-radius: 10px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -792,8 +792,8 @@ body.dark-mode .backButton:hover {
   background: rgba(239, 62, 66, 0.08);
   border: 1px solid rgba(239, 62, 66, 0.2);
   border-radius: 8px;
-  color: var(--dodger-red);
-  font-size: 0.8rem;
+  color: var(--text-danger);
+  font-size: 0.8125rem;
   margin-top: 4px;
 }
 
@@ -815,7 +815,7 @@ body.dark-mode .backButton:hover {
 
 .errorText {
   padding: 16px;
-  color: var(--dodger-red);
+  color: var(--text-danger);
   font-size: 0.85rem;
   text-align: center;
 }

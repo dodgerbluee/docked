@@ -26,7 +26,7 @@ func GetRepositoryTokens(ctx context.Context, database *sql.DB, userID int64) ([
 	var result []RepositoryTokenRow
 	for rows.Next() {
 		var r RepositoryTokenRow
-		if err := rows.Scan(&r.ID, &r.Provider, &r.Name, &r.AccessToken, &r.CreatedAt, &r.UpdatedAt); err != nil {
+		if err := rows.Scan(&r.ID, &r.Provider, &r.Name, sealed{&r.AccessToken}, &r.CreatedAt, &r.UpdatedAt); err != nil {
 			return nil, err
 		}
 		result = append(result, r)
@@ -38,7 +38,7 @@ func GetRepositoryTokenByProvider(ctx context.Context, database *sql.DB, userID 
 	var r RepositoryTokenRow
 	err := database.QueryRowContext(ctx,
 		"SELECT id, provider, name, access_token, created_at, updated_at FROM repository_access_tokens WHERE user_id = ? AND provider = ? LIMIT 1",
-		userID, provider).Scan(&r.ID, &r.Provider, &r.Name, &r.AccessToken, &r.CreatedAt, &r.UpdatedAt)
+		userID, provider).Scan(&r.ID, &r.Provider, &r.Name, sealed{&r.AccessToken}, &r.CreatedAt, &r.UpdatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -52,7 +52,7 @@ func GetRepositoryTokenByID(ctx context.Context, database *sql.DB, userID, token
 	var r RepositoryTokenRow
 	err := database.QueryRowContext(ctx,
 		"SELECT id, provider, name, access_token, created_at, updated_at FROM repository_access_tokens WHERE id = ? AND user_id = ?",
-		tokenID, userID).Scan(&r.ID, &r.Provider, &r.Name, &r.AccessToken, &r.CreatedAt, &r.UpdatedAt)
+		tokenID, userID).Scan(&r.ID, &r.Provider, &r.Name, sealed{&r.AccessToken}, &r.CreatedAt, &r.UpdatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -62,12 +62,20 @@ func GetRepositoryTokenByID(ctx context.Context, database *sql.DB, userID, token
 	return &r, nil
 }
 
+// RepositoryTokenValue returns the token text for a token id.
+func RepositoryTokenValue(ctx context.Context, database *sql.DB, tokenID int64) (string, error) {
+	var v string
+	err := database.QueryRowContext(ctx,
+		"SELECT access_token FROM repository_access_tokens WHERE id = ?", tokenID).Scan(sealed{&v})
+	return v, err
+}
+
 func UpsertRepositoryToken(ctx context.Context, database *sql.DB, userID int64, provider, name, accessToken string) (int64, error) {
 	_, err := database.ExecContext(ctx,
 		`INSERT INTO repository_access_tokens (user_id, provider, name, access_token)
 		 VALUES (?, ?, ?, ?)
 		 ON CONFLICT(user_id, provider, name) DO UPDATE SET access_token = excluded.access_token, updated_at = CURRENT_TIMESTAMP`,
-		userID, provider, name, accessToken)
+		userID, provider, name, sealed{&accessToken})
 	if err != nil {
 		return 0, err
 	}

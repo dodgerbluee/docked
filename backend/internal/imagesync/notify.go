@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -404,12 +405,50 @@ func ValidateWebhookURL(webhookURL string) (string, error) {
 	return fmt.Sprintf("https://%s/api/webhooks/%s/%s", host, m[1], m[2]), nil
 }
 
-// sendWithRetry ports sendNotificationWithRetry: 4 attempts total, 429 waits
-// retry-after, other 4xx fail fast, 5xx/network retry with backoff.
+// WebhookCause drops the address from a failed webhook request. The address
+// holds the token that lets anyone post, so it must not reach the log.
+func WebhookCause(err error) error {
+	var failed *url.Error
+	for errors.As(err, &failed) {
+		err = failed.Err
+	}
+	return err
+}
+
+// CheckWebhookRedirect follows a redirect only to another webhook address at
+// Discord, and only while the request stays what it was: turned into a GET it
+// would seem to succeed without posting anything.
+func CheckWebhookRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 5 {
+		return errors.New("too many redirects")
+	}
+	if req.Method != via[0].Method {
+		return errors.New("Discord redirected the request in a way that drops the message")
+	}
+	_, err := ValidateWebhookURL(req.URL.String())
+	return err
+}
+
+// discordAnswer describes a refusal with Discord's own message. Anything else in
+// the answer is left out, since an error page can repeat the address.
+func discordAnswer(status int, body []byte) error {
+	var answer struct {
+		Message string `json:"message"`
+	}
+	text := fmt.Sprintf("Discord answered %d %s", status, http.StatusText(status))
+	if json.Unmarshal(body, &answer) == nil && answer.Message != "" && len(answer.Message) < 200 &&
+		!strings.Contains(answer.Message, "/webhooks/") {
+		text += ": " + answer.Message
+	}
+	return errors.New(text)
+}
+
 // webhookTransport is a test seam for the discord delivery client
 // (nil = http.DefaultTransport).
 var webhookTransport http.RoundTripper
 
+// sendWithRetry ports sendNotificationWithRetry: 4 attempts total, 429 waits
+// retry-after, other 4xx fail fast, 5xx/network retry with backoff.
 func sendWithRetry(ctx context.Context, webhookURL string, payload map[string]any) error {
 	safeURL, err := ValidateWebhookURL(webhookURL)
 	if err != nil {
@@ -421,7 +460,7 @@ func sendWithRetry(ctx context.Context, webhookURL string, payload map[string]an
 		return err
 	}
 
-	client := &http.Client{Timeout: 15 * time.Second, Transport: webhookTransport}
+	client := &http.Client{Timeout: 15 * time.Second, Transport: webhookTransport, CheckRedirect: CheckWebhookRedirect}
 	for attempt := 0; attempt <= maxSendRetries; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, safeURL, bytes.NewReader(body))
 		if err != nil {
@@ -435,7 +474,7 @@ func sendWithRetry(ctx context.Context, webhookURL string, payload map[string]an
 				time.Sleep(time.Duration(1<<uint(attempt)) * time.Second)
 				continue
 			}
-			return fmt.Errorf("network error: %w", err)
+			return fmt.Errorf("network error: %w", WebhookCause(err))
 		}
 
 		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
@@ -462,16 +501,16 @@ func sendWithRetry(ctx context.Context, webhookURL string, payload map[string]an
 			return nil
 		}
 
-		errMsg := fmt.Sprintf("HTTP %d: %s", resp.StatusCode, string(respBody))
+		refusal := discordAnswer(resp.StatusCode, respBody)
 		if resp.StatusCode >= 400 && resp.StatusCode < 500 {
-			return fmt.Errorf("%s", errMsg)
+			return refusal
 		}
 
 		if attempt < maxSendRetries {
 			time.Sleep(time.Duration(1<<uint(attempt)) * time.Second)
 			continue
 		}
-		return fmt.Errorf("%s", errMsg)
+		return refusal
 	}
 	return nil
 }

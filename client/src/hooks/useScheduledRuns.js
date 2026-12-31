@@ -117,7 +117,7 @@ export function useScheduledRuns(batchConfigs, recentRuns) {
     );
   }, [batchConfigs, recentRuns, calculateNextScheduledRun]);
 
-  // Calculate next scheduled run for App Version Scan
+  // Calculate next scheduled run for App scan
   useEffect(() => {
     calculateNextScheduledRun(
       BATCH_JOB_TYPES.APP_VERSION_SCAN,

@@ -12,7 +12,7 @@
   gap: 8px;
   padding: 10px 14px;
   border-radius: 999px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-color);
   background: var(--bg-primary);
   color: var(--text-primary);
   font-size: 0.85rem;
@@ -36,6 +36,6 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--text-error, #ef4444);
+  background: var(--text-danger);
   flex-shrink: 0;
 }

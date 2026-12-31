@@ -68,7 +68,7 @@ func newContainerDataGraphDB(t *testing.T) *sql.DB {
 			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 			updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 		)`,
-		`INSERT INTO source_instances (id, user_id, name, url) VALUES (1, 1, 'toybox', 'https://portainer.example')`,
+		`INSERT INTO source_instances (id, user_id, name, url) VALUES (1, 1, 'attic', 'https://portainer.example')`,
 		// Out-of-date image: the latest digest is not among the container's repo digests.
 		`INSERT INTO deployed_images (id, user_id, image_repo, image_tag, image_digest, repo_digests, registry) VALUES
 			(10, 1, 'ghcr.io/foo/app', '1.2.3', 'sha256:aaa', '["sha256:aaa"]', 'ghcr')`,

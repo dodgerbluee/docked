@@ -8,7 +8,7 @@
   animation: slideIn 0.3s ease-out;
 }
 
-body.dark-mode .summaryCard {
+:global(body.dark-mode) .summaryCard {
   border-color: var(--dodger-blue-light);
   box-shadow: 0 4px 16px rgba(30, 136, 229, 0.2);
 }
@@ -38,7 +38,7 @@ body.dark-mode .summaryCard {
   flex-shrink: 0;
 }
 
-body.dark-mode .icon {
+:global(body.dark-mode) .icon {
   color: var(--dodger-blue-light);
 }
 
@@ -87,12 +87,12 @@ body.dark-mode .icon {
   color: var(--dodger-blue);
 }
 
-body.dark-mode .summaryItemIcon .icon {
+:global(body.dark-mode) .summaryItemIcon .icon {
   color: var(--dodger-blue-light);
 }
 
 .summaryItemWarning .summaryItemIcon .icon {
-  color: var(--warning-orange, #f59e0b);
+  color: var(--text-warning);
 }
 
 .summaryItemSkipped .summaryItemIcon .icon {
@@ -122,7 +122,7 @@ body.dark-mode .summaryItemIcon .icon {
 }
 
 .summaryItemWarning .summaryItemValue {
-  color: var(--warning-orange, #f59e0b);
+  color: var(--text-warning);
 }
 
 .summaryItemSkipped .summaryItemValue {
@@ -138,7 +138,7 @@ body.dark-mode .summaryItemIcon .icon {
 }
 
 .summaryItemWarning .summaryItemList {
-  color: var(--warning-orange, #f59e0b);
+  color: var(--text-warning);
 }
 
 .summaryItemSkipped .summaryItemList {

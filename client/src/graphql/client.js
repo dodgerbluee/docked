@@ -1,12 +1,13 @@
 import { createClient, fetchExchange, subscriptionExchange } from "urql";
 import { createClient as createWsClient } from "graphql-ws";
+import { isCookieSession } from "../utils/session";
 
 /**
  * urql client that attaches the Bearer token from localStorage on every request.
  * Points at /graphql which Vite proxies to the Go backend on :4000.
  *
  * Subscriptions ride a graphql-transport-ws WebSocket on the same /graphql
- * path (Vite ws proxy in dev, Node upgrade proxy in production). The JWT
+ * path (Vite ws proxy in dev). The session value
  * rides in connectionParams — the only place a token can travel on a WS
  * handshake; the Go backend rejects unauthenticated connections with 4401.
  */
@@ -89,7 +90,8 @@ export function resetGraphQLClient() {
 // Best-effort — failures are ignored; the local session is cleared regardless.
 export function revokeCurrentSession() {
   const token = localStorage.getItem("authToken");
-  if (!token) {
+  // A cookie session is ended by useAuth, which also removes the cookie.
+  if (!token || isCookieSession(token)) {
     return;
   }
   // OAuth sessions also store a refresh token; hand it to the server so the

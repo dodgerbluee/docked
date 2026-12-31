@@ -100,8 +100,8 @@ body.dark-mode .form-group input:focus {
   border: 1px solid var(--dodger-red);
   border-radius: 6px;
   padding: 12px;
-  color: var(--dodger-red);
-  font-size: 0.9rem;
+  color: var(--text-danger);
+  font-size: 0.9375rem;
   text-align: center;
 }
 
@@ -110,13 +110,14 @@ body.dark-mode .form-group input:focus {
   border: 1px solid var(--success-green);
   border-radius: 6px;
   padding: 12px;
-  color: var(--success-green);
-  font-size: 0.9rem;
+  color: var(--text-success);
+  font-size: 0.9375rem;
   text-align: center;
   margin-top: 16px;
 }
 
 .login-button {
+  min-height: var(--touch-target-min);
   padding: 12px 24px;
   background: linear-gradient(135deg, var(--dodger-blue) 0%, var(--dodger-blue-dark) 100%);
   color: white;
@@ -152,11 +153,26 @@ body.dark-mode .login-button:hover:not(:disabled) {
   transform: none;
 }
 
+.admin-password-button {
+  display: block;
+  min-height: var(--touch-target-min);
+  margin: 16px auto 0;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .create-user-section {
   margin-top: 20px;
   padding-top: 20px;
   border-top: 1px solid var(--border-color);
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   justify-content: center;
 }
@@ -178,50 +194,23 @@ body.dark-mode .login-button:hover:not(:disabled) {
   gap: 8px;
 }
 
-.import-users-button {
-  padding: 10px;
-  background: transparent;
-  color: var(--dodger-blue);
-  border: 2px solid var(--dodger-blue);
-  border-radius: 8px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-}
-
 body.dark-mode .create-user-button,
-body.dark-mode .import-users-button {
-  color: var(--dodger-blue-light);
-  border-color: var(--dodger-blue-light);
-}
-
-.create-user-button:hover:not(:disabled),
-.import-users-button:hover:not(:disabled) {
+body.dark-mode .create-user-button:hover:not(:disabled) {
   background: rgba(30, 144, 255, 0.1);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 90, 156, 0.2);
 }
 
-body.dark-mode .create-user-button:hover:not(:disabled),
-body.dark-mode .import-users-button:hover:not(:disabled) {
+body.dark-mode .create-user-button:hover:not(:disabled) {
   background: rgba(30, 136, 229, 0.15);
   box-shadow: 0 4px 12px rgba(30, 136, 229, 0.3);
 }
 
-.create-user-button:active:not(:disabled),
-.import-users-button:active:not(:disabled) {
+.create-user-button:active:not(:disabled) {
   transform: translateY(0);
 }
 
-.create-user-button:disabled,
-.import-users-button:disabled {
+.create-user-button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
   transform: none;

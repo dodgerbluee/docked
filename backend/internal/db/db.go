@@ -22,8 +22,11 @@ func Open(path string) (*sql.DB, error) {
 	// turn every insert into those tables into an error. Cascade deletes are
 	// therefore done explicitly (DeleteUser / DeleteRunner). ensureSchema
 	// repairs the orphans the unenforced era accumulated.
+	//
+	// secure_delete overwrites what is deleted or replaced, so an old value of a
+	// credential does not stay in the file.
 	dsn := fmt.Sprintf(
-		"file:%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=cache_size(-8000)",
+		"file:%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=cache_size(-8000)&_pragma=secure_delete(ON)",
 		path,
 	)
 
@@ -101,6 +104,15 @@ func Open(path string) (*sql.DB, error) {
 	if _, err := database.Exec(`ALTER TABLE oauth_states ADD COLUMN provider_name TEXT`); err != nil &&
 		!strings.Contains(err.Error(), "duplicate column name") {
 		return nil, closeOnErr(fmt.Errorf("ensure oauth states provider_name: %w", err))
+	}
+	// Set while a signed-in user is connecting their account to a provider.
+	if _, err := database.Exec(`ALTER TABLE oauth_states ADD COLUMN link_user_id INTEGER`); err != nil &&
+		!strings.Contains(err.Error(), "duplicate column name") {
+		return nil, closeOnErr(fmt.Errorf("ensure oauth states link_user_id: %w", err))
+	}
+	if _, err := database.Exec(`ALTER TABLE oauth_states ADD COLUMN link_token_version INTEGER`); err != nil &&
+		!strings.Contains(err.Error(), "duplicate column name") {
+		return nil, closeOnErr(fmt.Errorf("ensure oauth states link_token_version: %w", err))
 	}
 	if _, err := database.Exec(`CREATE INDEX IF NOT EXISTS idx_oauth_states_created_at ON oauth_states(created_at)`); err != nil {
 		return nil, closeOnErr(fmt.Errorf("ensure oauth states index: %w", err))

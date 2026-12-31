@@ -1,12 +1,12 @@
 package handlers
 
 import (
-	"encoding/json"
+	"context"
+	"database/sql"
 	"net/http"
-	"os"
-	"strings"
 	"time"
 
+	"github.com/dockedapp/backend/internal/buildinfo"
 	"github.com/dockedapp/backend/internal/config"
 )
 
@@ -21,72 +21,32 @@ func Health() http.HandlerFunc {
 	}
 }
 
-// versionFile is the subset of package.json the version endpoint reads.
-type versionFile struct {
-	Version string `json:"version"`
-}
-
-// Version serves GET /api/version, a faithful port of Node's
-// versionController.getVersion: multi-location package.json lookup, the
-// isDevBuild tri-state rules, and graceful null-version degradation.
-func Version(cfg *config.Config) http.HandlerFunc {
-	// Node tries root package.json first, then server/package.json; the Go
-	// binary's cwd varies (Docker: /app, dev: backend/), so probe the same
-	// relative candidates.
-	candidates := []string{"package.json", "../package.json"}
-	if cfg.Edge.PackageJSON != "" {
-		candidates = []string{cfg.Edge.PackageJSON}
-	}
-	env := cfg.Edge.NodeEnv
-	if env == "" {
-		env = "development"
-	}
-
+// Healthz serves GET /healthz: 200 when the database answers, 503 when not.
+func Healthz(database *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var pkg versionFile
-		found := false
-		for _, p := range candidates {
-			data, err := os.ReadFile(p)
-			if err != nil {
-				continue
-			}
-			if err := json.Unmarshal(data, &pkg); err != nil {
-				continue
-			}
-			found = true
-			break
-		}
-		if !found {
-			// Node's fallback omits isDevBuild entirely.
-			runnerOK(w, http.StatusOK, map[string]any{
-				"version":     nil,
-				"environment": env,
-			})
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		var one int
+		if err := database.QueryRowContext(ctx, "SELECT 1").Scan(&one); err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"status":"unavailable"}`))
 			return
 		}
-		version := pkg.Version
-		if version == "" {
-			version = ""
-		}
-		isDevelopment := env != "production"
-		isDevBuild := false
-		switch {
-		case version == "1.0.0":
-			// Unversioned local development.
-			isDevBuild = true
-		case version != "" && !strings.Contains(version, "-dev") && isDevelopment:
-			// Versioned local development (running a master build locally).
-			isDevBuild = true
-		}
-		out := map[string]any{
-			"environment": env,
-			"isDevBuild":  isDevBuild,
-		}
-		if version == "" {
-			out["version"] = nil
-		} else {
-			out["version"] = version
-		}
-		runnerOK(w, http.StatusOK, out)
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	}
+}
+
+// Version serves GET /api/version: the released number this server was built
+// with, or "dev" for a local build.
+func Version(cfg *config.Config) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		info := buildinfo.Current(cfg.Edge.NodeEnv)
+		runnerOK(w, http.StatusOK, map[string]any{
+			"version":     info.Version,
+			"environment": info.Environment,
+			"isDevBuild":  info.IsDevBuild,
+		})
 	}
 }

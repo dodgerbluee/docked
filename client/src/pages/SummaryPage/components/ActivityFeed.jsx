@@ -164,11 +164,13 @@ const ActivityFeed = ({ containers, trackedApps, recentRuns, latestRunsByJobType
       <div className={styles.header}>
         <div className={styles.headerContent}>
           <Clock size={20} className={styles.headerIcon} />
-          <h3 className={styles.title}>Recent Activity</h3>
+          <h2 className={styles.title}>Recent activity</h2>
         </div>
       </div>
 
-      <div className={styles.feedContent}>
+      {/* It scrolls, so the keyboard has to be able to reach it. */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      <div className={styles.feedContent} role="region" aria-label="Recent activity" tabIndex={0}>
         {historyError && (
           <Alert variant="error" role="alert" className={styles.historyError}>
             {historyError} The list below only reflects what did load.

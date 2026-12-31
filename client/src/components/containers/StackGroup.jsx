@@ -41,7 +41,7 @@ const StackGroup = React.memo(function StackGroup({
   const isCollapsed = collapsed.has(stackKey);
   const displayName =
     stack.stackName === STACK_NAMES.STANDALONE
-      ? "Standalone Containers"
+      ? "Standalone containers"
       : `Stack: ${stack.stackName}`;
 
   const containersToShow = showUpdates ? stackContainersWithUpdates : stackContainersUpToDate;
@@ -68,18 +68,11 @@ const StackGroup = React.memo(function StackGroup({
         role="button"
         tabIndex={0}
         aria-expanded={!isCollapsed}
-        aria-label={`${displayName} - ${isCollapsed ? "Expand" : "Collapse"}`}
       >
         <div className={styles.stackHeaderLeft}>
-          <button
-            className={styles.stackToggle}
-            aria-label={isCollapsed ? "Expand stack" : "Collapse stack"}
-            // This toggle icon is purely decorative; using aria-hidden is fine
-            aria-hidden="true"
-            tabIndex={-1}
-          >
+          <span className={styles.stackToggle} aria-hidden="true">
             {isCollapsed ? "▶" : "▼"}
-          </button>
+          </span>
           <h3 className={styles.stackName}>{displayName}</h3>
         </div>
         {!showUpdates && (

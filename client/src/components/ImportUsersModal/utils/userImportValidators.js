@@ -3,15 +3,15 @@
  * Validation utilities for user import process
  */
 
-import { validateDiscordWebhookUrl } from "../../../utils/validation";
+import { MIN_PASSWORD_LENGTH, validateDiscordWebhookUrl } from "../../../utils/validation";
 
 /**
  * Validate password step
  */
 export function validatePasswordStep(password, confirmPassword) {
   const errors = {};
-  if (!password || password.length < 8) {
-    errors.password = "Password must be at least 8 characters long";
+  if (!password || password.length < MIN_PASSWORD_LENGTH) {
+    errors.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`;
   }
   // The confirm field used to be local to the step component, so the flow
   // happily created the user with a password that did not match what they

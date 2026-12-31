@@ -91,14 +91,14 @@
 }
 
 .scoreLabel {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
 
 .scoreLabel.status-green {
-  color: #10b981;
+  color: var(--text-success);
 }
 
 .scoreLabel.status-blue {
@@ -106,16 +106,16 @@
 }
 
 .scoreLabel.status-orange {
-  color: #f59e0b;
+  color: var(--text-warning);
 }
 
 .scoreLabel.status-red {
-  color: #ef4444;
+  color: var(--text-danger);
 }
 
 .chartAndStatsRow .statsGrid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 16px;
   flex: 1;
   margin-bottom: 0;
@@ -143,13 +143,13 @@
 }
 
 .statItem.success {
-  color: #10b981;
+  color: var(--text-success);
   border-color: rgba(16, 185, 129, 0.35);
   background: rgba(16, 185, 129, 0.06);
 }
 
 .statItem.warning {
-  color: #f59e0b;
+  color: var(--text-warning);
   border-color: rgba(245, 158, 11, 0.35);
   background: rgba(245, 158, 11, 0.06);
 }
@@ -177,7 +177,7 @@
 }
 
 .statItem.success .statIcon svg {
-  color: #10b981;
+  color: var(--text-success);
   filter: none;
 }
 
@@ -187,7 +187,7 @@
 }
 
 .statItem.warning .statIcon svg {
-  color: #f59e0b;
+  color: var(--text-warning);
   filter: none;
 }
 
@@ -204,7 +204,7 @@
 }
 
 .statLabel {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -212,7 +212,7 @@
 }
 
 .statPercentage {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-tertiary);
   margin-top: 2px;
 }
@@ -278,7 +278,7 @@
   }
 
   .chartAndStatsRow .statsGrid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   }
 }
 
@@ -288,7 +288,7 @@
   }
 
   .chartAndStatsRow .statsGrid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
     width: 100%;
   }
 

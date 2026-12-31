@@ -44,7 +44,7 @@ const UpgradeProgressItem = ({ container, containerState, steps }) => {
       </div>
       {isActive && containerState.currentStep !== undefined && (
         <div className={styles.containerStep}>
-          {steps[containerState.currentStep]?.label || "Processing..."}
+          {steps[containerState.currentStep]?.label || "Processing…"}
         </div>
       )}
       {isError && containerState.error && (

@@ -70,7 +70,7 @@ const ContainersToolbarActions = ({
                 : "Unselect All"
               : compactLabels
                 ? "All"
-                : "Select All"}
+                : "Select all"}
           </Button>
           <Button
             variant="outline"
@@ -78,7 +78,7 @@ const ContainersToolbarActions = ({
             onClick={onBatchUpgrade}
             disabled={selectedCount === 0}
           >
-            {compactLabels ? `Upgrade (${selectedCount})` : `Upgrade Selected (${selectedCount})`}
+            {compactLabels ? `Upgrade (${selectedCount})` : `Upgrade selected (${selectedCount})`}
           </Button>
         </>
       );
@@ -122,7 +122,7 @@ const ContainersToolbarActions = ({
                 : "Unselect All"
               : compactLabels
                 ? "All"
-                : "Select All"}
+                : "Select all"}
           </Button>
           <Button
             variant="outline"
@@ -132,10 +132,10 @@ const ContainersToolbarActions = ({
             className={visibleSelectedCount > 0 ? styles.deleteButtonHover : ""}
           >
             {deletingImages
-              ? `Deleting ${visibleSelectedCount}...`
+              ? `Deleting ${visibleSelectedCount}…`
               : compactLabels
                 ? `Delete (${visibleSelectedCount})`
-                : `Delete Selected (${visibleSelectedCount})`}
+                : `Delete selected (${visibleSelectedCount})`}
           </Button>
         </>
       );

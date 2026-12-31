@@ -1,0 +1,52 @@
+.switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+
+.switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--dodger-blue);
+  outline-offset: 2px;
+}
+
+.track {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border: 1px solid var(--text-tertiary);
+  border-radius: 13px;
+  background: var(--text-tertiary);
+  transition: background 0.15s;
+}
+
+.knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.switch[aria-checked="true"] .track {
+  border-color: var(--dodger-blue);
+  background: var(--dodger-blue);
+}
+
+.switch[aria-checked="true"] .knob {
+  transform: translateX(20px);
+}

@@ -2,6 +2,7 @@ import React from "react";
 import PropTypes from "prop-types";
 import Input from "../ui/Input";
 import { Lock } from "lucide-react";
+import { PASSWORD_HINT } from "../../utils/validation";
 import styles from "../ImportUsersModal.module.css";
 
 /**
@@ -41,10 +42,10 @@ function PasswordStep({
           type="password"
           value={password || ""}
           onChange={handlePasswordChange}
-          placeholder="Enter password (minimum 8 characters)"
+          autoComplete="new-password"
           error={errors.password}
         />
-        <small className={styles.helperText}>Password must be at least 8 characters long.</small>
+        <small className={styles.helperText}>{PASSWORD_HINT}</small>
       </div>
 
       <div className={styles.formGroup}>

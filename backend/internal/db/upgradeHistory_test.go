@@ -19,7 +19,7 @@ func TestGetUpgradeHistoryForContainerMatchesOnHostAndName(t *testing.T) {
 
 	const uid = 1
 	if _, err := database.Exec(
-		`INSERT INTO runners (user_id, name, url, api_key, enabled) VALUES (?, 'toybox', 'http://r', 'k', 1)`, uid); err != nil {
+		`INSERT INTO runners (user_id, name, url, api_key, enabled) VALUES (?, 'attic', 'http://r', 'k', 1)`, uid); err != nil {
 		t.Fatal(err)
 	}
 	var runnerID int64

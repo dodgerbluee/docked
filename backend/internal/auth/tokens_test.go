@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 // TestTokenAudienceExpiryAndSeparation guards the token security boundary:
@@ -24,23 +26,47 @@ import (
 func TestBcryptTruncatesTo72Bytes(t *testing.T) {
 	long := "x" + strings.Repeat("y", 100) // 101 bytes, well past the 72-byte cap
 
-	hash, err := HashPassword(long)
+	raw, err := bcrypt.GenerateFromPassword([]byte(long[:72]), bcrypt.MinCost)
 	if err != nil {
-		t.Fatalf("HashPassword(>72 bytes): %v", err)
+		t.Fatalf("make a bcrypt hash: %v", err)
 	}
-	if !CheckPassword(hash, long) {
+	hash := string(raw)
+	if !check(t, hash, long) {
 		t.Fatal("CheckPassword must accept the same long password")
 	}
 	// Truncation semantics: only the first 72 bytes matter, so a password that
 	// differs only past byte 72 verifies against the same hash (this is exactly
 	// what Node's bcrypt does).
 	samePrefix := long[:72] + "different-tail"
-	if !CheckPassword(hash, samePrefix) {
+	if !check(t, hash, samePrefix) {
 		t.Fatal("password differing past byte 72 must match (bcrypt truncation parity)")
 	}
 	// And a password differing within the first 72 bytes must not.
-	if CheckPassword(hash, "z"+long[1:72]) {
+	if check(t, hash, "z"+long[1:72]) {
 		t.Fatal("password differing within first 72 bytes must not match")
+	}
+}
+
+// New hashes are argon2id and use the whole password.
+func TestArgon2idHash(t *testing.T) {
+	long := strings.Repeat("y", 100)
+	hash, err := HashPassword(long)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(hash, "$argon2id$v=19$m=19456,t=2,p=1$") {
+		t.Fatalf("hash = %q", hash)
+	}
+	if !check(t, hash, long) || check(t, hash, long[:99]+"z") {
+		t.Fatal("argon2id must check every byte")
+	}
+	if NeedsRehash(hash) || !NeedsRehash("$2b$10$abc") {
+		t.Fatal("only older hashes need a rehash")
+	}
+	for _, bad := range []string{"", "$argon2id$", "$argon2id$v=19$m=1,t=0,p=1$AA$AA", "$argon2id$v=19$m=19456,t=2,p=1$!!$AA"} {
+		if check(t, bad, long) {
+			t.Fatalf("broken hash %q accepted", bad)
+		}
 	}
 }
 
@@ -240,4 +266,13 @@ func TestStrictDecodingRejectsReEncodedToken(t *testing.T) {
 	if c, err := VerifyRefreshToken(refresh); err != nil || c.UserID != 42 {
 		t.Fatalf("canonical refresh token rejected: %v", err)
 	}
+}
+
+func check(t *testing.T, hash, password string) bool {
+	t.Helper()
+	ok, err := CheckPassword(hash, password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ok
 }

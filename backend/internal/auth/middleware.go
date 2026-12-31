@@ -113,6 +113,7 @@ func StrictMiddleware(secret string, database *sql.DB) func(http.Handler) http.H
 				return
 			}
 
+			RenewCookieSession(w, r)
 			ctx := context.WithValue(r.Context(), contextKey{}, userID)
 			ctx = ContextWithRawToken(ctx, raw)
 			next.ServeHTTP(w, r.WithContext(ctx))

@@ -105,17 +105,23 @@ describe("GraphQL variable coercion", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("setUserRole passes instanceAdmin through", () => {
-    // Coercion alone cannot catch an argument that is simply never sent, so
-    // assert the document forwards it as well as accepting the variable.
+  it("createUser and updateUser pass the role and instanceAdmin through", () => {
+    const input = { username: "sam", role: "ADMINISTRATOR", instanceAdmin: true };
     expect(
-      coerceErrors("SetUserRole", { userId: "1", role: "ADMINISTRATOR", instanceAdmin: true }).map(
+      coerceErrors("CreateUser", { input: { ...input, password: "long-enough" } }).map(
         (e) => e.message
       )
     ).toEqual([]);
-    const doc = docs.find((d) => /\bSetUserRole\b/.test(d));
-    expect(doc).toContain("$instanceAdmin: Boolean");
-    expect(doc).toContain("instanceAdmin: $instanceAdmin");
+    expect(
+      coerceErrors("UpdateUser", { id: "1", input: { ...input, disabled: false } }).map(
+        (e) => e.message
+      )
+    ).toEqual([]);
+    // Coercion alone cannot catch an argument that is simply never sent, so
+    // assert the documents forward the whole input as well as declaring it.
+    for (const name of ["CreateUser", "UpdateUser"]) {
+      expect(docs.find((d) => new RegExp(`\\b${name}\\b`).test(d))).toContain("input: $input");
+    }
   });
 
   it("updateSSOProvider omits name, which only exists on create", () => {

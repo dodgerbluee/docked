@@ -23,8 +23,8 @@
   box-shadow: 0 4px 12px var(--shadow);
 }
 
-body.dark-mode .runCard:hover,
-body.dark-mode .runCard.selected {
+:global(body.dark-mode) .runCard:hover,
+:global(body.dark-mode) .runCard.selected {
   border-color: var(--dodger-blue-light);
 }
 
@@ -50,7 +50,7 @@ body.dark-mode .runCard.selected {
 }
 
 .successIcon {
-  color: var(--success-green);
+  color: var(--text-success);
   flex-shrink: 0;
 }
 
@@ -66,7 +66,7 @@ body.dark-mode .runCard.selected {
 }
 
 .errorIcon {
-  color: var(--dodger-red);
+  color: var(--text-danger);
   flex-shrink: 0;
 }
 

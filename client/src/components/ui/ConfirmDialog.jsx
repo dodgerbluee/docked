@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { AlertCircle } from "lucide-react";
 import Modal from "./Modal";
-import Button from "./Button";
+import ModalActions from "./ModalActions";
 import styles from "./ConfirmDialog.module.css";
 
 /**
@@ -22,7 +21,11 @@ const ConfirmDialog = React.memo(function ConfirmDialog({
   message,
   confirmText = "Confirm",
   cancelText = "Cancel",
-  variant = "danger", // "danger" | "primary" | "success"
+  variant = "danger", // "danger" | "primary"
+  busyText = "Working…",
+  confirmDisabled = false,
+  closeOnConfirm = true,
+  children,
   ...props
 }) {
   const [busy, setBusy] = useState(false);
@@ -50,52 +53,30 @@ const ConfirmDialog = React.memo(function ConfirmDialog({
       setBusy(false);
     }
     // Synchronous callers resolve immediately and close exactly as before.
-    if (!failed) onClose();
+    if (!failed && closeOnConfirm) onClose();
   };
 
   return (
     <Modal
       isOpen={isOpen}
-      onClose={busy ? () => {} : onClose}
-      title={variant !== "success" ? title : undefined}
+      onClose={onClose}
+      title={title}
+      isBusy={busy}
       size="sm"
       zIndex={4000}
       {...props}
     >
-      <div className={styles.content}>
-        {variant === "success" && (
-          <>
-            <div className={styles.iconContainer}>
-              <AlertCircle size={48} className={styles.warningIcon} />
-            </div>
-            <h3 className={styles.title}>{title}</h3>
-          </>
-        )}
-        <p className={styles.message}>{message}</p>
-        {error && (
-          <p className={styles.errorText} role="alert">
-            {error}
-          </p>
-        )}
-        <div className={styles.actions}>
-          <Button
-            variant="outline"
-            onClick={onClose}
-            disabled={busy}
-            className={styles.cancelButton}
-          >
-            {cancelText}
-          </Button>
-          <Button
-            variant="outline"
-            onClick={handleConfirm}
-            disabled={busy}
-            className={variant === "danger" ? styles.dangerConfirmButton : styles.confirmButton}
-          >
-            {busy ? "Working..." : confirmText}
-          </Button>
-        </div>
-      </div>
+      <p className={styles.message}>{message}</p>
+      {children}
+      <ModalActions
+        error={error}
+        submitLabel={confirmText}
+        busyLabel={busyText}
+        cancelLabel={cancelText}
+        submitDisabled={confirmDisabled}
+        onSubmit={handleConfirm}
+        danger={variant === "danger"}
+      />
     </Modal>
   );
 });
@@ -105,10 +86,14 @@ ConfirmDialog.propTypes = {
   onClose: PropTypes.func.isRequired,
   onConfirm: PropTypes.func.isRequired,
   title: PropTypes.string.isRequired,
-  message: PropTypes.string.isRequired,
+  message: PropTypes.node.isRequired,
   confirmText: PropTypes.string,
   cancelText: PropTypes.string,
-  variant: PropTypes.oneOf(["primary", "danger", "success"]),
+  variant: PropTypes.oneOf(["primary", "danger"]),
+  busyText: PropTypes.string,
+  confirmDisabled: PropTypes.bool,
+  closeOnConfirm: PropTypes.bool,
+  children: PropTypes.node,
 };
 
 export default ConfirmDialog;

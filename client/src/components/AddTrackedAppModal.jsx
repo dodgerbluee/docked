@@ -5,11 +5,11 @@
 
 import React, { useState, useRef } from "react";
 import PropTypes from "prop-types";
-import { Trash2, Github } from "lucide-react";
+import { Github } from "lucide-react";
 import Modal from "./ui/Modal";
 import Input from "./ui/Input";
-import Button from "./ui/Button";
-import Alert from "./ui/Alert";
+import ModalActions from "./ui/ModalActions";
+import { useEdited } from "../hooks/useEdited";
 import { graphqlClient } from "../graphql/client";
 import { getSessionGeneration, isSessionStale } from "../utils/cacheRegistry";
 import { CREATE_TRACKED_APP_MUTATION, UPDATE_TRACKED_APP_MUTATION } from "../graphql/queries";
@@ -25,17 +25,17 @@ import DockerSourceForm from "./AddTrackedAppModal/components/DockerSourceForm";
 const SOURCE_TYPE_OPTIONS = [
   {
     value: "github",
-    label: "GitHub Repository",
+    label: "GitHub repository",
     icon: Github,
   },
   {
     value: "gitlab",
-    label: "GitLab Repository",
+    label: "GitLab repository",
     icon: null, // Will handle GitLab icon separately
   },
   {
     value: "docker",
-    label: "Docker Image",
+    label: "Docker image",
     icon: null, // Will handle Docker icon separately
   },
 ];
@@ -51,6 +51,7 @@ function AddTrackedAppModal({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const lastAutoPopulatedNameRef = useRef("");
+  const { edited, editedProps, resetEdited } = useEdited();
 
   // Use extracted form hook
   const formState = useTrackedAppForm({
@@ -82,8 +83,9 @@ function AddTrackedAppModal({
   React.useEffect(() => {
     if (isOpen) {
       setError("");
+      resetEdited();
     }
-  }, [isOpen]);
+  }, [isOpen, resetEdited]);
 
   // Reset form when modal closes (after it's fully closed, so user doesn't see the reset)
   React.useEffect(() => {
@@ -217,16 +219,14 @@ function AddTrackedAppModal({
       } else {
         setError(
           result.error?.message ||
-            (initialData ? "Failed to update tracked item" : "Failed to add tracked item")
+            (initialData ? "The repo could not be saved." : "The repo could not be added.")
         );
         setLoading(false);
       }
     } catch (err) {
       setError(
         err.message ||
-          (initialData
-            ? "Failed to update tracked item. Please try again."
-            : "Failed to add tracked item. Please try again.")
+          (initialData ? "The repo could not be saved." : "The repo could not be added.")
       );
       setLoading(false);
     }
@@ -246,11 +246,7 @@ function AddTrackedAppModal({
     } catch (err) {
       // Only show error if it's not a cancellation
       if (err.message !== "Deletion cancelled") {
-        setError(
-          err.response?.data?.error ||
-            err.message ||
-            "Failed to delete tracked item. Please try again."
-        );
+        setError(err.response?.data?.error || err.message || "The repo could not be deleted.");
       }
     } finally {
       setLoading(false);
@@ -266,17 +262,19 @@ function AddTrackedAppModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={initialData ? "Edit Tracked App" : "Add Tracked App"}
-      size="lg"
+      title={initialData ? `Edit ${initialData.name}` : "Add repo"}
+      isDirty={edited}
+      isBusy={loading}
     >
-      <form onSubmit={handleSubmit} className={styles.form}>
+      <form onSubmit={handleSubmit} className={styles.form} {...editedProps}>
         <div className={styles.formGroup}>
-          <label className={styles.label}>Source Type</label>
+          <label className={styles.label}>Source</label>
           <div className={styles.sourceTypeToggle}>
             {SOURCE_TYPE_OPTIONS.map((option) => (
               <button
                 key={option.value}
                 type="button"
+                aria-pressed={sourceType === option.value}
                 className={`${styles.sourceTypeButton} ${
                   sourceType === option.value ? styles.active : ""
                 }`}
@@ -358,7 +356,7 @@ function AddTrackedAppModal({
         )}
 
         <Input
-          label="Display Name"
+          label="Name"
           name="name"
           type="text"
           value={formData.name}
@@ -366,63 +364,36 @@ function AddTrackedAppModal({
           required={true}
           placeholder="e.g., Home Assistant"
           disabled={loading}
-          helperText="A friendly name for this tracked item"
+          helperText="Shown in the list of repos."
         />
 
         <Input
-          label="Current Version (Optional)"
+          label="Current version (optional)"
           name="currentVersion"
           type="text"
           value={formData.currentVersion}
           onChange={handleChange}
           placeholder="e.g., 1.42.2.10156"
           disabled={loading}
-          helperText="Current installed version (leave empty to auto-detect on first check)"
+          helperText="The version you run. Leave it empty to take the newest one at the first check."
         />
 
-        {error && <Alert variant="error">{error}</Alert>}
-
-        <div className={styles.actions}>
-          {initialData && onDelete && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleDelete}
-              disabled={loading}
-              icon={Trash2}
-              className={styles.deleteButton}
-            >
-              {loading ? "Deleting..." : "Delete"}
-            </Button>
-          )}
-          <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={
-              loading ||
-              !formData.name ||
-              (sourceType === "docker" &&
-                ((usePredefinedDocker && !selectedPredefinedImage) ||
-                  (!usePredefinedDocker && !formData.imageName))) ||
-              (sourceType === "github" &&
-                ((usePredefined && !selectedPredefinedRepo) ||
-                  (!usePredefined && !formData.githubRepo))) ||
-              (sourceType === "gitlab" && !formData.githubRepo)
-            }
-            className={styles.submitButton}
-          >
-            {loading
-              ? initialData
-                ? "Updating..."
-                : "Adding..."
-              : initialData
-                ? "Update Tracked App"
-                : "Add Tracked App"}
-          </Button>
-        </div>
+        <ModalActions
+          error={error}
+          submitLabel={initialData ? "Save" : "Add repo"}
+          submitDisabled={
+            !formData.name ||
+            (sourceType === "docker" &&
+              ((usePredefinedDocker && !selectedPredefinedImage) ||
+                (!usePredefinedDocker && !formData.imageName))) ||
+            (sourceType === "github" &&
+              ((usePredefined && !selectedPredefinedRepo) ||
+                (!usePredefined && !formData.githubRepo))) ||
+            (sourceType === "gitlab" && !formData.githubRepo)
+          }
+          deleteLabel="Delete repo"
+          onDelete={initialData && onDelete ? handleDelete : undefined}
+        />
       </form>
     </Modal>
   );

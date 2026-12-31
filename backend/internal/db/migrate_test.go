@@ -98,15 +98,15 @@ func TestMigrateFreshSchema(t *testing.T) {
 	migrate(t, database)
 	ctx := context.Background()
 
-	if v := schemaVersion(t, database); v != 19 {
-		t.Errorf("schema version = %d, want 19", v)
+	if v := schemaVersion(t, database); v != 21 {
+		t.Errorf("schema version = %d, want 21", v)
 	}
 	var rows int
 	if err := database.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&rows); err != nil {
 		t.Fatal(err)
 	}
-	if rows != 19 {
-		t.Errorf("schema_migrations rows = %d, want 19", rows)
+	if rows != 21 {
+		t.Errorf("schema_migrations rows = %d, want 21", rows)
 	}
 
 	wantTables := []string{
@@ -169,8 +169,8 @@ func TestMigrateFreshSchema(t *testing.T) {
 	if err := Migrate(ctx, database); err != nil {
 		t.Fatalf("second Migrate: %v", err)
 	}
-	if v := schemaVersion(t, database); v != 19 {
-		t.Errorf("schema version after re-run = %d, want 19", v)
+	if v := schemaVersion(t, database); v != 21 {
+		t.Errorf("schema version after re-run = %d, want 21", v)
 	}
 }
 
@@ -371,8 +371,8 @@ func TestMigrateLegacyDatabase(t *testing.T) {
 
 	migrate(t, database)
 
-	if v := schemaVersion(t, database); v != 19 {
-		t.Fatalf("schema version = %d, want 19", v)
+	if v := schemaVersion(t, database); v != 21 {
+		t.Fatalf("schema version = %d, want 21", v)
 	}
 
 	// Migration 5: users rebuilt, row preserved, password_hash now nullable.
@@ -531,8 +531,8 @@ func TestMigrateVersionGate(t *testing.T) {
 
 	migrate(t, database)
 
-	if v := schemaVersion(t, database); v != 19 {
-		t.Fatalf("schema version = %d, want 19", v)
+	if v := schemaVersion(t, database); v != 21 {
+		t.Fatalf("schema version = %d, want 21", v)
 	}
 	// Dedup keeps the highest id per identity: 3+2 rows collapse to 2.
 	var count int
@@ -600,6 +600,7 @@ func TestMigrateMatchesNodeSchemaShape(t *testing.T) {
 	goOnly := map[string]bool{
 		"table:upgrade_locks":      true,
 		"table:idempotency_claims": true,
+		"table:known_addresses":    true,
 	}
 	// Node's fresh DB carries the users_old FK scar and its own naming; the
 	// name sets must otherwise match the reference list below.

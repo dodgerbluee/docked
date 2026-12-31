@@ -1082,3 +1082,64 @@ func migrateRegistryPending(ctx context.Context, tx *sql.Tx) error {
 	_, err := tx.ExecContext(ctx, "UPDATE containers SET registry_pending=1 WHERE runner_id IS NOT NULL")
 	return err
 }
+
+// migrateAccounts adds a display name and a disabled flag to users.
+func migrateAccounts(ctx context.Context, tx *sql.Tx) error {
+	if err := txAddColumn(ctx, tx, "users", "name", "TEXT"); err != nil {
+		return err
+	}
+	return txAddColumn(ctx, tx, "users", "disabled", "INTEGER NOT NULL DEFAULT 0")
+}
+
+// migrateSignInRecords (0021): the issuer an SSO identity belongs to, and where
+// each account signed in from. Links from before get the issuer their provider
+// has now. One without a saved provider stays NULL: the provider set in the
+// environment gets it at startup, a new one only after asking.
+func migrateSignInRecords(ctx context.Context, tx *sql.Tx) error {
+	for _, column := range []string{"oauth_provider", "oauth_provider_id", "oauth_issuer"} {
+		if err := txAddColumn(ctx, tx, "users", column, "TEXT"); err != nil {
+			return err
+		}
+	}
+	issuers := map[string]string{}
+	if ok, err := txTableExists(ctx, tx, "oauth_providers"); err != nil {
+		return err
+	} else if ok {
+		rows, err := tx.QueryContext(ctx, "SELECT name, issuer_url FROM oauth_providers WHERE issuer_url != ''")
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var name, issuer string
+			if err := rows.Scan(&name, &issuer); err != nil {
+				rows.Close()
+				return err
+			}
+			issuers[name] = NormalizeIssuer(issuer)
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return err
+		}
+	}
+	for name, issuer := range issuers {
+		if _, err := tx.ExecContext(ctx,
+			"UPDATE users SET oauth_issuer = ? WHERE oauth_provider = ? AND oauth_issuer IS NULL", issuer, name); err != nil {
+			return err
+		}
+	}
+	// One provider name may now hold the same subject for two issuers.
+	if _, err := tx.ExecContext(ctx, "DROP INDEX IF EXISTS idx_users_oauth_provider_id"); err != nil {
+		return err
+	}
+	if err := txCreateIndex(ctx, tx, "idx_users_oauth_provider_id", "users",
+		"oauth_provider, oauth_provider_id, COALESCE(oauth_issuer, '')", true); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS known_addresses (
+		user_id INTEGER NOT NULL,
+		address_hash TEXT NOT NULL,
+		last_used DATETIME DEFAULT CURRENT_TIMESTAMP,
+		PRIMARY KEY (user_id, address_hash)
+	)`)
+	return err
+}

@@ -3,9 +3,11 @@ import PropTypes from "prop-types";
 import { CheckCircle2, Loader2, AlertCircle, Wifi, Square } from "lucide-react";
 import Modal from "./Modal";
 import Button from "./Button";
+import ModalActions from "./ModalActions";
 import { fetchContainersGraphql } from "../../graphql/containers";
 import { MODAL_STAGES } from "../../constants/modalStages";
 import { TIMING } from "../../constants/timing";
+import StackRestarts from "./StackRestarts";
 import styles from "./UpgradeProgressModal.module.css";
 
 /**
@@ -23,6 +25,7 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
   onNavigateToLogs,
   showProgressInPage = false,
   onConfirmForBanner,
+  allContainers = [],
 }) {
   const [stage, setStage] = useState(MODAL_STAGES.CONFIRM);
   const [currentStep, setCurrentStep] = useState(0);
@@ -43,23 +46,23 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
     if (container?.providesNetwork) {
       return [
         {
-          label: "Stopping dependent containers...",
+          label: "Stopping dependent containers…",
           duration: TIMING.STEP_DURATION_START_DEPENDENTS,
         },
         {
-          label: "Removing dependent containers...",
+          label: "Removing dependent containers…",
           duration: TIMING.STEP_DURATION_START_DEPENDENTS,
         },
-        { label: "Waiting for cleanup...", duration: TIMING.STEP_DURATION_CLEANUP },
-        { label: "Stopping tunnel container...", duration: TIMING.STEP_DURATION_STOP },
-        { label: "Pulling latest image...", duration: TIMING.STEP_DURATION_PULL },
-        { label: "Removing old tunnel container...", duration: TIMING.STEP_DURATION_REMOVE },
-        { label: "Creating new tunnel container...", duration: TIMING.STEP_DURATION_CREATE },
-        { label: "Starting tunnel container...", duration: TIMING.STEP_DURATION_START },
-        { label: "Waiting for tunnel to be ready...", duration: TIMING.STEP_DURATION_WAIT_NETWORK },
-        { label: "Recreating dependent containers...", duration: TIMING.STEP_DURATION_RECREATE },
+        { label: "Waiting for cleanup…", duration: TIMING.STEP_DURATION_CLEANUP },
+        { label: "Stopping tunnel container…", duration: TIMING.STEP_DURATION_STOP },
+        { label: "Pulling latest image…", duration: TIMING.STEP_DURATION_PULL },
+        { label: "Removing old tunnel container…", duration: TIMING.STEP_DURATION_REMOVE },
+        { label: "Creating new tunnel container…", duration: TIMING.STEP_DURATION_CREATE },
+        { label: "Starting tunnel container…", duration: TIMING.STEP_DURATION_START },
+        { label: "Waiting for tunnel to be ready…", duration: TIMING.STEP_DURATION_WAIT_NETWORK },
+        { label: "Recreating dependent containers…", duration: TIMING.STEP_DURATION_RECREATE },
         {
-          label: "Starting dependent containers...",
+          label: "Starting dependent containers…",
           duration: TIMING.STEP_DURATION_START_DEPENDENTS,
         },
       ];
@@ -68,17 +71,17 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
     // For dependent containers (usesNetworkMode) - show steps including network wait
     if (container?.usesNetworkMode) {
       return [
-        { label: "Stopping container...", duration: TIMING.STEP_DURATION_STOP },
-        { label: "Pulling latest image...", duration: TIMING.STEP_DURATION_PULL },
-        { label: "Removing old container...", duration: TIMING.STEP_DURATION_REMOVE },
+        { label: "Stopping container…", duration: TIMING.STEP_DURATION_STOP },
+        { label: "Pulling latest image…", duration: TIMING.STEP_DURATION_PULL },
+        { label: "Removing old container…", duration: TIMING.STEP_DURATION_REMOVE },
         {
-          label: "Waiting for network container to be ready...",
+          label: "Waiting for network container to be ready…",
           duration: TIMING.STEP_DURATION_WAIT_NETWORK,
         },
-        { label: "Creating new container...", duration: TIMING.STEP_DURATION_CREATE },
-        { label: "Starting container...", duration: TIMING.STEP_DURATION_START },
+        { label: "Creating new container…", duration: TIMING.STEP_DURATION_CREATE },
+        { label: "Starting container…", duration: TIMING.STEP_DURATION_START },
         {
-          label: "Waiting for container to be ready...",
+          label: "Waiting for container to be ready…",
           duration: TIMING.STEP_DURATION_WAIT_READY_SHORT,
         },
       ];
@@ -86,12 +89,12 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
 
     // Default steps for regular containers
     return [
-      { label: "Stopping container...", duration: TIMING.STEP_DURATION_STOP },
-      { label: "Pulling latest image...", duration: TIMING.STEP_DURATION_PULL },
-      { label: "Removing old container...", duration: TIMING.STEP_DURATION_REMOVE },
-      { label: "Creating new container...", duration: TIMING.STEP_DURATION_CREATE },
-      { label: "Starting container...", duration: TIMING.STEP_DURATION_START },
-      { label: "Waiting for container to be ready...", duration: TIMING.STEP_DURATION_WAIT_READY },
+      { label: "Stopping container…", duration: TIMING.STEP_DURATION_STOP },
+      { label: "Pulling latest image…", duration: TIMING.STEP_DURATION_PULL },
+      { label: "Removing old container…", duration: TIMING.STEP_DURATION_REMOVE },
+      { label: "Creating new container…", duration: TIMING.STEP_DURATION_CREATE },
+      { label: "Starting container…", duration: TIMING.STEP_DURATION_START },
+      { label: "Waiting for container to be ready…", duration: TIMING.STEP_DURATION_WAIT_READY },
     ];
   }, [container]);
 
@@ -300,8 +303,11 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
       isOpen={isOpen}
       onClose={handleClose}
       size={modalSize}
-      showCloseButton={stage !== MODAL_STAGES.CONFIRM}
-      title={stage !== MODAL_STAGES.CONFIRM ? undefined : ""}
+      title={
+        stage === MODAL_STAGES.CONFIRM
+          ? `${container?.repull ? "Pull and recreate" : "Upgrade"} ${containerName}?`
+          : undefined
+      }
       className={styles.modal}
       nonBlocking={stage !== MODAL_STAGES.CONFIRM}
     >
@@ -309,12 +315,6 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
         {/* Confirmation Stage */}
         {stage === MODAL_STAGES.CONFIRM && (
           <div className={styles.confirmStage}>
-            <div className={styles.iconContainer}>
-              <AlertCircle size={48} className={styles.warningIcon} />
-            </div>
-            <h3 className={styles.title}>
-              {container?.repull ? "Repull & Start?" : "Upgrade Container?"}
-            </h3>
             {!container?.repull && (container?.currentVersion || container?.newVersion) && (
               <div className={styles.versionCompare}>
                 <div className={styles.versionBox}>
@@ -337,7 +337,7 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
               containerName?.toLowerCase().includes("npm") ||
               container.image?.toLowerCase().includes("nginx-proxy-manager")) ? (
               <div className={styles.networkWarning}>
-                <p className={styles.warningHeader}>⚠️ Warning:</p>
+                <p className={styles.warningHeader}>Warning</p>
                 <p className={styles.warning}>
                   If this nginx-proxy-manager instance handles URL or DNS resolution for Docked or
                   your runners, the upgrade can fail after the old container is removed and may
@@ -346,7 +346,7 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
               </div>
             ) : container?.providesNetwork ? (
               <div className={styles.networkWarning}>
-                <p className={styles.warningHeader}>⚠️ Warning:</p>
+                <p className={styles.warningHeader}>Warning</p>
                 <p className={styles.warning}>
                   This container provides network access for other containers (network_mode). After
                   upgrading, all containers that depend on this network will be recreated to
@@ -356,7 +356,7 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
               </div>
             ) : container?.usesNetworkMode ? (
               <div className={styles.networkWarning}>
-                <p className={styles.warningHeader}>⚠️ Warning:</p>
+                <p className={styles.warningHeader}>Warning</p>
                 <p className={styles.warning}>
                   This container uses a shared network configuration (network_mode). The network
                   container and all containers using the same network will be restarted to ensure
@@ -367,43 +367,30 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
               container && (
                 <div className={styles.infoNotice}>
                   <p className={styles.infoNoticeText}>
-                    The container will be stopped, removed, and recreated with the latest image.
-                    This may cause a brief service interruption.
+                    The container is stopped, removed and created again from the newest image. It is
+                    offline for a moment. Its volumes and settings stay.
                   </p>
                 </div>
               )
             )}
-            <p className={styles.message}>
-              {container?.repull ? (
-                <>
-                  Pull the newest image for <strong>{container.image}</strong>, recreate{" "}
-                  <strong>{containerName}</strong>, and start it?
-                </>
-              ) : (
-                <>
-                  Are you sure you want to upgrade <strong>{containerName}</strong>?
-                </>
-              )}
-            </p>
-            <div className={styles.actions}>
-              <Button variant="outline" onClick={handleClose} className={styles.cancelButton}>
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  if (showProgressInPage && onConfirmForBanner && container) {
-                    onClose();
-                    onConfirmForBanner(container);
-                  } else {
-                    handleConfirm();
-                  }
-                }}
-                className={styles.confirmButton}
-              >
-                {container?.repull ? "Repull & Start" : "Yes, Upgrade"}
-              </Button>
-            </div>
+            {container && (
+              <StackRestarts
+                upgraded={[container]}
+                containers={allContainers}
+                className={styles.restarts}
+              />
+            )}
+            <ModalActions
+              onSubmit={() => {
+                if (showProgressInPage && onConfirmForBanner && container) {
+                  onClose();
+                  onConfirmForBanner(container);
+                } else {
+                  handleConfirm();
+                }
+              }}
+              submitLabel={container?.repull ? "Pull and recreate" : "Upgrade"}
+            />
           </div>
         )}
 
@@ -451,7 +438,7 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
             <div className={styles.progressIconContainer}>
               <Wifi size={48} className={styles.reconnectingIcon} />
             </div>
-            <h3 className={styles.title}>Reconnecting...</h3>
+            <h3 className={styles.title}>Reconnecting…</h3>
             <p className={styles.message}>
               The UI connection was lost during the upgrade. We{"'"}re automatically reconnecting
               and verifying the upgrade completed.
@@ -535,6 +522,7 @@ UpgradeProgressModal.propTypes = {
   onNavigateToLogs: PropTypes.func,
   showProgressInPage: PropTypes.bool,
   onConfirmForBanner: PropTypes.func,
+  allContainers: PropTypes.arrayOf(PropTypes.object),
 };
 
 UpgradeProgressModal.displayName = "UpgradeProgressModal";

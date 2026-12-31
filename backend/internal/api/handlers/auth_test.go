@@ -46,9 +46,13 @@ func newAuthTestDB(t *testing.T) *sql.DB {
 			instance_admin INTEGER DEFAULT 0,
 			verification_token TEXT,
 			last_login TEXT,
-			oauth_provider TEXT, oauth_provider_id TEXT, token_version INTEGER NOT NULL DEFAULT 0,
+			oauth_provider TEXT, oauth_provider_id TEXT, oauth_issuer TEXT, token_version INTEGER NOT NULL DEFAULT 0, name TEXT, disabled INTEGER NOT NULL DEFAULT 0,
 			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 			updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+		)`,
+		`CREATE TABLE known_addresses (
+			user_id INTEGER NOT NULL, address_hash TEXT NOT NULL,
+			last_used DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (user_id, address_hash)
 		)`,
 		`CREATE TABLE settings (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -217,11 +221,11 @@ func TestLoginAndVerify(t *testing.T) {
 		}
 	}
 
-	// OAuth-only account gets the SSO hint.
+	// An SSO-only account answers like any other wrong password.
 	code, body = doJSON(t, h, http.MethodPost, "/api/auth/login",
 		map[string]any{"username": "ssouser", "password": "whatever1"}, "")
 	if code != http.StatusUnauthorized ||
-		body["error"] != "This account uses SSO. Please sign in with authentik." {
+		body["error"] != "Invalid username or password" {
 		t.Fatalf("sso user: code=%d body=%v", code, body)
 	}
 
@@ -348,7 +352,7 @@ func TestCreateUserWithConfigGates(t *testing.T) {
 	}
 	code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
 		map[string]any{"userData": map[string]any{"username": "bob", "password": "short"}}, "")
-	if code != http.StatusBadRequest || body["error"] != `Password for "bob" must be at least 8 characters long` {
+	if code != http.StatusBadRequest || body["error"] != `Password for "bob" must be at least 10 characters long` {
 		t.Fatalf("short password: code=%d body=%v", code, body)
 	}
 	code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
@@ -377,18 +381,33 @@ func TestCreateUserWithConfigGates(t *testing.T) {
 		t.Fatalf("bob columns: %q %d %v", role, ia, email)
 	}
 
-	// Re-running the import skips cleanly.
-	code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
-		map[string]any{"userData": map[string]any{
-			"username": "bob", "password": "password123",
-		}}, "")
-	if code != http.StatusOK || body["skipped"] != true ||
-		body["message"] != `User "bob" already exists` {
-		t.Fatalf("skip existing: code=%d body=%v", code, body)
+	// From the first account on, nobody learns which names exist or creates
+	// members without signing in, even while there is no instance admin.
+	for _, name := range []string{"bob", "nobody"} {
+		code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
+			map[string]any{"userData": map[string]any{"username": name, "password": "password123"}}, "")
+		if code != http.StatusForbidden || body["error"] != errImportNeedsAdmin {
+			t.Fatalf("anonymous import of %s: code=%d body=%v", name, code, body)
+		}
+	}
+	// An instance admin can still be added with the code from the server log.
+	if err := db.SetPendingToken(context.Background(), database, "instance_admin", "root", "from-the-log"); err != nil {
+		t.Fatal(err)
+	}
+	rootData := map[string]any{"username": "root", "password": "rootpass123", "instanceAdmin": true}
+	if code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
+		map[string]any{"userData": rootData, "verificationToken": "a guess"}, ""); code != http.StatusForbidden {
+		t.Fatalf("wrong code: code=%d body=%v", code, body)
+	}
+	if code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
+		map[string]any{"userData": rootData, "verificationToken": "from-the-log"}, ""); code != http.StatusOK {
+		t.Fatalf("first instance admin: code=%d body=%v", code, body)
 	}
 
-	// Seed an instance admin; now member creation needs an admin caller.
-	seedUser(t, database, "root", "rootpass123", 1)
+	// Now even the validation answers are for an admin only.
+	if code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config", map[string]any{}, ""); code != http.StatusForbidden {
+		t.Fatalf("empty request: code=%d body=%v", code, body)
+	}
 	code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
 		map[string]any{"userData": map[string]any{
 			"username": "carol", "password": "password123",
@@ -405,9 +424,19 @@ func TestCreateUserWithConfigGates(t *testing.T) {
 	code, _ = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
 		map[string]any{"userData": map[string]any{
 			"username": "carol", "password": "password123",
-		}}, adminToken)
+		}, "currentPassword": "rootpass123"}, adminToken)
 	if code != http.StatusOK {
 		t.Fatalf("admin caller: code=%d", code)
+	}
+
+	// Re-running the import skips cleanly.
+	code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
+		map[string]any{"userData": map[string]any{
+			"username": "bob", "password": "password123",
+		}}, adminToken)
+	if code != http.StatusOK || body["skipped"] != true ||
+		body["message"] != `User "bob" already exists` {
+		t.Fatalf("skip existing: code=%d body=%v", code, body)
 	}
 
 	// Instance-admin creation requires the pending verification token.
@@ -429,6 +458,7 @@ func TestCreateUserWithConfigGates(t *testing.T) {
 				"username": "mallory", "password": "password123", "instanceAdmin": true,
 			},
 			"verificationToken": "vtoken",
+			"currentPassword":   "rootpass123",
 		}, adminToken)
 	if code != http.StatusOK {
 		t.Fatalf("admin with token: code=%d", code)
@@ -463,7 +493,7 @@ func TestCreateUserWithConfigRejectsRevokedOrEvictedAdmin(t *testing.T) {
 
 	// Sanity: a live admin token authorizes the import.
 	code, body := doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
-		map[string]any{"userData": map[string]any{"username": "carol", "password": "password123"}}, token)
+		map[string]any{"userData": map[string]any{"username": "carol", "password": "password123"}, "currentPassword": "rootpass123"}, token)
 	if code != http.StatusOK {
 		t.Fatalf("fresh admin token: code=%d body=%v", code, body)
 	}
@@ -920,7 +950,8 @@ func TestExportAndImportCarriesLatestPublishDate(t *testing.T) {
 
 	// Import must restore the field, not drop it on the floor.
 	payload := map[string]any{
-		"userData": map[string]any{"username": "importer", "password": "password123"},
+		"userData":        map[string]any{"username": "importer", "password": "password123"},
+		"currentPassword": "password123",
 		"configData": map[string]any{
 			"trackedApps": []any{map[string]any{
 				"name": "app", "image_name": "img", "source_type": "docker",
@@ -1030,10 +1061,10 @@ func TestExportUsers(t *testing.T) {
 		t.Fatalf("webhook enabled: %v", wh["enabled"])
 	}
 
-	// gitlab_token leaks in the all-users export (Node parity).
+	// No export contains a secret.
 	apps, _ := memberEntry["trackedApps"].([]any)
 	app, _ := apps[0].(map[string]any)
-	if app["gitlab_token"] != "glpat-secret" || app["has_update"] != true {
+	if _, leaked := app["gitlab_token"]; leaked || app["has_update"] != true {
 		t.Fatalf("app row: %v", app)
 	}
 
@@ -1190,6 +1221,7 @@ func TestCreateUserWithConfigKeepsPendingTokenOnFailure(t *testing.T) {
 					"username": "mallory", "password": "password123", "instanceAdmin": true,
 				},
 				"verificationToken": token,
+				"currentPassword":   "rootpass123",
 			}, adminToken)
 		return code
 	}
@@ -1207,7 +1239,7 @@ func TestCreateUserWithConfigKeepsPendingTokenOnFailure(t *testing.T) {
 		BEGIN SELECT RAISE(ABORT, 'forced insert failure'); END`); err != nil {
 		t.Fatalf("trigger: %v", err)
 	}
-	if code := grant("good-code"); code == http.StatusOK {
+	if code := grant("good-code"); code != http.StatusInternalServerError {
 		t.Fatalf("a failed user insert was reported as a successful grant")
 	}
 	stillStored("a failed user insert")

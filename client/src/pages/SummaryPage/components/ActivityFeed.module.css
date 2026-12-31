@@ -72,19 +72,19 @@
 .iconWrapper.success {
   background: rgba(16, 185, 129, 0.1);
   border-color: #10b981;
-  color: #10b981;
+  color: var(--text-success);
 }
 
 .iconWrapper.error {
   background: rgba(239, 68, 68, 0.1);
   border-color: #ef4444;
-  color: #ef4444;
+  color: var(--text-danger);
 }
 
 .iconWrapper.warning {
   background: rgba(245, 158, 11, 0.1);
   border-color: #f59e0b;
-  color: #f59e0b;
+  color: var(--text-warning);
 }
 
 .iconWrapper.batch {
@@ -117,15 +117,15 @@
 }
 
 .statusIcon.status-success {
-  color: #10b981;
+  color: var(--text-success);
 }
 
 .statusIcon.status-error {
-  color: #ef4444;
+  color: var(--text-danger);
 }
 
 .statusIcon.status-warning {
-  color: #f59e0b;
+  color: var(--text-warning);
 }
 
 .activityDescription {
@@ -138,7 +138,7 @@
 }
 
 .activityTime {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-tertiary);
 }
 

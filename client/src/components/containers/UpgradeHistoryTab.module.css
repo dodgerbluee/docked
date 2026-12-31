@@ -28,7 +28,7 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
-body.dark-mode .statCard:hover {
+:global(body.dark-mode) .statCard:hover {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
@@ -38,12 +38,12 @@ body.dark-mode .statCard:hover {
 }
 
 .statIconSuccess {
-  color: #10b981;
+  color: var(--text-success);
   flex-shrink: 0;
 }
 
 .statIconError {
-  color: #ef4444;
+  color: var(--text-danger);
   flex-shrink: 0;
 }
 
@@ -150,7 +150,7 @@ body.dark-mode .statCard:hover {
   color-scheme: light;
 }
 
-body.dark-mode .filterSelect {
+:global(body.dark-mode) .filterSelect {
   background-image: url("data:image/svg+xml,%3Csvg width='12' height='8' viewBox='0 0 12 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
@@ -167,20 +167,20 @@ body.dark-mode .filterSelect {
 }
 
 /* Dark mode - force dark options */
-body.dark-mode .filterSelect option {
+:global(body.dark-mode) .filterSelect option {
   background-color: #1a1a1a !important;
   color: #ffffff !important;
 }
 
 /* Webkit-specific (Chrome, Safari, Edge) */
 @supports (-webkit-appearance: none) {
-  body.dark-mode .filterSelect option {
+  :global(body.dark-mode) .filterSelect option {
     background: #1a1a1a;
     color: #ffffff;
   }
 
-  body.dark-mode .filterSelect option:checked,
-  body.dark-mode .filterSelect option:hover {
+  :global(body.dark-mode) .filterSelect option:checked,
+  :global(body.dark-mode) .filterSelect option:hover {
     background: linear-gradient(#1e88e5, #1e88e5);
     background-color: #1e88e5;
     color: #ffffff;
@@ -189,12 +189,12 @@ body.dark-mode .filterSelect option {
 
 /* Firefox-specific */
 @-moz-document url-prefix() {
-  body.dark-mode .filterSelect option {
+  :global(body.dark-mode) .filterSelect option {
     background-color: #1a1a1a;
     color: #ffffff;
   }
 
-  body.dark-mode .filterSelect option:checked {
+  :global(body.dark-mode) .filterSelect option:checked {
     background-color: #1e88e5;
   }
 }
@@ -204,7 +204,7 @@ body.dark-mode .filterSelect option {
   color: var(--text-primary);
 }
 
-body.dark-mode .filterSelect option {
+:global(body.dark-mode) .filterSelect option {
   background: #1e1e1e;
   color: var(--text-primary);
 }
@@ -274,7 +274,7 @@ body.dark-mode .filterSelect option {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
-body.dark-mode .historyCard:hover {
+:global(body.dark-mode) .historyCard:hover {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
@@ -297,12 +297,12 @@ body.dark-mode .historyCard:hover {
 }
 
 .successIcon {
-  color: #10b981;
+  color: var(--text-success);
   flex-shrink: 0;
 }
 
 .errorIcon {
-  color: #ef4444;
+  color: var(--text-danger);
   flex-shrink: 0;
 }
 
@@ -317,7 +317,7 @@ body.dark-mode .historyCard:hover {
   background: rgba(30, 144, 255, 0.1);
   color: var(--dodger-blue);
   border-radius: 12px;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 
@@ -349,7 +349,7 @@ body.dark-mode .historyCard:hover {
 }
 
 .imageLabel {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-tertiary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -397,11 +397,11 @@ body.dark-mode .historyCard:hover {
 }
 
 /* Dark mode specific overrides */
-body.dark-mode .instanceBadge {
+:global(body.dark-mode) .instanceBadge {
   background: rgba(30, 144, 255, 0.15);
 }
 
-body.dark-mode .imageVersion {
+:global(body.dark-mode) .imageVersion {
   color: var(--text-secondary);
   opacity: 0.9;
 }
@@ -430,5 +430,16 @@ body.dark-mode .imageVersion {
 
   .arrow {
     transform: rotate(90deg);
+  }
+}
+
+@media (max-width: 768px) {
+  .searchInput,
+  .filterSelect {
+    font-size: 1rem;
+  }
+
+  .sortButton {
+    min-height: var(--touch-target-min);
   }
 }

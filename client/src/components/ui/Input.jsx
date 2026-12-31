@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import PropTypes from "prop-types";
 import styles from "./Input.module.css";
 
@@ -23,7 +23,9 @@ const Input = React.memo(function Input({
   className = "",
   ...props
 }) {
-  const inputId = id || `input-${Math.random().toString(36).substr(2, 9)}`;
+  const generatedId = useId();
+  const inputId = id || generatedId;
+  const noteId = `${inputId}-note`;
 
   return (
     <div className={`${styles.formGroup} ${className}`}>
@@ -44,11 +46,21 @@ const Input = React.memo(function Input({
         autoComplete={autoComplete}
         minLength={minLength}
         maxLength={maxLength}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || helperText ? noteId : undefined}
         className={`${styles.input} ${error ? styles.inputError : ""}`}
         {...props}
       />
-      {error && <div className={styles.errorMessage}>{error}</div>}
-      {helperText && !error && <small className={styles.helperText}>{helperText}</small>}
+      {error && (
+        <div id={noteId} className={styles.errorMessage}>
+          {error}
+        </div>
+      )}
+      {helperText && !error && (
+        <small id={noteId} className={styles.helperText}>
+          {helperText}
+        </small>
+      )}
     </div>
   );
 });
@@ -63,7 +75,7 @@ Input.propTypes = {
   required: PropTypes.bool,
   disabled: PropTypes.bool,
   error: PropTypes.string,
-  helperText: PropTypes.string,
+  helperText: PropTypes.node,
   autoComplete: PropTypes.string,
   minLength: PropTypes.number,
   maxLength: PropTypes.number,

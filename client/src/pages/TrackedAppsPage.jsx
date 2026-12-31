@@ -245,11 +245,8 @@ function TrackedAppsPage({
         title={confirmDialog.title}
         message={confirmDialog.message}
         variant={confirmDialog.variant || "danger"}
-        onConfirm={() => {
-          if (confirmDialog.onConfirm) {
-            confirmDialog.onConfirm();
-          }
-        }}
+        confirmText={confirmDialog.confirmText}
+        onConfirm={() => confirmDialog.onConfirm?.()}
         onClose={() => {
           if (confirmDialog.onClose) {
             confirmDialog.onClose();

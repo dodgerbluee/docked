@@ -195,16 +195,18 @@ type CreateRunnerInput struct {
 }
 
 type CreateSSOProviderInput struct {
-	Name         string  `json:"name"`
-	DisplayName  string  `json:"displayName"`
-	ProviderType string  `json:"providerType"`
-	ClientID     string  `json:"clientId"`
-	ClientSecret string  `json:"clientSecret"`
-	IssuerURL    string  `json:"issuerUrl"`
-	Scopes       *string `json:"scopes,omitempty"`
-	AutoRegister *bool   `json:"autoRegister,omitempty"`
-	DefaultRole  *string `json:"defaultRole,omitempty"`
-	Enabled      *bool   `json:"enabled,omitempty"`
+	Name            string  `json:"name"`
+	DisplayName     string  `json:"displayName"`
+	ProviderType    string  `json:"providerType"`
+	ClientID        string  `json:"clientId"`
+	ClientSecret    string  `json:"clientSecret"`
+	IssuerURL       string  `json:"issuerUrl"`
+	SameProvider    *bool   `json:"sameProvider,omitempty"`
+	Scopes          *string `json:"scopes,omitempty"`
+	AutoRegister    *bool   `json:"autoRegister,omitempty"`
+	DefaultRole     *string `json:"defaultRole,omitempty"`
+	Enabled         *bool   `json:"enabled,omitempty"`
+	CurrentPassword *string `json:"currentPassword,omitempty"`
 }
 
 type CreateTrackedAppInput struct {
@@ -216,6 +218,16 @@ type CreateTrackedAppInput struct {
 	GitlabToken       *string              `json:"gitlabToken,omitempty"`
 	CurrentVersion    *string              `json:"currentVersion,omitempty"`
 	RepositoryTokenID *string              `json:"repositoryTokenId,omitempty"`
+}
+
+type CreateUserInput struct {
+	Username        string  `json:"username"`
+	Name            *string `json:"name,omitempty"`
+	Email           *string `json:"email,omitempty"`
+	Password        string  `json:"password"`
+	Role            *Role   `json:"role,omitempty"`
+	InstanceAdmin   *bool   `json:"instanceAdmin,omitempty"`
+	CurrentPassword *string `json:"currentPassword,omitempty"`
 }
 
 type DeleteImageInput struct {
@@ -608,7 +620,8 @@ type SSOProviderTestResult struct {
 }
 
 type SSOSettings struct {
-	AllowLocalLogin bool `json:"allowLocalLogin"`
+	AllowLocalLogin   bool `json:"allowLocalLogin"`
+	AllowRegistration bool `json:"allowRegistration"`
 }
 
 type StackGroup struct {
@@ -749,6 +762,13 @@ type UpdatePasswordInput struct {
 	NewPassword     string `json:"newPassword"`
 }
 
+type UpdateProfileInput struct {
+	Username        *string `json:"username,omitempty"`
+	Name            *string `json:"name,omitempty"`
+	Email           *string `json:"email,omitempty"`
+	CurrentPassword *string `json:"currentPassword,omitempty"`
+}
+
 type UpdateRegistryCredentialsInput struct {
 	Registry Registry `json:"registry"`
 	Username string   `json:"username"`
@@ -763,15 +783,17 @@ type UpdateRunnerInput struct {
 }
 
 type UpdateSSOProviderInput struct {
-	DisplayName  *string `json:"displayName,omitempty"`
-	ProviderType *string `json:"providerType,omitempty"`
-	ClientID     *string `json:"clientId,omitempty"`
-	ClientSecret *string `json:"clientSecret,omitempty"`
-	IssuerURL    *string `json:"issuerUrl,omitempty"`
-	Scopes       *string `json:"scopes,omitempty"`
-	AutoRegister *bool   `json:"autoRegister,omitempty"`
-	DefaultRole  *string `json:"defaultRole,omitempty"`
-	Enabled      *bool   `json:"enabled,omitempty"`
+	DisplayName     *string `json:"displayName,omitempty"`
+	ProviderType    *string `json:"providerType,omitempty"`
+	ClientID        *string `json:"clientId,omitempty"`
+	ClientSecret    *string `json:"clientSecret,omitempty"`
+	IssuerURL       *string `json:"issuerUrl,omitempty"`
+	SameProvider    *bool   `json:"sameProvider,omitempty"`
+	Scopes          *string `json:"scopes,omitempty"`
+	AutoRegister    *bool   `json:"autoRegister,omitempty"`
+	DefaultRole     *string `json:"defaultRole,omitempty"`
+	Enabled         *bool   `json:"enabled,omitempty"`
+	CurrentPassword *string `json:"currentPassword,omitempty"`
 }
 
 type UpdateTrackedAppInput struct {
@@ -784,6 +806,17 @@ type UpdateTrackedAppInput struct {
 	CurrentVersion    *string               `json:"currentVersion,omitempty"`
 	IsUpgrade         *bool                 `json:"isUpgrade,omitempty"`
 	RepositoryTokenID *string               `json:"repositoryTokenId,omitempty"`
+}
+
+type UpdateUserInput struct {
+	Username        *string `json:"username,omitempty"`
+	Name            *string `json:"name,omitempty"`
+	Email           *string `json:"email,omitempty"`
+	Password        *string `json:"password,omitempty"`
+	Role            *Role   `json:"role,omitempty"`
+	InstanceAdmin   *bool   `json:"instanceAdmin,omitempty"`
+	Disabled        *bool   `json:"disabled,omitempty"`
+	CurrentPassword *string `json:"currentPassword,omitempty"`
 }
 
 type UpdateUserPreferencesInput struct {
@@ -887,8 +920,12 @@ type User struct {
 	ID               string                   `json:"id"`
 	Username         string                   `json:"username"`
 	Role             Role                     `json:"role"`
+	Name             *string                  `json:"name,omitempty"`
 	PasswordChanged  bool                     `json:"passwordChanged"`
 	InstanceAdmin    bool                     `json:"instanceAdmin"`
+	Disabled         bool                     `json:"disabled"`
+	HasPassword      bool                     `json:"hasPassword"`
+	SsoProvider      *string                  `json:"ssoProvider,omitempty"`
 	Email            *string                  `json:"email,omitempty"`
 	LastLogin        *time.Time               `json:"lastLogin,omitempty"`
 	CreatedAt        time.Time                `json:"createdAt"`
