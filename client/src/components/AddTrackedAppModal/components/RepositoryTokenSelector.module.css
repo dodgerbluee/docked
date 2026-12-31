@@ -43,7 +43,7 @@
   color: var(--text-primary);
 }
 
-body.dark-mode .optionIcon {
+:global(body.dark-mode) .optionIcon {
   color: #ffffff;
 }
 

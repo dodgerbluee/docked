@@ -38,20 +38,19 @@ const RunCard = React.memo(function RunCard({ run, isSelected, onClick }) {
   const hasDetails = run.containers_checked !== null;
 
   return (
-    <div
-      className={`${styles.runCard} ${isSelected ? styles.selected : ""}`}
-      onClick={handleClick}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          handleClick(e);
-        }
-      }}
-    >
+    <div className={`${styles.runCard} ${isSelected ? styles.selected : ""}`} onClick={handleClick}>
       <div className={styles.header}>
-        <span className={styles.runId}>Run #{run.id}</span>
+        <button
+          type="button"
+          className={`card-name ${styles.runId}`}
+          aria-pressed={isSelected}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleClick(e);
+          }}
+        >
+          Run #{run.id}
+        </button>
         <div className={styles.badges}>
           <JobTypeBadge jobType={run.job_type} />
           {Number(run.is_manual) === 1 && <ManualBadge />}

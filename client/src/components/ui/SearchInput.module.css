@@ -48,7 +48,7 @@
   background: var(--bg-tertiary);
 }
 
-body.dark-mode .searchInput:focus {
+:global(body.dark-mode) .searchInput:focus {
   border-color: var(--dodger-blue-light);
   box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.2);
 }
@@ -81,7 +81,7 @@ body.dark-mode .searchInput:focus {
   cursor: not-allowed;
 }
 
-body.dark-mode .clearButton:hover:not(:disabled) {
+:global(body.dark-mode) .clearButton:hover:not(:disabled) {
   background: var(--bg-tertiary);
   color: var(--text-primary);
 }

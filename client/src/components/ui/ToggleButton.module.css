@@ -5,6 +5,7 @@
 }
 
 .toggleOption {
+  min-height: var(--touch-target-min);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -38,8 +39,8 @@
   justify-content: center;
 }
 
-body.dark-mode .toggleOption.active {
+:global(body.dark-mode) .toggleOption.active {
   background: rgba(30, 136, 229, 0.2);
   border-color: var(--dodger-blue-light);
-  color: var(--dodger-blue-light);
+  color: #7cc0fb;
 }

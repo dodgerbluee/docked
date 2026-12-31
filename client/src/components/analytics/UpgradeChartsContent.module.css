@@ -35,7 +35,7 @@
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .statItem:hover {
+:global(body.dark-mode) .statItem:hover {
   box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
 }
 
@@ -93,7 +93,7 @@ body.dark-mode .statItem:hover {
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .chartCard:hover {
+:global(body.dark-mode) .chartCard:hover {
   box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4);
 }
 
@@ -112,7 +112,7 @@ body.dark-mode .chartCard:hover {
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .chartCardWide:hover {
+:global(body.dark-mode) .chartCardWide:hover {
   box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4);
 }
 
@@ -138,7 +138,7 @@ body.dark-mode .chartCardWide:hover {
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .funFactsCard:hover {
+:global(body.dark-mode) .funFactsCard:hover {
   box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4);
 }
 
@@ -179,7 +179,7 @@ body.dark-mode .funFactsCard:hover {
   box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
 }
 
-body.dark-mode .tooltip {
+:global(body.dark-mode) .tooltip {
   background: #1a1a1a;
   box-shadow: 0 8px 16px rgba(0, 0, 0, 0.5);
 }

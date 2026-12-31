@@ -65,7 +65,7 @@
   accent-color: var(--dodger-blue);
 }
 
-body.dark-mode .cropOverlay {
+:global(body.dark-mode) .cropOverlay {
   border-color: var(--dodger-blue-light);
 }
 

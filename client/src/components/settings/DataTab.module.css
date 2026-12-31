@@ -276,7 +276,7 @@
   border: 1px solid var(--border-color);
 }
 
-body.dark-mode .content {
+:global(body.dark-mode) .content {
   background: var(--bg-primary);
 }
 

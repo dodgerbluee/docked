@@ -64,11 +64,11 @@
   color: var(--dodger-blue);
 }
 
-body.dark-mode .editButton:hover {
+:global(body.dark-mode) .editButton:hover {
   border-color: var(--dodger-blue-light);
 }
 
-body.dark-mode .editButton:hover .editButtonIcon {
+:global(body.dark-mode) .editButton:hover .editButtonIcon {
   color: var(--dodger-blue-light);
 }
 
@@ -152,12 +152,12 @@ body.dark-mode .editButton:hover .editButtonIcon {
   background: rgba(245, 158, 11, 0.12);
 }
 
-body.dark-mode .statusEnabled {
+:global(body.dark-mode) .statusEnabled {
   background: rgba(34, 197, 94, 0.18);
 }
 
-body.dark-mode .statusScheduled,
-body.dark-mode .statusDryRun {
+:global(body.dark-mode) .statusScheduled,
+:global(body.dark-mode) .statusDryRun {
   background: rgba(245, 158, 11, 0.18);
   color: var(--text-warning);
 }
@@ -222,11 +222,11 @@ body.dark-mode .statusDryRun {
   border-color: var(--dodger-red);
 }
 
-body.dark-mode .criteriaCard:hover {
+:global(body.dark-mode) .criteriaCard:hover {
   border-color: var(--dodger-blue-light, var(--dodger-blue));
 }
 
-body.dark-mode .criteriaCardExclude:hover {
+:global(body.dark-mode) .criteriaCardExclude:hover {
   border-color: var(--dodger-red);
 }
 
@@ -368,7 +368,7 @@ body.dark-mode .criteriaCardExclude:hover {
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .containerCard:hover {
+:global(body.dark-mode) .containerCard:hover {
   border-color: var(--dodger-blue-light, var(--dodger-blue));
 }
 
@@ -382,7 +382,7 @@ body.dark-mode .containerCard:hover {
   border-color: var(--dodger-red);
 }
 
-body.dark-mode .containerCardExcluded:hover {
+:global(body.dark-mode) .containerCardExcluded:hover {
   border-color: var(--dodger-red);
 }
 
@@ -407,7 +407,7 @@ body.dark-mode .containerCardExcluded:hover {
   flex-shrink: 0;
 }
 
-body.dark-mode .exclusionBadge {
+:global(body.dark-mode) .exclusionBadge {
   background: rgba(239, 62, 66, 0.18);
 }
 
@@ -564,8 +564,8 @@ body.dark-mode .exclusionBadge {
   color: var(--text-warning);
 }
 
-body.dark-mode .counterSkipped .counterNumber,
-body.dark-mode .counterDryRun .counterNumber {
+:global(body.dark-mode) .counterSkipped .counterNumber,
+:global(body.dark-mode) .counterDryRun .counterNumber {
   color: var(--text-warning);
 }
 
@@ -686,11 +686,11 @@ body.dark-mode .counterDryRun .counterNumber {
   color: var(--text-danger);
 }
 
-body.dark-mode .countSuccess {
+:global(body.dark-mode) .countSuccess {
   background: rgba(34, 197, 94, 0.18);
 }
 
-body.dark-mode .countFailed {
+:global(body.dark-mode) .countFailed {
   background: rgba(239, 62, 66, 0.18);
 }
 
@@ -740,7 +740,7 @@ body.dark-mode .countFailed {
   background: rgba(30, 144, 255, 0.08);
 }
 
-body.dark-mode .backButton:hover {
+:global(body.dark-mode) .backButton:hover {
   background: rgba(30, 144, 255, 0.12);
 }
 

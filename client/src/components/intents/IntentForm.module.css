@@ -89,7 +89,7 @@
   color: var(--dodger-blue);
 }
 
-body.dark-mode .matchTypeActive {
+:global(body.dark-mode) .matchTypeActive {
   background: rgba(30, 136, 229, 0.15);
   color: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
@@ -129,7 +129,7 @@ body.dark-mode .matchTypeActive {
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .tagInput:focus {
+:global(body.dark-mode) .tagInput:focus {
   border-color: var(--dodger-blue-light);
 }
 
@@ -175,7 +175,7 @@ body.dark-mode .tagInput:focus {
   overflow-y: auto;
 }
 
-body.dark-mode .dropdown {
+:global(body.dark-mode) .dropdown {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 
@@ -235,7 +235,7 @@ body.dark-mode .dropdown {
   width: fit-content;
 }
 
-body.dark-mode .tag {
+:global(body.dark-mode) .tag {
   background: rgba(30, 136, 229, 0.15);
   border-color: var(--dodger-blue-light);
   color: var(--dodger-blue-light);
@@ -288,11 +288,11 @@ body.dark-mode .tag {
   color: var(--text-danger);
 }
 
-body.dark-mode .tagRemove {
+:global(body.dark-mode) .tagRemove {
   color: var(--dodger-blue-light);
 }
 
-body.dark-mode .tagRemove:hover {
+:global(body.dark-mode) .tagRemove:hover {
   background: rgba(239, 62, 66, 0.2);
   color: var(--text-danger);
 }
@@ -333,7 +333,7 @@ body.dark-mode .tagRemove:hover {
   color: var(--dodger-blue);
 }
 
-body.dark-mode .scheduleTypeActive {
+:global(body.dark-mode) .scheduleTypeActive {
   background: rgba(30, 136, 229, 0.15);
   color: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
@@ -368,7 +368,7 @@ body.dark-mode .scheduleTypeActive {
   color: var(--text-danger) !important;
 }
 
-body.dark-mode .cronDescription {
+:global(body.dark-mode) .cronDescription {
   color: var(--dodger-blue-light);
 }
 
@@ -408,12 +408,12 @@ body.dark-mode .cronDescription {
   background: rgba(30, 144, 255, 0.08);
 }
 
-body.dark-mode .presetButton:hover {
+:global(body.dark-mode) .presetButton:hover {
   border-color: var(--dodger-blue-light);
   color: var(--dodger-blue-light);
 }
 
-body.dark-mode .presetButtonActive {
+:global(body.dark-mode) .presetButtonActive {
   border-color: var(--dodger-blue-light);
   color: var(--dodger-blue-light);
   background: rgba(30, 136, 229, 0.12);
@@ -508,7 +508,7 @@ body.dark-mode .presetButtonActive {
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .toggleCheckbox:checked + .toggleTrack {
+:global(body.dark-mode) .toggleCheckbox:checked + .toggleTrack {
   background: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
 }

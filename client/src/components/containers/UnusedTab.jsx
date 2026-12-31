@@ -143,19 +143,6 @@ const UnusedTab = React.memo(function UnusedTab({
                       handleDeleteClick(image);
                     }
                   }}
-                  // The card is the entry point to the delete confirmation, so
-                  // it has to be reachable and operable without a pointer.
-                  role={deletingImages ? undefined : "button"}
-                  tabIndex={deletingImages ? -1 : 0}
-                  aria-label={`Delete unused image ${getDisplayName(image)}`}
-                  onKeyDown={(e) => {
-                    if (e.target !== e.currentTarget) return;
-                    if (deletingImages) return;
-                    if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
-                      e.preventDefault();
-                      handleDeleteClick(image);
-                    }
-                  }}
                 >
                   <div className={styles.cardHeader}>
                     <div className={styles.headerLeft}>
@@ -164,6 +151,7 @@ const UnusedTab = React.memo(function UnusedTab({
                     <label className={styles.checkbox} onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
+                        aria-label={`Select ${getDisplayName(image)}`}
                         checked={selectedImages.has(getImageKey(image))}
                         onChange={(e) => {
                           e.stopPropagation();
@@ -196,29 +184,19 @@ const UnusedTab = React.memo(function UnusedTab({
                               {image.sourceName}
                             </span>
                           )}
-                          <span
-                            className={`${styles.deleteIcon} ${deletingImages ? styles.disabled : ""}`}
-                            title={deletingImages ? "Deleting…" : "Delete image"}
-                            aria-label={deletingImages ? "Deleting…" : "Delete image"}
-                            role="button"
-                            tabIndex={deletingImages ? -1 : 0}
-                            onKeyDown={(e) => {
-                              if (e.target !== e.currentTarget) return;
-                              if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                if (!deletingImages) handleDeleteClick(image);
-                              }
-                            }}
+                          <button
+                            type="button"
+                            className={styles.deleteIcon}
+                            title="Delete image"
+                            aria-label={`Delete ${getDisplayName(image)}`}
+                            disabled={deletingImages}
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (!deletingImages) {
-                                handleDeleteClick(image);
-                              }
+                              handleDeleteClick(image);
                             }}
                           >
-                            <Trash2 size={14} />
-                          </span>
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
                         </>
                       )}
                     </div>

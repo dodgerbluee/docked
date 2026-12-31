@@ -6,7 +6,7 @@
   background-color: var(--bg-secondary);
 }
 
-body.dark-mode .tableRow:hover {
+:global(body.dark-mode) .tableRow:hover {
   background-color: var(--bg-tertiary);
 }
 

@@ -189,7 +189,7 @@
 
 .digestBoxUpdated {
   border-color: rgba(16, 185, 129, 0.4);
-  background: rgba(16, 185, 129, 0.05);
+  background: var(--bg-primary);
   box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
 }
 

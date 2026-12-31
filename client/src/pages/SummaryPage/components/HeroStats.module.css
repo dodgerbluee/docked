@@ -65,18 +65,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: currentColor;
-  color: var(--bg-primary);
-  opacity: 0.15;
-}
-
-.heroCard:hover .cardIcon {
-  opacity: 0.25;
+  background: color-mix(in srgb, currentColor 14%, transparent);
 }
 
 .cardIcon svg {
   color: currentColor;
-  filter: brightness(8);
 }
 
 .cardContent {
@@ -182,6 +175,7 @@
 
   .cardLabel {
     font-size: 0.8125rem;
+    letter-spacing: 0;
   }
 
   .cardSubtext {

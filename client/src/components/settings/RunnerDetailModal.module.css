@@ -51,7 +51,7 @@
   border-bottom-color: var(--dodger-blue);
 }
 
-body.dark-mode .tabActive {
+:global(body.dark-mode) .tabActive {
   color: var(--dodger-blue-light);
   border-bottom-color: var(--dodger-blue-light);
 }
@@ -109,7 +109,7 @@ body.dark-mode .tabActive {
   color: var(--text-success);
 }
 
-body.dark-mode .statusOnline {
+:global(body.dark-mode) .statusOnline {
   background: rgba(34, 197, 94, 0.18);
 }
 
@@ -118,7 +118,7 @@ body.dark-mode .statusOnline {
   color: var(--text-danger);
 }
 
-body.dark-mode .statusOffline {
+:global(body.dark-mode) .statusOffline {
   background: rgba(239, 68, 68, 0.16);
 }
 
@@ -169,7 +169,7 @@ body.dark-mode .statusOffline {
   color: var(--text-success);
 }
 
-body.dark-mode .dockerConnected {
+:global(body.dark-mode) .dockerConnected {
   background: rgba(34, 197, 94, 0.18);
 }
 
@@ -178,7 +178,7 @@ body.dark-mode .dockerConnected {
   color: var(--text-danger);
 }
 
-body.dark-mode .dockerUnavailable {
+:global(body.dark-mode) .dockerUnavailable {
   background: rgba(239, 68, 68, 0.16);
 }
 
@@ -272,13 +272,13 @@ body.dark-mode .dockerUnavailable {
   cursor: not-allowed;
 }
 
-body.dark-mode .checkUpdatesBtn {
+:global(body.dark-mode) .checkUpdatesBtn {
   background: rgba(30, 136, 229, 0.12);
   border-color: rgba(30, 136, 229, 0.3);
   color: var(--dodger-blue-light);
 }
 
-body.dark-mode .checkUpdatesBtn:hover:not(:disabled) {
+:global(body.dark-mode) .checkUpdatesBtn:hover:not(:disabled) {
   background: rgba(30, 136, 229, 0.22);
   border-color: var(--dodger-blue-light);
 }

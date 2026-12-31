@@ -23,8 +23,8 @@
   box-shadow: 0 4px 12px var(--shadow);
 }
 
-body.dark-mode .runCard:hover,
-body.dark-mode .runCard.selected {
+:global(body.dark-mode) .runCard:hover,
+:global(body.dark-mode) .runCard.selected {
   border-color: var(--dodger-blue-light);
 }
 

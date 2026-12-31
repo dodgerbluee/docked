@@ -88,7 +88,7 @@
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .sourceCard:hover {
+:global(body.dark-mode) .sourceCard:hover {
   border-color: var(--dodger-blue-light);
 }
 
@@ -111,7 +111,7 @@ body.dark-mode .sourceCard:hover {
   color: var(--text-success);
 }
 
-body.dark-mode .typeBadgeRunner {
+:global(body.dark-mode) .typeBadgeRunner {
   background: rgba(34, 197, 94, 0.18);
   color: var(--text-success);
 }
@@ -137,7 +137,7 @@ body.dark-mode .typeBadgeRunner {
   margin-top: 2px;
 }
 
-body.dark-mode .runnerIcon {
+:global(body.dark-mode) .runnerIcon {
   color: var(--dodger-blue-light);
 }
 
