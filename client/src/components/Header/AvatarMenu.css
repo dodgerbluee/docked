@@ -11,8 +11,6 @@
   min-width: var(--touch-target-min);
   min-height: var(--touch-target-min);
   max-width: 240px;
-  /* Its padding and border, so the text ends where the page does */
-  margin-right: -13px;
   padding: 4px 12px 4px 4px;
   border: 1px solid transparent;
   border-radius: 999px;
@@ -139,7 +137,6 @@
 
 @media (max-width: 768px) {
   .avatar-button {
-    margin-right: -3px;
     padding: 2px;
   }
 
