@@ -12,7 +12,7 @@
 
 .homepage-container {
   width: 100%;
-  max-width: 1500px;
+  max-width: var(--page-width);
   margin-inline: auto;
   padding: 20px;
   background: var(--bg-primary);

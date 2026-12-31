@@ -1,7 +1,5 @@
 .container {
-  padding: 24px;
-  max-width: 1400px;
-  margin: 0 auto;
+  padding: 24px 0;
 }
 
 .statsBar {
@@ -447,7 +445,7 @@
 
 @media (max-width: 768px) {
   .container {
-    padding: 16px;
+    padding: 16px 0;
   }
 
   .statsBar {
