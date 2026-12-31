@@ -73,7 +73,7 @@ To upgrade, run `docker compose pull && docker compose up -d`. A version that ch
 
 To go back, stop the app, replace `users.db` with the copy, delete `users.db-wal` and `users.db-shm`, and start the earlier version. An earlier version cannot read a database that a newer one has changed.
 
-The account menu shows the running version and links to the [releases](https://github.com/dodgerbluee/docked/releases).
+The account menu shows the running version, linked to the [releases](https://github.com/dodgerbluee/docked/releases), and links to the repository.
 
 ### Failed sign-ins
 
