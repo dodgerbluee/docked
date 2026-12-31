@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -154,4 +155,75 @@ func HasSealedSecrets(ctx context.Context, database *sql.DB) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// CountUnreadableSecrets reports how many saved credentials the current key
+// cannot decrypt, of how many encrypted ones.
+func CountUnreadableSecrets(ctx context.Context, database *sql.DB) (unreadable, total int, err error) {
+	for _, c := range secretColumns {
+		rows, err := database.QueryContext(ctx, fmt.Sprintf(
+			"SELECT %[1]s FROM %[2]s WHERE %[1]s LIKE 'enc:v1:%%'", c.column, c.table))
+		if err != nil {
+			if isNoSuchTable(err) {
+				continue
+			}
+			return 0, 0, fmt.Errorf("read %s: %w", c.table, err)
+		}
+		for rows.Next() {
+			var raw string
+			if err := rows.Scan(&raw); err != nil {
+				rows.Close()
+				return 0, 0, fmt.Errorf("read %s: %w", c.table, err)
+			}
+			total++
+			if _, err := secret.Open(raw); err != nil {
+				unreadable++
+			}
+		}
+		err = errors.Join(rows.Err(), rows.Close())
+		if err != nil {
+			return 0, 0, fmt.Errorf("read %s: %w", c.table, err)
+		}
+	}
+	return unreadable, total, nil
+}
+
+// scrubbedSetting records that the database file was rewritten after its
+// credentials were encrypted.
+const scrubbedSetting = "secrets_scrubbed"
+
+// ScrubSecrets rewrites the database file once, so the plain text that was in it
+// before the credentials were encrypted is gone from unused pages and from the
+// write-ahead log. again repeats it after new plain text was encrypted.
+func ScrubSecrets(ctx context.Context, database *sql.DB, again bool) error {
+	if !secret.Enabled() {
+		return nil
+	}
+	if done, err := GetSystemSetting(ctx, database, scrubbedSetting); err != nil {
+		return err
+	} else if done != nil && *done == "true" && !again {
+		return nil
+	}
+	// Until this has worked, the next start tries again.
+	if err := SetSystemSetting(ctx, database, scrubbedSetting, "false"); err != nil {
+		return err
+	}
+	if _, err := database.ExecContext(ctx, "VACUUM"); err != nil {
+		return fmt.Errorf("rewrite the database: %w", err)
+	}
+	if err := emptyLog(ctx, database); err != nil {
+		return err
+	}
+	return SetSystemSetting(ctx, database, scrubbedSetting, "true")
+}
+
+func emptyLog(ctx context.Context, database *sql.DB) error {
+	var busy, frames, moved int
+	if err := database.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &frames, &moved); err != nil {
+		return fmt.Errorf("empty the write-ahead log: %w", err)
+	}
+	if busy != 0 {
+		return errors.New("empty the write-ahead log: the database is in use")
+	}
+	return nil
 }

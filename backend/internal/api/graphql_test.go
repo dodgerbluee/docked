@@ -45,9 +45,13 @@ CREATE TABLE users (
   instance_admin INTEGER DEFAULT 0,
   verification_token TEXT,
   last_login DATETIME,
-  oauth_provider TEXT, oauth_provider_id TEXT, token_version INTEGER NOT NULL DEFAULT 0, name TEXT, disabled INTEGER NOT NULL DEFAULT 0,
+  oauth_provider TEXT, oauth_provider_id TEXT, oauth_issuer TEXT, token_version INTEGER NOT NULL DEFAULT 0, name TEXT, disabled INTEGER NOT NULL DEFAULT 0,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE known_addresses (
+  user_id INTEGER NOT NULL, address_hash TEXT NOT NULL,
+  last_used DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (user_id, address_hash)
 );
 CREATE TABLE settings (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -360,6 +364,7 @@ func newTestEnvCfg(t *testing.T, seed bool, oauthCfg config.OAuthConfig) *testEn
 		t.Fatalf("apply fixture ddl: %v", err)
 	}
 	auth.SetSecret(testSecret)
+	auth.ResetLimits()
 
 	env := &testEnv{database: database}
 	ctx := context.Background()
@@ -377,7 +382,7 @@ func newTestEnvCfg(t *testing.T, seed bool, oauthCfg config.OAuthConfig) *testEn
 	}
 
 	cfg := &config.Config{JWTSecret: testSecret, DBPath: dbPath, Addr: ":0",
-		TrustedProxies: config.DefaultTrustedProxies(), OAuth: oauthCfg}
+		LikelyProxies: config.PrivateNetworks(), OAuth: oauthCfg}
 	hub := events.NewHub()
 	env.ts = httptest.NewServer(NewServer(cfg, database, hub, imagesync.NewService(database, hub), nil).Handler)
 	t.Cleanup(func() {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,7 +56,7 @@ func TestPrepareDatabaseBacksUpThenEncrypts(t *testing.T) {
 		`INSERT INTO discord_webhooks (user_id, webhook_url) VALUES (1, 'https://discord.example.com/plain-hook')`,
 		`INSERT INTO oauth_providers (name, display_name, provider_type, client_id, client_secret, issuer_url) VALUES ('idp', 'IdP', 'generic_oidc', 'id', 'plain-secret', 'https://idp.example.com')`,
 		`ALTER TABLE users DROP COLUMN disabled`,
-		`DELETE FROM schema_migrations WHERE version = 20`,
+		`DELETE FROM schema_migrations WHERE version >= 20`,
 	} {
 		if _, err := database.Exec(stmt); err != nil {
 			t.Fatalf("%s: %v", stmt, err)
@@ -142,10 +143,108 @@ func TestResetPasswordCommand(t *testing.T) {
 		t.Fatalf("reset: %d %s", code, out)
 	}
 	u, err := db.GetUserByID(ctx, database, id)
-	if err != nil || !auth.CheckPassword(u.PasswordHash.String, "a brand new password") || u.TokenVersion != 1 {
+	if ok, cerr := auth.CheckPassword(u.PasswordHash.String, "a brand new password"); err != nil || cerr != nil || !ok || u.TokenVersion != 1 {
 		t.Fatalf("account after reset = %+v, %v", u, err)
 	}
 	if code, _ := run("", "bogus"); code != 2 {
 		t.Fatalf("unknown command exit code = %d", code)
+	}
+}
+
+// Old values must be gone from the files themselves, not only from the tables.
+func TestCredentialsAreGoneFromTheFiles(t *testing.T) {
+	t.Cleanup(secret.Reset)
+	t.Setenv(secret.KeyEnv, "")
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "users.db")
+	database := openAt(t, path)
+	if err := prepareDatabase(ctx, database, path); err != nil {
+		t.Fatal(err)
+	}
+	canaries := func() (found []string) {
+		for _, f := range []string{path, path + "-wal", path + "-shm"} {
+			raw, _ := os.ReadFile(f)
+			if bytes.Contains(raw, []byte("CANARY")) {
+				found = append(found, filepath.Base(f))
+			}
+		}
+		return found
+	}
+	seed := func() {
+		t.Helper()
+		for i := range 200 {
+			if _, err := database.Exec(`INSERT INTO runners (user_id, name, url, api_key) VALUES (1, ?, 'http://runner.example.com', ?)`,
+				i, "CANARY-"+strings.Repeat("k", 100)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := database.Exec("DELETE FROM runners WHERE id % 2 = 0"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	seed()
+	if len(canaries()) == 0 {
+		t.Fatal("the test does not see plain text")
+	}
+	if err := prepareDatabase(ctx, database, path); err != nil {
+		t.Fatal(err)
+	}
+	if got := canaries(); got != nil {
+		t.Fatalf("while running, plain text is in %v", got)
+	}
+
+	// Sealed by a build that did not clean up: the rows are fine, the file is not.
+	seed()
+	if _, err := db.EncryptSecrets(ctx, database, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(canaries()) == 0 {
+		t.Fatal("the test does not see traces")
+	}
+	if _, err := database.Exec("DELETE FROM settings WHERE key = 'secrets_scrubbed'"); err != nil {
+		t.Fatal(err)
+	}
+	if err := prepareDatabase(ctx, database, path); err != nil {
+		t.Fatal(err)
+	}
+	if got := canaries(); got != nil {
+		t.Fatalf("after cleaning a sealed database, plain text is in %v", got)
+	}
+	database.Close()
+	if got := canaries(); got != nil {
+		t.Fatalf("after a stop, plain text is in %v", got)
+	}
+}
+
+func TestAWrongKeyIsReported(t *testing.T) {
+	t.Cleanup(secret.Reset)
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "users.db")
+	database := openAt(t, path)
+	var logged bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	t.Setenv(secret.KeyEnv, "the right key")
+	if err := prepareDatabase(ctx, database, path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.Exec(`INSERT INTO runners (user_id, name, url, api_key) VALUES (1, 'shed', 'http://runner.example.com', 'plain')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := prepareDatabase(ctx, database, path); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(logged.String(), "is not the one") {
+		t.Fatal("the right key is reported as wrong")
+	}
+	t.Setenv(secret.KeyEnv, "another key")
+	if err := prepareDatabase(ctx, database, path); err != nil {
+		t.Fatalf("a wrong key must not stop the server: %v", err)
+	}
+	if !strings.Contains(logged.String(), "is not the one") || !strings.Contains(logged.String(), `"unreadable":1`) {
+		t.Fatalf("log = %s", logged.String())
 	}
 }

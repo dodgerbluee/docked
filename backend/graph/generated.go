@@ -5962,6 +5962,10 @@ input UpdateSSOProviderInput {
   clientId: String
   clientSecret: String
   issuerUrl: String
+  # Needed with a new issuerUrl once accounts are connected. true: the same
+  # provider has a new address and they stay connected. false: it is a different
+  # provider and they have to connect again.
+  sameProvider: Boolean
   scopes: String
   autoRegister: Boolean
   defaultRole: String
@@ -28737,7 +28741,7 @@ func (ec *executionContext) unmarshalInputUpdateSSOProviderInput(ctx context.Con
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"displayName", "providerType", "clientId", "clientSecret", "issuerUrl", "scopes", "autoRegister", "defaultRole", "enabled"}
+	fieldsInOrder := [...]string{"displayName", "providerType", "clientId", "clientSecret", "issuerUrl", "sameProvider", "scopes", "autoRegister", "defaultRole", "enabled"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -28779,6 +28783,13 @@ func (ec *executionContext) unmarshalInputUpdateSSOProviderInput(ctx context.Con
 				return it, err
 			}
 			it.IssuerURL = data
+		case "sameProvider":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("sameProvider"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.SameProvider = data
 		case "scopes":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("scopes"))
 			data, err := ec.unmarshalOString2ᚖstring(ctx, v)

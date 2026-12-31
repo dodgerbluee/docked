@@ -1,6 +1,7 @@
 package graph
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 	"testing"
@@ -39,6 +40,16 @@ func TestIsValidEmailFormat(t *testing.T) {
 	for _, e := range invalid {
 		if isValidEmailFormat(e) {
 			t.Errorf("isValidEmailFormat(%q) = true, want false", e)
+		}
+	}
+}
+
+// The codes are read from a JSON log, where these would show as \u0026.
+func TestCodesCanBeCopiedFromTheLog(t *testing.T) {
+	for _, alphabet := range []string{registrationCodeAlphabet, instanceAdminTokenAlphabet} {
+		logged, _ := json.Marshal(alphabet)
+		if string(logged) != `"`+alphabet+`"` {
+			t.Errorf("logged as %s", logged)
 		}
 	}
 }

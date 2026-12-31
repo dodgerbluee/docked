@@ -152,9 +152,12 @@ func TestJWTSecretAdoptsExistingFile(t *testing.T) {
 }
 
 func TestTrustedProxies(t *testing.T) {
-	t.Run("default covers loopback and private ranges", func(t *testing.T) {
-		os.Unsetenv("TRUSTED_PROXIES")
-		nets := trustedProxies()
+	t.Run("without a list, private networks are only likely proxies", func(t *testing.T) {
+		t.Setenv("TRUSTED_PROXIES", "")
+		if got := trustedProxies(); len(got) != 0 {
+			t.Fatalf("nothing is configured, but %v is trusted", got)
+		}
+		nets := PrivateNetworks()
 		for _, ip := range []string{"127.0.0.1", "::1", "10.1.2.3", "192.168.5.6", "172.16.9.9"} {
 			if !ipInAny(nets, net.ParseIP(ip)) {
 				t.Errorf("default set must contain %s", ip)

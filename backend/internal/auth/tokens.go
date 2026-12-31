@@ -40,6 +40,9 @@ type TokenClaims struct {
 	// Tokens minted before the column existed carry no claim (0), which
 	// matches every pre-existing row's default version (0).
 	TokenVersion int64 `json:"tokenVersion,omitempty"`
+	// SessionStart is when a web session began, in unix seconds. Tokens of API
+	// clients do not have it.
+	SessionStart int64 `json:"sessionStart,omitempty"`
 	jwt.RegisteredClaims
 }
 

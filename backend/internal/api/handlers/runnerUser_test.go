@@ -23,8 +23,8 @@ import (
 // streams). Reuses the DB and auth scaffolding from runnerAPI_test.go.
 
 func newRunnerUserTestRouter(database *sql.DB) http.Handler {
-	writeLimiter := middleware.NewRateLimiter(1000, time.Hour, 100)
-	destructiveLimiter := middleware.NewRateLimiter(1000, time.Hour, 100)
+	writeLimiter := middleware.NewRateLimiter(1000, time.Hour)
+	destructiveLimiter := middleware.NewRateLimiter(1000, time.Hour)
 
 	r := chi.NewRouter()
 	r.Route("/api", func(r chi.Router) {

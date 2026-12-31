@@ -33,41 +33,95 @@ var ErrWrongKey = errors.New("the saved value cannot be decrypted with the curre
 
 var current atomic.Pointer[cipher.AEAD]
 
+// ErrEmptyKeyFile means the key file has no key in it, while saved values need
+// the key that was there.
+var ErrEmptyKeyFile = errors.New("the encryption key file is empty, but saved credentials were encrypted with the key it held; put the old key back, or delete the file to enter them again")
+
 // Load installs the key from the environment, or from the key file in dir,
-// creating that file when it is missing. created reports a new key.
-func Load(dir string) (created bool, err error) {
+// creating that file when it is missing. An empty file is replaced only when
+// sealed reports that nothing was encrypted yet. created reports a new key.
+func Load(dir string, sealed func() (bool, error)) (created bool, err error) {
 	if v := os.Getenv(KeyEnv); v != "" {
 		return false, set([]byte(v))
 	}
 	path := filepath.Join(dir, KeyFile)
-	raw, err := os.ReadFile(path)
-	if err == nil {
-		key := strings.TrimSpace(string(raw))
-		if key == "" {
-			return false, fmt.Errorf("the encryption key file %s is empty", path)
-		}
+	key, err := readKey(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	if key != "" {
 		return false, set([]byte(key))
 	}
-	if !errors.Is(err, os.ErrNotExist) {
-		return false, fmt.Errorf("read encryption key: %w", err)
+	empty := err == nil
+	if empty {
+		used, err := sealed()
+		if err != nil {
+			return false, err
+		}
+		if used {
+			return false, fmt.Errorf("%s: %w", path, ErrEmptyKeyFile)
+		}
 	}
 	buf := make([]byte, 32)
 	if _, err := rand.Read(buf); err != nil {
 		return false, fmt.Errorf("create encryption key: %w", err)
 	}
-	key := hex.EncodeToString(buf)
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	key = hex.EncodeToString(buf)
+	if err := writeKey(path, key, empty); err != nil {
+		return false, fmt.Errorf("save encryption key: %w", err)
+	}
+	// What is in the file counts: another process may have been faster.
+	saved, err := readKey(path)
 	if err != nil {
-		return false, fmt.Errorf("save encryption key: %w", err)
+		return false, err
 	}
-	if _, err := f.WriteString(key + "\n"); err != nil {
-		f.Close()
-		return false, fmt.Errorf("save encryption key: %w", err)
+	return saved == key, set([]byte(saved))
+}
+
+func readKey(path string) (string, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("read encryption key: %w", err)
 	}
-	if err := errors.Join(f.Sync(), f.Close()); err != nil {
-		return false, fmt.Errorf("save encryption key: %w", err)
+	return strings.TrimSpace(string(raw)), nil
+}
+
+// writeKey puts a complete file in place or none at all. Unless replace is set,
+// a file that is already there stays.
+func writeKey(path, key string, replace bool) error {
+	dir := filepath.Dir(path)
+	f, err := os.CreateTemp(dir, "."+KeyFile+"-*") // mode 0600
+	if err != nil {
+		return err
 	}
-	return true, set([]byte(key))
+	defer os.Remove(f.Name()) //nolint:errcheck // gone after a rename
+	_, err = f.WriteString(key + "\n")
+	if err := errors.Join(err, f.Sync(), f.Close()); err != nil {
+		return err
+	}
+	if !replace {
+		if err := os.Link(f.Name(), path); err == nil || errors.Is(err, os.ErrExist) {
+			return syncDir(dir)
+		}
+		// Not every mount has hard links.
+		if _, err := os.Stat(path); err == nil {
+			return nil
+		}
+	}
+	if err := os.Rename(f.Name(), path); err != nil {
+		return err
+	}
+	return syncDir(dir)
+}
+
+func syncDir(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	_ = d.Sync() // some mounts refuse this; the file itself is saved
+	return nil
 }
 
 func set(material []byte) error {

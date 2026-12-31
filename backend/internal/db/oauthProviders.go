@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -123,6 +124,56 @@ func CreateOAuthProvider(ctx context.Context, database *sql.DB, r *OAuthProvider
 // UpdateOAuthProvider applies the given column updates (keys are column names).
 // Returns rows affected.
 func UpdateOAuthProvider(ctx context.Context, database *sql.DB, id int64, updates map[string]any) (int, error) {
+	return updateOAuthProvider(ctx, database, id, updates)
+}
+
+// ErrNoAdminLeft refuses a change after which no instance admin could sign in.
+var ErrNoAdminLeft = errors.New("No instance admin has a password, so nobody could manage Docked after this change. Set a password for an instance admin first.")
+
+// ReplaceOAuthProvider applies updates that include a new issuer address. With
+// same, the provider only moved: everyone connected to it stays connected.
+// Without it, the address belongs to a different provider, whose identities have
+// nothing to do with the old ones, so the old links stop working.
+func ReplaceOAuthProvider(ctx context.Context, database *sql.DB, old *OAuthProviderRow, updates map[string]any, same bool) error {
+	tx, err := database.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // no-op after commit
+	from, to := NormalizeIssuer(old.IssuerURL), NormalizeIssuer(updates["issuer_url"].(string))
+	if same {
+		_, err = tx.ExecContext(ctx, moveIssuer, to, old.Name, from)
+	} else {
+		// A link without an issuer belongs to the old address too.
+		_, err = tx.ExecContext(ctx,
+			"UPDATE users SET oauth_issuer = ? WHERE oauth_provider = ? AND oauth_issuer IS NULL", from, old.Name)
+		if err == nil {
+			var admins int
+			err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE instance_admin = 1 AND disabled = 0
+				AND (COALESCE(password_hash, '') != '' OR (COALESCE(oauth_provider, '') NOT IN ('', ?)))`, old.Name).Scan(&admins)
+			if err == nil && admins == 0 {
+				err = ErrNoAdminLeft
+			}
+		}
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := updateOAuthProvider(ctx, tx, old.ID, updates); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// CountProviderLinks counts the accounts connected to a provider.
+func CountProviderLinks(ctx context.Context, database *sql.DB, provider string) (n int, err error) {
+	err = database.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE oauth_provider = ?", provider).Scan(&n)
+	return n, err
+}
+
+func updateOAuthProvider(ctx context.Context, database interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}, id int64, updates map[string]any) (int, error) {
 	if len(updates) == 0 {
 		return 0, nil
 	}

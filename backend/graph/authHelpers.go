@@ -96,7 +96,7 @@ func (r *Resolver) subscriptionGuard(ctx context.Context) func() error {
 		}
 		checkCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		uid, tv, _, err := auth.ValidateTokenWithVersion(raw, r.Cfg.JWTSecret)
+		uid, tv, err := auth.ValidateConnection(raw, r.Cfg.JWTSecret)
 		if err != nil {
 			return fail(err)
 		}

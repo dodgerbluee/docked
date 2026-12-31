@@ -1,10 +1,14 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +16,7 @@ import (
 	"github.com/coder/websocket"
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/dockedapp/backend/internal/auth"
 	"github.com/dockedapp/backend/internal/db"
 )
 
@@ -113,7 +118,11 @@ func TestOwnProfileAndAccount(t *testing.T) {
 	if got := string(r.Data["me"]); got != `{"username":"basil","name":"Basil","email":"basil@example.com"}` {
 		t.Fatalf("me = %s", got)
 	}
-	wantGQLError(t, env.gql(t, member, `mutation { disconnectSSO { success } }`, nil), "only way into this account")
+	wantGQLError(t, env.gql(t, member, `mutation { disconnectSSO { success } }`, nil), "not connected to single sign-on")
+	if _, err := env.database.Exec("UPDATE users SET oauth_provider = 'sso', oauth_provider_id = '1', password_hash = NULL WHERE id = ?", env.adminID); err != nil {
+		t.Fatal(err)
+	}
+	wantGQLError(t, env.gql(t, env.token(t, env.adminID, "admin"), `mutation { disconnectSSO { success } }`, nil), "only way into this account")
 	wantGQLError(t, env.gql(t, member, `mutation { deleteAccount(currentPassword: "nope") { success } }`, nil), "incorrect")
 	mustGQL(t, env.gql(t, member, `mutation { deleteAccount(currentPassword: "memberpass") { success } }`, nil))
 	if u, err := db.GetUserByID(context.Background(), env.database, env.memberID); err != nil || u != nil {
@@ -251,4 +260,178 @@ func TestGuessingOneAccountFromManyAddressesIsLimited(t *testing.T) {
 	}
 	wantGQLError(t, attempt(20, "memberpass"), "Too many failed sign-ins")
 	mustGQL(t, env.gqlAs(t, "10.21.0.99", "", `mutation { login(input: {username: "admin", password: "adminpass"}) { token } }`, nil))
+}
+
+func (e *testEnv) login(t *testing.T, c *http.Client, address, username, password string) int {
+	t.Helper()
+	body, _ := json.Marshal(map[string]string{"username": username, "password": password})
+	req, _ := http.NewRequest(http.MethodPost, e.ts.URL+"/api/auth/login", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Forwarded-For", address)
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode
+}
+
+func TestABrowserThatSignedInBeforeStaysWelcome(t *testing.T) {
+	env := newTestEnv(t, true)
+	jar, _ := cookiejar.New(nil)
+	browser := &http.Client{Jar: jar}
+	if got := env.login(t, browser, "198.51.100.1", "member", "memberpass"); got != http.StatusOK {
+		t.Fatalf("first sign-in = %d", got)
+	}
+	for i := range 30 {
+		env.login(t, http.DefaultClient, fmt.Sprintf("192.0.2.%d", i), "member", "a guess")
+	}
+	if got := env.login(t, http.DefaultClient, "192.0.2.200", "member", "memberpass"); got != http.StatusTooManyRequests {
+		t.Fatalf("a stranger after 30 guesses = %d", got)
+	}
+	if got := env.login(t, browser, "192.0.2.201", "member", "memberpass"); got != http.StatusOK {
+		t.Fatalf("the known browser at a new address = %d", got)
+	}
+	if got := env.login(t, http.DefaultClient, "198.51.100.1", "member", "memberpass"); got != http.StatusOK {
+		t.Fatalf("the known address without the cookie = %d", got)
+	}
+}
+
+// The test server sits behind a proxy nobody configured, so these addresses are
+// as good as invented.
+func TestAFloodOfInventedAddressesDoesNotRefuseEveryone(t *testing.T) {
+	env := newTestEnv(t, true)
+	if got := env.login(t, http.DefaultClient, "198.51.100.1", "member", "memberpass"); got != http.StatusOK {
+		t.Fatalf("first sign-in = %d", got)
+	}
+	for i := range 4000 {
+		req, _ := http.NewRequest(http.MethodPost, env.ts.URL+"/api/auth/login", strings.NewReader("{}"))
+		req.Header.Set("X-Forwarded-For", fmt.Sprintf("10.0.%d.%d", i/250, i%250+1))
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+	}
+	if got := env.login(t, http.DefaultClient, "198.51.100.1", "member", "memberpass"); got != http.StatusOK {
+		t.Errorf("a known address = %d", got)
+	}
+	if got := env.login(t, http.DefaultClient, "198.51.100.2", "admin", "adminpass"); got != http.StatusOK {
+		t.Errorf("a new address = %d", got)
+	}
+}
+
+func TestSignInRefusesLargeRequests(t *testing.T) {
+	env := newTestEnv(t, true)
+	if got := env.login(t, http.DefaultClient, "192.0.2.1", strings.Repeat("z", 1_000_000), "x"); got != http.StatusBadRequest {
+		t.Errorf("a 1 MB username = %d, want 400", got)
+	}
+	if got := env.login(t, http.DefaultClient, "192.0.2.1", strings.Repeat("z", 101), "x"); got != http.StatusUnauthorized {
+		t.Errorf("a 101-letter username = %d, want 401", got)
+	}
+	big := `mutation { login(input: {username: "` + strings.Repeat("z", 100_000) + `", password: "x"}) { token } }`
+	wantGQLError(t, env.gqlAs(t, "192.0.2.2", "", big, nil), "too large")
+	// Signed in, a large request is still fine.
+	filler := "# " + strings.Repeat("z", 100_000) + "\n"
+	mustGQL(t, env.gql(t, env.token(t, env.adminID, "admin"), filler+"{ me { id } }", nil))
+}
+
+func TestNewNamesMayNotDifferInCaseAlone(t *testing.T) {
+	env := newTestEnv(t, true)
+	admin, member := env.token(t, env.adminID, "admin"), env.token(t, env.memberID, "member")
+	create := `mutation($n: String!) { createUser(input: {username: $n, password: "long enough"}) { id } }`
+	wantGQLError(t, env.gql(t, admin, create, map[string]any{"n": "MEMBER"}), "taken")
+	wantGQLError(t, env.gql(t, admin, create, map[string]any{"n": strings.Repeat("n", 101)}), "at most 100")
+	rename := `mutation($n: String!) { updateUsername(input: {newUsername: $n, password: "memberpass"}) { success } }`
+	wantGQLError(t, env.gql(t, member, rename, map[string]any{"n": "Admin"}), "taken")
+	mustGQL(t, env.gql(t, member, rename, map[string]any{"n": "Member"}))
+	openRegistration(t, env)
+	wantGQLError(t, env.gqlAs(t, "192.0.2.5", "", `mutation { register(input: {username: "ADMIN", password: "long enough"}) { token } }`, nil), "already exists")
+
+	// A pair from an earlier release keeps working, and can still be edited.
+	hash, _ := auth.HashPassword("twin password")
+	id, err := db.CreateUser(t.Context(), env.database, "aDmin", hash, "Member", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, password := range map[string]string{"aDmin": "twin password", "admin": "adminpass"} {
+		if got := env.login(t, http.DefaultClient, "192.0.2.6", name, password); got != http.StatusOK {
+			t.Errorf("sign in as %s = %d", name, got)
+		}
+	}
+	mustGQL(t, env.gql(t, admin, `mutation($id: ID!) { updateUser(id: $id, input: {username: "aDmin", name: "Twin"}) { id } }`,
+		map[string]any{"id": strconv.FormatInt(id, 10)}))
+}
+
+func TestStrangersLearnNothingAfterSetup(t *testing.T) {
+	ask := func(env *testEnv, token string) (exists, regenerate gqlResp) {
+		return env.gqlAs(t, "192.0.2.7", token, `{ userExists(username: "Admin") }`, nil),
+			env.gqlAs(t, "192.0.2.7", token, `mutation { regenerateInstanceAdminToken(username: "admin") { success error } }`, nil)
+	}
+	env := newTestEnv(t, true)
+	for _, token := range []string{"", env.token(t, env.memberID, "member")} {
+		exists, regenerate := ask(env, token)
+		if len(exists.Errors) == 0 || len(regenerate.Errors) == 0 {
+			t.Fatalf("answered: %+v %+v", exists, regenerate)
+		}
+	}
+	exists, regenerate := ask(env, env.token(t, env.adminID, "admin"))
+	mustGQL(t, regenerate)
+	if string(mustGQL(t, exists).Data["userExists"]) != "true" {
+		t.Fatalf("admin = %+v", exists)
+	}
+
+	if _, err := env.database.Exec(`INSERT INTO oauth_providers (name, display_name, provider_type, client_id, client_secret, issuer_url, enabled)
+		VALUES ('sso', 'Home SSO', 'generic_oidc', 'the-client', 's', 'https://idp.example.com', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	r := mustGQL(t, env.gqlAs(t, "192.0.2.7", "", `{ oauthProviders { name issuerUrl clientId scopes } }`, nil))
+	if got := string(r.Data["oauthProviders"]); got != `[{"name":"Home SSO","issuerUrl":null,"clientId":null,"scopes":null}]` {
+		t.Fatalf("providers = %s", got)
+	}
+
+	empty := newTestEnv(t, false)
+	exists, _ = ask(empty, "")
+	if string(mustGQL(t, exists).Data["userExists"]) != "false" {
+		t.Fatalf("before setup = %+v", exists)
+	}
+}
+
+func TestChangingAnIssuerAsksWhatItMeans(t *testing.T) {
+	env := newTestEnv(t, true)
+	admin := env.token(t, env.adminID, "admin")
+	exec := func(q string) {
+		t.Helper()
+		if _, err := env.database.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	issuer := func() string {
+		var v string
+		if err := env.database.QueryRow("SELECT COALESCE(oauth_issuer, '') FROM users WHERE id = ?", env.memberID).Scan(&v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	exec(`INSERT INTO oauth_providers (id, name, display_name, provider_type, client_id, client_secret, issuer_url) VALUES (1, 'sso', 'SSO', 'generic_oidc', 'c', 's', 'https://one.example.com/')`)
+	exec(`UPDATE users SET oauth_provider = 'sso', oauth_provider_id = '1' WHERE username = 'member'`)
+	change := func(in map[string]any) gqlResp {
+		in["clientSecret"] = "s"
+		return env.gql(t, admin, `mutation($in: UpdateSSOProviderInput!) { updateSSOProvider(id: "1", input: $in) { success } }`, map[string]any{"in": in})
+	}
+	mustGQL(t, change(map[string]any{"issuerUrl": "https://one.example.com"})) // only the slash
+	wantGQLError(t, change(map[string]any{"issuerUrl": "https://two.example.com"}), "same provider")
+	mustGQL(t, change(map[string]any{"issuerUrl": "https://two.example.com", "sameProvider": true}))
+	if got := issuer(); got != "https://two.example.com" {
+		t.Fatalf("after a move the link is for %q", got)
+	}
+	mustGQL(t, change(map[string]any{"issuerUrl": "https://three.example.com", "sameProvider": false}))
+	if got := issuer(); got != "https://two.example.com" {
+		t.Fatalf("the link followed to a different provider: %q", got)
+	}
+	// Not when the only instance admin would be left without a way in.
+	exec(`UPDATE users SET oauth_provider = 'sso', oauth_provider_id = '2', password_hash = NULL WHERE username = 'admin'`)
+	wantGQLError(t, change(map[string]any{"issuerUrl": "https://four.example.com", "sameProvider": false}), "Set a password for an instance admin first")
+	mustGQL(t, change(map[string]any{"issuerUrl": "https://four.example.com", "sameProvider": true}))
 }

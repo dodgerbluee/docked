@@ -11,28 +11,18 @@ func setBuilt(t *testing.T, v string) {
 	old := version
 	version = v
 	t.Cleanup(func() { version = old })
-	t.Setenv("APP_VERSION", "")
-	t.Setenv("PACKAGE_JSON", "")
 }
 
-func TestVersionSources(t *testing.T) {
+func TestOnlyTheBuildSetsTheVersion(t *testing.T) {
 	setBuilt(t, "v3.32.0")
-	if got := Version(); got != "3.32.0" {
-		t.Fatalf("built version = %q", got)
-	}
-
 	pkg := filepath.Join(t.TempDir(), "package.json")
 	if err := os.WriteFile(pkg, []byte(`{"version":"3.31.0"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PACKAGE_JSON", pkg)
-	if got := Version(); got != "3.31.0" {
-		t.Fatalf("PACKAGE_JSON version = %q", got)
-	}
-
 	t.Setenv("APP_VERSION", "3.30.0")
-	if got := Version(); got != "3.30.0" {
-		t.Fatalf("APP_VERSION version = %q", got)
+	if got := Version(); got != "3.32.0" {
+		t.Fatalf("version = %q, want the built one", got)
 	}
 }
 

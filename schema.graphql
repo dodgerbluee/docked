@@ -695,6 +695,10 @@ input UpdateSSOProviderInput {
   clientId: String
   clientSecret: String
   issuerUrl: String
+  # Needed with a new issuerUrl once accounts are connected. true: the same
+  # provider has a new address and they stay connected. false: it is a different
+  # provider and they have to connect again.
+  sameProvider: Boolean
   scopes: String
   autoRegister: Boolean
   defaultRole: String

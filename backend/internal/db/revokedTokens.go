@@ -4,9 +4,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -16,6 +19,23 @@ import (
 // the presented token, and every authenticated request rejects a hash found
 // here. Rows become redundant once the token would have expired on its own and
 // are pruned then.
+
+// sessionHash is the same for every token of one web session, which gets a new
+// token with the same id while it is used. Revoking one ends them all.
+func sessionHash(token string) string {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return ""
+	}
+	var claims struct {
+		ID string `json:"jti"`
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil || json.Unmarshal(payload, &claims) != nil || claims.ID == "" {
+		return ""
+	}
+	return revokedTokenHash("session:" + claims.ID)
+}
 
 func revokedTokenHash(token string) string {
 	sum := sha256.Sum256([]byte(token))
@@ -29,6 +49,14 @@ func RevokeToken(ctx context.Context, database *sql.DB, token string, userID, ex
 		`INSERT OR IGNORE INTO revoked_tokens (token_hash, user_id, expires_at) VALUES (?, ?, ?)`,
 		revokedTokenHash(token), userID, expiresAt); err != nil {
 		return fmt.Errorf("revoke token: %w", err)
+	}
+	if id := sessionHash(token); id != "" {
+		// No other token of the session lasts longer than a day from now.
+		if _, err := database.ExecContext(ctx,
+			`INSERT OR IGNORE INTO revoked_tokens (token_hash, user_id, expires_at) VALUES (?, ?, ?)`,
+			id, userID, max(expiresAt, time.Now().Add(24*time.Hour).Unix())); err != nil {
+			return fmt.Errorf("revoke session: %w", err)
+		}
 	}
 	return nil
 }
@@ -55,7 +83,8 @@ func ClaimToken(ctx context.Context, database *sql.DB, token string, userID, exp
 func IsTokenRevoked(ctx context.Context, database *sql.DB, token string) (bool, error) {
 	var one int
 	err := database.QueryRowContext(ctx,
-		`SELECT 1 FROM revoked_tokens WHERE token_hash = ? LIMIT 1`, revokedTokenHash(token)).Scan(&one)
+		`SELECT 1 FROM revoked_tokens WHERE token_hash IN (?, ?) LIMIT 1`,
+		revokedTokenHash(token), sessionHash(token)).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}

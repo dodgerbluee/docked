@@ -46,9 +46,13 @@ func newAuthTestDB(t *testing.T) *sql.DB {
 			instance_admin INTEGER DEFAULT 0,
 			verification_token TEXT,
 			last_login TEXT,
-			oauth_provider TEXT, oauth_provider_id TEXT, token_version INTEGER NOT NULL DEFAULT 0, name TEXT, disabled INTEGER NOT NULL DEFAULT 0,
+			oauth_provider TEXT, oauth_provider_id TEXT, oauth_issuer TEXT, token_version INTEGER NOT NULL DEFAULT 0, name TEXT, disabled INTEGER NOT NULL DEFAULT 0,
 			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 			updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+		)`,
+		`CREATE TABLE known_addresses (
+			user_id INTEGER NOT NULL, address_hash TEXT NOT NULL,
+			last_used DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (user_id, address_hash)
 		)`,
 		`CREATE TABLE settings (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -377,18 +381,33 @@ func TestCreateUserWithConfigGates(t *testing.T) {
 		t.Fatalf("bob columns: %q %d %v", role, ia, email)
 	}
 
-	// Re-running the import skips cleanly.
-	code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
-		map[string]any{"userData": map[string]any{
-			"username": "bob", "password": "password123",
-		}}, "")
-	if code != http.StatusOK || body["skipped"] != true ||
-		body["message"] != `User "bob" already exists` {
-		t.Fatalf("skip existing: code=%d body=%v", code, body)
+	// From the first account on, nobody learns which names exist or creates
+	// members without signing in, even while there is no instance admin.
+	for _, name := range []string{"bob", "nobody"} {
+		code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
+			map[string]any{"userData": map[string]any{"username": name, "password": "password123"}}, "")
+		if code != http.StatusForbidden || body["error"] != errImportNeedsAdmin {
+			t.Fatalf("anonymous import of %s: code=%d body=%v", name, code, body)
+		}
+	}
+	// An instance admin can still be added with the code from the server log.
+	if err := db.SetPendingToken(context.Background(), database, "instance_admin", "root", "from-the-log"); err != nil {
+		t.Fatal(err)
+	}
+	rootData := map[string]any{"username": "root", "password": "rootpass123", "instanceAdmin": true}
+	if code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
+		map[string]any{"userData": rootData, "verificationToken": "a guess"}, ""); code != http.StatusForbidden {
+		t.Fatalf("wrong code: code=%d body=%v", code, body)
+	}
+	if code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
+		map[string]any{"userData": rootData, "verificationToken": "from-the-log"}, ""); code != http.StatusOK {
+		t.Fatalf("first instance admin: code=%d body=%v", code, body)
 	}
 
-	// Seed an instance admin; now member creation needs an admin caller.
-	seedUser(t, database, "root", "rootpass123", 1)
+	// Now even the validation answers are for an admin only.
+	if code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config", map[string]any{}, ""); code != http.StatusForbidden {
+		t.Fatalf("empty request: code=%d body=%v", code, body)
+	}
 	code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
 		map[string]any{"userData": map[string]any{
 			"username": "carol", "password": "password123",
@@ -408,6 +427,16 @@ func TestCreateUserWithConfigGates(t *testing.T) {
 		}}, adminToken)
 	if code != http.StatusOK {
 		t.Fatalf("admin caller: code=%d", code)
+	}
+
+	// Re-running the import skips cleanly.
+	code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
+		map[string]any{"userData": map[string]any{
+			"username": "bob", "password": "password123",
+		}}, adminToken)
+	if code != http.StatusOK || body["skipped"] != true ||
+		body["message"] != `User "bob" already exists` {
+		t.Fatalf("skip existing: code=%d body=%v", code, body)
 	}
 
 	// Instance-admin creation requires the pending verification token.

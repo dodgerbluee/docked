@@ -1222,19 +1222,8 @@ func httpGet(url string) (int, []byte, error) {
 	return resp.StatusCode, data, nil
 }
 
-// discordHTTPClient re-validates redirect targets: a webhook request must
-// land on a whitelisted Discord webhook endpoint even after a redirect
-// (Node re-parsed the URL right before use; this closes the redirect hole).
-var discordHTTPClient = &http.Client{
-	Timeout: 15 * time.Second,
-	CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 5 {
-			return fmt.Errorf("too many redirects")
-		}
-		_, err := imagesync.ValidateWebhookURL(req.URL.String())
-		return err
-	},
-}
+// discordHTTPClient checks redirects like notification delivery does.
+var discordHTTPClient = &http.Client{Timeout: 15 * time.Second, CheckRedirect: imagesync.CheckWebhookRedirect}
 
 // discordWebhookGet issues a GET against a validated + reconstructed
 // Discord webhook URL (same SSRF guard as notification delivery, ported
@@ -1246,7 +1235,7 @@ func discordWebhookGet(webhookURL string) (int, []byte, error) {
 	}
 	resp, err := discordHTTPClient.Get(safeURL)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, imagesync.WebhookCause(err)
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(resp.Body)
@@ -1263,7 +1252,7 @@ func discordWebhookPost(webhookURL string, payload any) (int, []byte, error) {
 	body, _ := json.Marshal(payload)
 	resp, err := discordHTTPClient.Post(safeURL, "application/json", bytes.NewReader(body))
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, imagesync.WebhookCause(err)
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(resp.Body)

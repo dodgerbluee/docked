@@ -39,12 +39,8 @@ func (r *Resolver) checkAccountFields(ctx context.Context, exceptID int64, usern
 		if jsLen(*username) < 3 {
 			return errors.New("Username must be at least 3 characters long")
 		}
-		other, err := db.GetUserByUsername(ctx, r.DB, *username)
-		if err != nil {
+		if err := r.checkNewUsername(ctx, exceptID, *username); err != nil {
 			return err
-		}
-		if other != nil && other.ID != exceptID {
-			return errors.New("That username is taken")
 		}
 	}
 	if name != nil {
@@ -68,6 +64,31 @@ func (r *Resolver) checkAccountFields(ctx context.Context, exceptID int64, usern
 		if other != nil && other.ID != exceptID {
 			return errors.New("Another account uses that email address")
 		}
+	}
+	return nil
+}
+
+var errUsernameTaken = errors.New("That username is taken")
+
+// checkNewUsername refuses a name that is too long or, in any mix of upper and
+// lower case, belongs to another account. An account keeps the name it has.
+func (r *Resolver) checkNewUsername(ctx context.Context, exceptID int64, username string) error {
+	if exceptID != 0 {
+		if u, err := db.GetUserByID(ctx, r.DB, exceptID); err != nil {
+			return err
+		} else if u != nil && u.Username == username {
+			return nil
+		}
+	}
+	if auth.UsernameTooLong(username) {
+		return fmt.Errorf("Username must be at most %d characters long", auth.MaxUsernameLength)
+	}
+	taken, err := db.UsernameTaken(ctx, r.DB, username, exceptID)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return errUsernameTaken
 	}
 	return nil
 }

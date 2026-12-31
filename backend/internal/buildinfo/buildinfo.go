@@ -2,11 +2,7 @@
 // place that shows or logs a version reads it from here.
 package buildinfo
 
-import (
-	"encoding/json"
-	"os"
-	"strings"
-)
+import "strings"
 
 // version is set at build time from the image's VERSION build argument:
 //
@@ -22,23 +18,9 @@ type Info struct {
 }
 
 // Version returns the release number without a leading "v", or "dev" for a
-// local build. APP_VERSION, and a package.json named by PACKAGE_JSON, are
-// settings from earlier releases and still win over the built-in number.
+// local build. Nothing outside the build can change it.
 func Version() string {
-	if v := clean(os.Getenv("APP_VERSION")); v != "" {
-		return v
-	}
-	if path := os.Getenv("PACKAGE_JSON"); path != "" {
-		var pkg struct {
-			Version string `json:"version"`
-		}
-		if data, err := os.ReadFile(path); err == nil && json.Unmarshal(data, &pkg) == nil {
-			if v := clean(pkg.Version); v != "" {
-				return v
-			}
-		}
-	}
-	if v := clean(version); v != "" {
+	if v := strings.TrimPrefix(strings.TrimSpace(version), "v"); v != "" {
 		return v
 	}
 	return "dev"
@@ -55,6 +37,9 @@ func Current(environment string) Info {
 	return Info{Version: v, Environment: environment, IsDevBuild: unreleased || releaseRunLocally}
 }
 
-func clean(v string) string {
-	return strings.TrimPrefix(strings.TrimSpace(v), "v")
+// SetForTest replaces the built version and returns how to put it back.
+func SetForTest(v string) (restore func()) {
+	old := version
+	version = v
+	return func() { version = old }
 }

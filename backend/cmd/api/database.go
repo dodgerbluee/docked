@@ -15,11 +15,11 @@ import (
 // the pending migrations and encrypts credentials that are still plain text.
 func prepareDatabase(ctx context.Context, database *sql.DB, path string) error {
 	backedUp := false
-	backup := func(reason string) error {
+	backup := func() error {
 		if backedUp {
 			return nil
 		}
-		if _, err := db.Backup(ctx, database, path, reason); err != nil {
+		if _, err := db.Backup(ctx, database, path); err != nil {
 			return fmt.Errorf("nothing was changed, because the database could not be backed up first: %w", err)
 		}
 		backedUp = true
@@ -31,7 +31,7 @@ func prepareDatabase(ctx context.Context, database *sql.DB, path string) error {
 		return err
 	}
 	if pending > 0 {
-		if err := backup("before-migration"); err != nil {
+		if err := backup(); err != nil {
 			return err
 		}
 	}
@@ -40,30 +40,33 @@ func prepareDatabase(ctx context.Context, database *sql.DB, path string) error {
 	}
 
 	dir := filepath.Dir(path)
-	created, err := secret.Load(dir)
+	created, err := secret.Load(dir, func() (bool, error) { return db.HasSealedSecrets(ctx, database) })
 	if err != nil {
 		return err
 	}
-	if created {
-		lost, err := db.HasSealedSecrets(ctx, database)
-		if err != nil {
-			return err
-		}
-		if lost {
-			slog.Error("the encryption key is missing, so saved tokens, runner keys and webhooks must be entered again; "+
-				"to keep them, stop Docked and put the old key back",
-				"file", filepath.Join(dir, secret.KeyFile), "setting", secret.KeyEnv)
-		} else {
-			slog.Info("created the key that encrypts saved credentials; back it up with the database",
-				"file", filepath.Join(dir, secret.KeyFile))
-		}
+	unreadable, total, err := db.CountUnreadableSecrets(ctx, database)
+	if err != nil {
+		return err
 	}
-	n, err := db.EncryptSecrets(ctx, database, func() error { return backup("before-encryption") })
+	if unreadable > 0 {
+		slog.Error("the encryption key is not the one that saved credentials were encrypted with, so they must be entered again; "+
+			"to keep them, stop Docked and put the old key back", "unreadable", unreadable, "saved", total,
+			"file", filepath.Join(dir, secret.KeyFile), "setting", secret.KeyEnv)
+	} else if created {
+		slog.Info("created the key that encrypts saved credentials; back it up with the database",
+			"file", filepath.Join(dir, secret.KeyFile))
+	}
+	n, err := db.EncryptSecrets(ctx, database, backup)
 	if err != nil {
 		return fmt.Errorf("encrypt saved credentials: %w", err)
 	}
 	if n > 0 {
 		slog.Info("encrypted saved credentials", "count", n)
+	}
+	if err := db.ScrubSecrets(ctx, database, n > 0); err != nil {
+		// Everything works; only traces of the old values are left in the file.
+		slog.Warn("credentials are encrypted, but the database file could not be cleaned of their old values; the next start tries again",
+			"error", err.Error())
 	}
 	return nil
 }
