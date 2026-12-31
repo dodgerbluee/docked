@@ -60,7 +60,7 @@ const ContainerHealthOverview = ({
       <div className={styles.header}>
         <div className={styles.headerContent}>
           <Activity size={20} className={styles.headerIcon} />
-          <h3 className={styles.title}>Container health</h3>
+          <h2 className={styles.title}>Container health</h2>
         </div>
       </div>
 
@@ -106,7 +106,6 @@ const ContainerHealthOverview = ({
               }
               role="button"
               tabIndex={shouldShowEmptyState ? -1 : 0}
-              aria-label={`${healthData.withUpdates} containers with updates`}
               onKeyDown={onActivate(
                 () => !shouldShowEmptyState && onStatClick && onStatClick(CONTENT_TABS.UPDATES)
               )}
@@ -128,7 +127,6 @@ const ContainerHealthOverview = ({
               }
               role="button"
               tabIndex={shouldShowEmptyState ? -1 : 0}
-              aria-label={`${healthData.upToDate} containers up to date`}
               onKeyDown={onActivate(
                 () => !shouldShowEmptyState && onStatClick && onStatClick(CONTENT_TABS.CURRENT)
               )}

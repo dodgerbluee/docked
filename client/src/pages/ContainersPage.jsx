@@ -461,6 +461,7 @@ function ContainersPage({
         isOpen={(containersPage.batchUpgradeConfirmContainers?.length ?? 0) > 0}
         onClose={containersPage.closeBatchUpgradeConfirm}
         containers={containersPage.batchUpgradeConfirmContainers ?? []}
+        allContainers={containers}
         onConfirm={() => {}}
         showProgressInPage={true}
         onConfirmForBanner={(containers) =>
@@ -478,6 +479,7 @@ function ContainersPage({
         onClose={containersPage.closeUpgradeConfirm}
         containerName={containersPage.upgradeConfirmContainer?.name ?? ""}
         container={containersPage.upgradeConfirmContainer}
+        allContainers={containers}
         onConfirm={() => {}}
         showProgressInPage={true}
         onConfirmForBanner={(container) => containersPage.confirmAndStartUpgrade(container)}

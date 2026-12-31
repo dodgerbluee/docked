@@ -68,7 +68,6 @@ const StackGroup = React.memo(function StackGroup({
         role="button"
         tabIndex={0}
         aria-expanded={!isCollapsed}
-        aria-label={`${displayName} - ${isCollapsed ? "Expand" : "Collapse"}`}
       >
         <div className={styles.stackHeaderLeft}>
           <span className={styles.stackToggle} aria-hidden="true">

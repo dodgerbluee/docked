@@ -212,7 +212,7 @@ const HomePageContent = ({
       <MobileNavigation {...navigation} />
 
       {/* Tab Content */}
-      <div className="tab-content">
+      <main className="tab-content">
         <Suspense fallback={<LoadingSpinner />}>
           {activeTab === TAB_NAMES.SETTINGS && (
             <SettingsPage
@@ -298,7 +298,7 @@ const HomePageContent = ({
             </>
           )}
         </Suspense>
-      </div>
+      </main>
     </div>
   );
 };

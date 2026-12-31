@@ -118,7 +118,6 @@ const RunnerSectionHeader = memo(function RunnerSectionHeader({
       role="button"
       tabIndex={0}
       aria-expanded={!isCollapsed}
-      aria-label={`${runner.name} — ${isCollapsed ? "Expand" : "Collapse"}`}
     >
       <div className={styles.stackHeaderLeft}>
         <span className={styles.stackToggle} aria-hidden="true">

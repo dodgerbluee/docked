@@ -18,6 +18,26 @@ const ROLES = [
   { value: "Administrator", label: "Administrator" },
 ];
 
+const MOVES = [
+  { value: "", label: "Choose…" },
+  { value: "same", label: "Same provider, new address" },
+  { value: "different", label: "Different provider" },
+];
+const MOVE_NOTES = {
+  "": "Accounts are connected to the provider at the old address.",
+  same: "Connected accounts keep working. Only choose this if the people and their IDs are the same.",
+  different:
+    "Connected accounts are not carried over. Their owners sign in with a password and connect again; anyone without a password needs one from an admin first.",
+};
+
+// As the server compares them: neither spelling is another provider.
+const plainIssuer = (address) =>
+  address
+    .trim()
+    .replace(/\/+$/, "")
+    .replace(/\/\.well-known\/openid-configuration$/, "")
+    .replace(/\/+$/, "");
+
 /**
  * The client secret is sent to whatever address is entered here, so a changed
  * address needs the secret again; the server insists on it too.
@@ -34,10 +54,12 @@ export default function SSOProviderModal({ provider, onSave, onTest, onClose }) 
     defaultRole: provider?.defaultRole === "Administrator" ? "Administrator" : "Member",
     autoRegister: provider?.autoRegister ?? false,
     enabled: provider?.enabled ?? true,
+    move: "",
   });
   const [test, setTest] = useState(null); // { busy } | { ok } | { error }
   const issuer = values.issuerUrl.trim();
   const moved = Boolean(provider) && issuer !== provider.issuerUrl;
+  const asks = moved && plainIssuer(issuer) !== plainIssuer(provider.issuerUrl || "");
 
   // A result belongs to the address it was asked for; editing the field
   // retires both a shown result and one still on its way.
@@ -71,6 +93,7 @@ export default function SSOProviderModal({ provider, onSave, onTest, onClose }) 
       defaultRole: values.defaultRole,
       autoRegister: values.autoRegister,
       enabled: values.enabled,
+      ...(asks && { sameProvider: values.move === "same" }),
     });
 
   return (
@@ -113,6 +136,15 @@ export default function SSOProviderModal({ provider, onSave, onTest, onClose }) 
           {test?.error}
         </span>
       </div>
+      {asks && (
+        <Select
+          label="What is at the new address?"
+          required
+          options={MOVES}
+          helperText={MOVE_NOTES[values.move]}
+          {...bind("move")}
+        />
+      )}
       <Input label="Client ID" required autoComplete="off" {...bind("clientId")} />
       <Input
         label="Client secret"

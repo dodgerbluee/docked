@@ -107,7 +107,6 @@ const ContainersTab = React.memo(function ContainersTab({
                     role="button"
                     tabIndex={0}
                     aria-expanded={!isCollapsed}
-                    aria-label={`${displayName} - ${isCollapsed ? "Expand" : "Collapse"}`}
                   >
                     <div className={styles.stackHeaderLeft}>
                       <span className={styles.stackToggle} aria-hidden="true">
@@ -239,7 +238,6 @@ const ContainersTab = React.memo(function ContainersTab({
               role="button"
               tabIndex={0}
               aria-expanded={!isUpdatesCollapsed}
-              aria-label={`Updates - ${isUpdatesCollapsed ? "Expand" : "Collapse"}`}
             >
               <div className={styles.stackHeaderLeft}>
                 <span className={styles.stackToggle} aria-hidden="true">

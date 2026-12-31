@@ -39,7 +39,10 @@ const TabNavigation = ({
           <Layers size={18} />
           Containers
           {containersWithUpdates.length > 0 && (
-            <span className="tab-badge">{containersWithUpdates.length}</span>
+            <span className="tab-badge">
+              {containersWithUpdates.length}
+              <span className="sr-only"> updates</span>
+            </span>
           )}
         </Link>
         <Link
@@ -47,11 +50,15 @@ const TabNavigation = ({
           className={`tab ${activeTab === TAB_NAMES.APPS ? "active" : ""}`}
           onClick={() => onTabChange(TAB_NAMES.APPS)}
           aria-current={activeTab === TAB_NAMES.APPS ? "page" : undefined}
-          aria-label={`Apps${appsWithUpdates > 0 ? `, ${appsWithUpdates} updates` : ""}`}
         >
           <Cpu size={18} />
           Apps
-          {appsWithUpdates > 0 && <span className="tab-badge">{appsWithUpdates}</span>}
+          {appsWithUpdates > 0 && (
+            <span className="tab-badge">
+              {appsWithUpdates}
+              <span className="sr-only"> updates</span>
+            </span>
+          )}
         </Link>
         <Link
           to={PAGE_PATHS[TAB_NAMES.TRACKED_APPS]}
@@ -61,7 +68,12 @@ const TabNavigation = ({
         >
           <MonitorSmartphone size={18} />
           Repos
-          {trackedAppsBehind > 0 && <span className="tab-badge">{trackedAppsBehind}</span>}
+          {trackedAppsBehind > 0 && (
+            <span className="tab-badge">
+              {trackedAppsBehind}
+              <span className="sr-only"> behind</span>
+            </span>
+          )}
         </Link>
         <Link
           to={PAGE_PATHS[TAB_NAMES.ANALYTICS]}

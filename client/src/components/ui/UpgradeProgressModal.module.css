@@ -178,6 +178,14 @@
   line-height: 1.6;
 }
 
+.restarts {
+  margin: 0 0 20px 0;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
 /* Version comparison (current vs available) on the confirm stage */
 .versionCompare {
   display: flex;

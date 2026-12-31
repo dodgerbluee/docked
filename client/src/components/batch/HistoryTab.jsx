@@ -116,7 +116,6 @@ const HistoryTab = React.memo(function HistoryTab({ onTriggerBatch, onTriggerTra
           role="button"
           tabIndex={0}
           aria-expanded={!collapsedSections.has("next-scheduled-runs")}
-          aria-label={`Next runs - ${collapsedSections.has("next-scheduled-runs") ? "Expand" : "Collapse"}`}
         >
           <div className={styles.stackHeaderLeft}>
             <span className={styles.stackToggle} aria-hidden="true">
@@ -224,7 +223,6 @@ const HistoryTab = React.memo(function HistoryTab({ onTriggerBatch, onTriggerTra
           role="button"
           tabIndex={0}
           aria-expanded={!collapsedSections.has("run-history")}
-          aria-label={`Run history - ${collapsedSections.has("run-history") ? "Expand" : "Collapse"}`}
         >
           <div className={styles.stackHeaderLeft}>
             <span className={styles.stackToggle} aria-hidden="true">
