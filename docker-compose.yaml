@@ -26,8 +26,8 @@ services:
       # first boot and persists it to /data/jwt_secret (0600), so sessions
       # survive restarts without any key ever living in this file.
       # - JWT_SECRET=...
-      # TRUSTED_PROXIES: CIDRs whose X-Forwarded-For we honor. Default is
-      # loopback + private ranges, which covers a same-host/LAN reverse proxy.
+      # TRUSTED_PROXIES: addresses or CIDRs of your reverse proxy. Without it,
+      # visitors behind a proxy in a private network share one larger limit.
       # - TRUSTED_PROXIES=127.0.0.1,192.168.1.0/24
       # GitHub PAT for API rate limit (60 -> 5,000 req/hr). Fine-grained token with public repo read access is sufficient.
       # Set it in the shell or in an .env file next to this one, never here.

@@ -13,11 +13,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Saved tokens, webhook addresses and runner keys are encrypted with `encryption_key` in the data folder.
 - The image runs as user 10001 and answers `/healthz` as well as `/health`.
 - Only an admin can add accounts, unless open sign-up is turned on.
-- The account menu shows the released version.
+- The account menu shows the released version. `APP_VERSION` and `PACKAGE_JSON` no longer change it.
+- A session ends after 12 hours without use, and 7 days after signing in at the latest. Existing sessions and API tokens keep working.
+- Failed sign-ins are limited per account and address, and never keep out a browser or address that signed in before.
+- `X-Forwarded-For` is only fully trusted from the addresses in `TRUSTED_PROXIES`.
+- An SSO account belongs to the issuer address of its provider. Changing that address asks whether it is still the same provider.
+- New usernames may not differ from another in upper and lower case alone, and have at most 100 characters.
+- Saved credentials are also wiped from the unused parts of the database file.
+- The upgrade dialog names the other containers that restart.
 
 ### Upgrade note
 
-The first start saves a copy of the database in `backups/` beside it. Earlier versions cannot read the upgraded database; restore that copy to go back.
+The first start saves a copy of the database in `backups/` beside it. Earlier versions cannot read the upgraded database; restore that copy to go back. A copy from before tokens were encrypted still holds them as plain text.
 
 ### Added
 
