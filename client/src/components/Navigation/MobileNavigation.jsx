@@ -24,7 +24,6 @@ const MobileNavigation = ({
         to={PAGE_PATHS[TAB_NAMES.SUMMARY]}
         className={`${styles.navItem} ${activeTab === TAB_NAMES.SUMMARY ? styles.active : ""}`}
         onClick={() => onTabChange(TAB_NAMES.SUMMARY)}
-        aria-label="Summary"
         aria-current={activeTab === TAB_NAMES.SUMMARY ? "page" : undefined}
       >
         <Home size={20} aria-hidden="true" />
@@ -35,14 +34,14 @@ const MobileNavigation = ({
         to={PAGE_PATHS[TAB_NAMES.CONTAINERS]}
         className={`${styles.navItem} ${activeTab === TAB_NAMES.CONTAINERS ? styles.active : ""}`}
         onClick={() => onTabChange(TAB_NAMES.CONTAINERS)}
-        aria-label={`Containers${containersWithUpdates.length > 0 ? `, ${containersWithUpdates.length} updates` : ""}`}
         aria-current={activeTab === TAB_NAMES.CONTAINERS ? "page" : undefined}
       >
         <Layers size={20} aria-hidden="true" />
         <span className={styles.navLabel}>Containers</span>
         {containersWithUpdates.length > 0 && (
-          <span className={styles.navBadge} aria-hidden="true">
+          <span className={styles.navBadge}>
             {containersWithUpdates.length}
+            <span className="sr-only"> updates</span>
           </span>
         )}
       </Link>
@@ -51,14 +50,14 @@ const MobileNavigation = ({
         to={PAGE_PATHS[TAB_NAMES.APPS]}
         className={`${styles.navItem} ${activeTab === TAB_NAMES.APPS ? styles.active : ""}`}
         onClick={() => onTabChange(TAB_NAMES.APPS)}
-        aria-label={`Apps${appsWithUpdates > 0 ? `, ${appsWithUpdates} updates` : ""}`}
         aria-current={activeTab === TAB_NAMES.APPS ? "page" : undefined}
       >
         <Cpu size={20} aria-hidden="true" />
         <span className={styles.navLabel}>Apps</span>
         {appsWithUpdates > 0 && (
-          <span className={styles.navBadge} aria-hidden="true">
+          <span className={styles.navBadge}>
             {appsWithUpdates}
+            <span className="sr-only"> updates</span>
           </span>
         )}
       </Link>
@@ -67,14 +66,14 @@ const MobileNavigation = ({
         to={PAGE_PATHS[TAB_NAMES.TRACKED_APPS]}
         className={`${styles.navItem} ${activeTab === TAB_NAMES.TRACKED_APPS ? styles.active : ""}`}
         onClick={() => onTabChange(TAB_NAMES.TRACKED_APPS)}
-        aria-label={`Repos${trackedAppsBehind > 0 ? `, ${trackedAppsBehind} behind` : ""}`}
         aria-current={activeTab === TAB_NAMES.TRACKED_APPS ? "page" : undefined}
       >
         <MonitorSmartphone size={20} aria-hidden="true" />
         <span className={styles.navLabel}>Repos</span>
         {trackedAppsBehind > 0 && (
-          <span className={styles.navBadge} aria-hidden="true">
+          <span className={styles.navBadge}>
             {trackedAppsBehind}
+            <span className="sr-only"> behind</span>
           </span>
         )}
       </Link>
@@ -83,7 +82,6 @@ const MobileNavigation = ({
         to={PAGE_PATHS[TAB_NAMES.ANALYTICS]}
         className={`${styles.navItem} ${activeTab === TAB_NAMES.ANALYTICS ? styles.active : ""}`}
         onClick={() => onTabChange(TAB_NAMES.ANALYTICS)}
-        aria-label="Analytics"
         aria-current={activeTab === TAB_NAMES.ANALYTICS ? "page" : undefined}
       >
         <BarChart3 size={20} aria-hidden="true" />

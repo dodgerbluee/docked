@@ -5,7 +5,7 @@
  * Interactions:
  * - Tap/click: mark as upgraded (when update available)
  * - Long-press: open edit mode
- * - Keyboard: tab to reveal the Edit control
+ * - Edit button: the same, always visible
  */
 
 import React, { useMemo, useCallback, useRef, useEffect } from "react";
@@ -194,7 +194,6 @@ const TrackedAppCard = React.memo(function TrackedAppCard({ image, onEdit, onUpg
               )}
             </span>
           </div>
-          {/* Revealed on keyboard focus; pointer users retain press-and-hold. */}
           <Button
             variant="ghost"
             size="sm"

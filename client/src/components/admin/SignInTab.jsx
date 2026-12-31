@@ -67,7 +67,9 @@ export default function SignInTab() {
               label="Sign in with a password"
               checked={sso.settings.allowLocalLogin}
               disabled={locked}
-              onChange={(allowLocalLogin) => change({ allowLocalLogin })}
+              onChange={(allowLocalLogin) =>
+                allowLocalLogin ? change({ allowLocalLogin }) : setDialog({ kind: "password" })
+              }
             />
           </SettingRow>
           <SettingRow
@@ -161,6 +163,22 @@ export default function SignInTab() {
           }}
         />
       )}
+      <ConfirmDialog
+        isOpen={dialog?.kind === "password"}
+        onClose={close}
+        onConfirm={async () => {
+          const result = await sso.updateSettings({ allowLocalLogin: false });
+          if (!result.success) throw new Error(result.error);
+        }}
+        title="Turn off password sign-in?"
+        message={
+          sso.providers.some((provider) => provider.enabled)
+            ? "Everyone except instance admins needs a connected single sign-on account to sign in. People who are signed in now stay signed in."
+            : "No provider is on here, so unless one is set in the environment, only instance admins can still sign in. People who are signed in now stay signed in."
+        }
+        confirmText="Turn off"
+        busyText="Turning off…"
+      />
       <ConfirmDialog
         isOpen={dialog?.kind === "remove"}
         onClose={close}

@@ -7,6 +7,7 @@ import ModalActions from "./ModalActions";
 import { fetchContainersGraphql } from "../../graphql/containers";
 import { MODAL_STAGES } from "../../constants/modalStages";
 import { TIMING } from "../../constants/timing";
+import StackRestarts from "./StackRestarts";
 import styles from "./UpgradeProgressModal.module.css";
 
 /**
@@ -24,6 +25,7 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
   onNavigateToLogs,
   showProgressInPage = false,
   onConfirmForBanner,
+  allContainers = [],
 }) {
   const [stage, setStage] = useState(MODAL_STAGES.CONFIRM);
   const [currentStep, setCurrentStep] = useState(0);
@@ -371,6 +373,13 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
                 </div>
               )
             )}
+            {container && (
+              <StackRestarts
+                upgraded={[container]}
+                containers={allContainers}
+                className={styles.restarts}
+              />
+            )}
             <ModalActions
               onSubmit={() => {
                 if (showProgressInPage && onConfirmForBanner && container) {
@@ -513,6 +522,7 @@ UpgradeProgressModal.propTypes = {
   onNavigateToLogs: PropTypes.func,
   showProgressInPage: PropTypes.bool,
   onConfirmForBanner: PropTypes.func,
+  allContainers: PropTypes.arrayOf(PropTypes.object),
 };
 
 UpgradeProgressModal.displayName = "UpgradeProgressModal";

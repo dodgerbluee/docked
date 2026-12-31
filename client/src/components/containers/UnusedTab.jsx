@@ -106,7 +106,6 @@ const UnusedTab = React.memo(function UnusedTab({
           role="button"
           tabIndex={0}
           aria-expanded={!collapsedUnusedImages}
-          aria-label={`Unused images - ${collapsedUnusedImages ? "Expand" : "Collapse"}`}
         >
           <div className={styles.stackHeaderLeft}>
             <span className={styles.stackToggle} aria-hidden="true">

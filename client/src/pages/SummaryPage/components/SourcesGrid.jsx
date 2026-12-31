@@ -23,7 +23,7 @@ const SourcesGrid = ({ sourceStats, shouldShowEmptyState, onInstanceClick, onSta
       <div className={styles.header}>
         <div className={styles.headerContent}>
           <Server size={20} className={styles.headerIcon} />
-          <h3 className={styles.title}>Sources</h3>
+          <h2 className={styles.title}>Sources</h2>
         </div>
       </div>
 
@@ -42,7 +42,7 @@ const SourcesGrid = ({ sourceStats, shouldShowEmptyState, onInstanceClick, onSta
                 onClick={() => onInstanceClick && onInstanceClick(instance.name)}
               >
                 <div className={styles.cardHeader}>
-                  <h4 className={styles.instanceName}>
+                  <h3 className={styles.instanceName}>
                     <button
                       type="button"
                       className="card-name"
@@ -54,7 +54,7 @@ const SourcesGrid = ({ sourceStats, shouldShowEmptyState, onInstanceClick, onSta
                     >
                       {instance.name}
                     </button>
-                  </h4>
+                  </h3>
                 </div>
 
                 <div className={styles.instanceStats}>
@@ -66,7 +66,6 @@ const SourcesGrid = ({ sourceStats, shouldShowEmptyState, onInstanceClick, onSta
                     }}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${instance.withUpdates} updates on ${instance.name}`}
                     onKeyDown={onActivate(
                       () => onStatClick && onStatClick(instance.name, "updates")
                     )}
@@ -77,7 +76,9 @@ const SourcesGrid = ({ sourceStats, shouldShowEmptyState, onInstanceClick, onSta
                       >
                         {instance.withUpdates}
                       </div>
-                      <div className={styles.statLabel}>Updates</div>
+                      <div className={styles.statLabel}>
+                        Updates<span className="sr-only"> on {instance.name}</span>
+                      </div>
                     </div>
                   </div>
 
@@ -89,14 +90,15 @@ const SourcesGrid = ({ sourceStats, shouldShowEmptyState, onInstanceClick, onSta
                     }}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${instance.upToDate} up to date on ${instance.name}`}
                     onKeyDown={onActivate(
                       () => onStatClick && onStatClick(instance.name, "current")
                     )}
                   >
                     <div className={styles.statContent}>
                       <div className={styles.statValue}>{instance.upToDate}</div>
-                      <div className={styles.statLabel}>Current</div>
+                      <div className={styles.statLabel}>
+                        Current<span className="sr-only"> on {instance.name}</span>
+                      </div>
                     </div>
                   </div>
 
@@ -108,14 +110,15 @@ const SourcesGrid = ({ sourceStats, shouldShowEmptyState, onInstanceClick, onSta
                     }}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${instance.unusedImages} unused images on ${instance.name}`}
                     onKeyDown={onActivate(
                       () => onStatClick && onStatClick(instance.name, "unused")
                     )}
                   >
                     <div className={styles.statContent}>
                       <div className={styles.statValue}>{instance.unusedImages}</div>
-                      <div className={styles.statLabel}>Unused</div>
+                      <div className={styles.statLabel}>
+                        Unused<span className="sr-only"> on {instance.name}</span>
+                      </div>
                     </div>
                   </div>
                 </div>

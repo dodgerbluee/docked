@@ -5,15 +5,17 @@
 import React from "react";
 import PropTypes from "prop-types";
 import ModalActions from "../../ModalActions";
+import StackRestarts from "../../StackRestarts";
 import styles from "../../BatchUpgradeProgressModal.module.css";
 
 /**
  * Confirmation stage component
  * @param {Object} props
  * @param {Array} props.containers - Containers array
+ * @param {Array} props.allContainers - Every container, to name the ones that restart too
  * @param {Function} props.onConfirm - Confirm handler
  */
-const ConfirmStage = ({ containers, onConfirm }) => {
+const ConfirmStage = ({ containers, allContainers = [], onConfirm }) => {
   return (
     <div className={styles.confirmStage}>
       <p className={styles.message}>
@@ -34,6 +36,7 @@ const ConfirmStage = ({ containers, onConfirm }) => {
           </div>
         )}
       </div>
+      <StackRestarts upgraded={containers} containers={allContainers} className={styles.message} />
       <ModalActions onSubmit={onConfirm} submitLabel="Upgrade" />
     </div>
   );
@@ -41,6 +44,7 @@ const ConfirmStage = ({ containers, onConfirm }) => {
 
 ConfirmStage.propTypes = {
   containers: PropTypes.arrayOf(PropTypes.object).isRequired,
+  allContainers: PropTypes.arrayOf(PropTypes.object),
   onConfirm: PropTypes.func.isRequired,
 };
 

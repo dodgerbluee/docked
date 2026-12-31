@@ -35,7 +35,6 @@ const SectionHeader = ({ sectionKey, title, count, isCollapsed, onToggle }) => {
       role="button"
       tabIndex={0}
       aria-expanded={!isCollapsed}
-      aria-label={`${title} - ${isCollapsed ? "Expand" : "Collapse"}`}
     >
       <div className={styles.stackHeaderLeft}>
         <span className={styles.stackToggle} aria-hidden="true">

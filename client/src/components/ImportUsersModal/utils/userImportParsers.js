@@ -74,14 +74,14 @@ export function parseUserImportFile(fileContent) {
       }
     }
 
+    // The first account of a new installation becomes the instance admin, and
+    // only an admin may add the rest, so admins come first.
+    usersArray = [...usersArray].sort(
+      (a, b) => Number(Boolean(isInstanceAdmin(b))) - Number(Boolean(isInstanceAdmin(a)))
+    );
+
     // Identify instance admin users for summary display
-    const instanceAdminUsers = usersArray.filter((user) => {
-      const instanceAdmin =
-        user.instanceAdmin !== undefined
-          ? user.instanceAdmin
-          : user.instance_admin === true || user.instance_admin === 1;
-      return instanceAdmin;
-    });
+    const instanceAdminUsers = usersArray.filter(isInstanceAdmin);
 
     return {
       success: true,

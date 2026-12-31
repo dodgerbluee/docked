@@ -1,6 +1,7 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useContainerStars } from "../../../pages/ContainersPage/hooks/useContainerStars";
 import { useContainersSearch } from "../../../pages/ContainersPage/hooks/useContainersSearch";
 import SourcesSidebar from "../SourcesSidebar";
@@ -80,11 +81,10 @@ describe("restored Container Details", () => {
     expect(cardProps.onUpgrade).not.toHaveBeenCalled();
   });
 
-  it("keyboard name activation opens details, while the card body opens upgrade confirmation", () => {
+  it("keyboard name activation opens details, while the card body opens upgrade confirmation", async () => {
     render(<SourceContainerCard {...cardProps} showUpdates />);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Open container details for web" }), {
-      key: "Enter",
-    });
+    screen.getByRole("button", { name: "Open container details for web" }).focus();
+    await userEvent.keyboard("{Enter}");
     expect(cardProps.onOpenDetails).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("article"));
     expect(cardProps.onUpgrade).toHaveBeenCalledWith(container);

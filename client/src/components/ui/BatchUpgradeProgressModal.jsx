@@ -22,6 +22,7 @@ const BatchUpgradeProgressModal = React.memo(function BatchUpgradeProgressModal(
   onNavigateToLogs,
   showProgressInPage = false,
   onConfirmForBanner,
+  allContainers = [],
 }) {
   // Use extracted hook (only needed when not showProgressInPage)
   const {
@@ -66,7 +67,13 @@ const BatchUpgradeProgressModal = React.memo(function BatchUpgradeProgressModal(
       className={styles.modal}
     >
       <div className={styles.content}>
-        {stage === "confirm" && <ConfirmStage containers={containers} onConfirm={confirmHandler} />}
+        {stage === "confirm" && (
+          <ConfirmStage
+            containers={containers}
+            allContainers={allContainers}
+            onConfirm={confirmHandler}
+          />
+        )}
 
         {stage === "progress" && (
           <ProgressStage
@@ -113,6 +120,7 @@ BatchUpgradeProgressModal.propTypes = {
   onNavigateToLogs: PropTypes.func,
   showProgressInPage: PropTypes.bool,
   onConfirmForBanner: PropTypes.func,
+  allContainers: PropTypes.arrayOf(PropTypes.object),
 };
 
 BatchUpgradeProgressModal.displayName = "BatchUpgradeProgressModal";

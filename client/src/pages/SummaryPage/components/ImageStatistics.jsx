@@ -42,7 +42,7 @@ const ImageStatistics = ({
       <div className={styles.header}>
         <div className={styles.headerContent}>
           <Package size={20} className={styles.headerIcon} />
-          <h3 className={styles.title}>Images</h3>
+          <h2 className={styles.title}>Images</h2>
         </div>
       </div>
 

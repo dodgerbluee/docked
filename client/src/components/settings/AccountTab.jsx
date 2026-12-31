@@ -176,7 +176,7 @@ export default function AccountTab({
             title="Signed in"
             detail={
               expiresAt
-                ? `Until ${new Date(expiresAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`
+                ? `Until ${new Date(expiresAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} if you do not use Docked. Every visit extends it, up to 7 days after you signed in.`
                 : "On this browser."
             }
           >

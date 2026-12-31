@@ -457,7 +457,7 @@ function LogsTab() {
       )}
       {/* A scrolling area has to be reachable by keyboard. */}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-      <div className={styles.content} tabIndex={0} role="region" aria-label="Server log">
+      <div className={styles.content} tabIndex={0} role="region" aria-label="Log lines">
         {formattedLogs ? (
           <div className={styles.logContent}>{formattedLogs}</div>
         ) : (
