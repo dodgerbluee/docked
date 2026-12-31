@@ -63,9 +63,12 @@ export function useAccountActions({
     [run, onPasswordUpdateSuccess]
   );
 
-  const connectSSO = useCallback(async (provider) => {
+  const connectSSO = useCallback(async (provider, currentPassword) => {
     try {
-      const { data } = await axios.post(`${API_BASE_URL}/api/auth/oauth/connect`, { provider });
+      const { data } = await axios.post(`${API_BASE_URL}/api/auth/oauth/connect`, {
+        provider,
+        currentPassword,
+      });
       window.location.assign(data.url);
     } catch (err) {
       throw new Error(err.response?.data?.error || "The provider could not be reached.", {

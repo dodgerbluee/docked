@@ -10,6 +10,7 @@ import Button from "../ui/Button";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import LoadError from "../ui/LoadError";
 import LoadingSpinner from "../ui/LoadingSpinner";
+import ConnectModal from "./account/ConnectModal";
 import ProfileModal from "./account/ProfileModal";
 import PasswordModal from "./account/PasswordModal";
 import ProfilePicture from "./account/ProfilePicture";
@@ -32,7 +33,7 @@ export default function AccountTab({
   const [dialog, setDialog] = useState(null);
   const [providers, setProviders] = useState([]);
   const [expiresAt, setExpiresAt] = useState(null);
-  const [connecting, setConnecting] = useState("");
+  const [connecting, setConnecting] = useState(null);
   const actions = useAccountActions({
     refreshAccount,
     onUsernameUpdate,
@@ -77,16 +78,6 @@ export default function AccountTab({
   const close = () => setDialog(null);
   const connected = account.ssoProvider;
   const providerName = (slug) => providers.find((p) => p.name === slug)?.displayName || slug;
-
-  const connect = async (provider) => {
-    setConnecting(provider);
-    try {
-      await actions.connectSSO(provider);
-    } catch (err) {
-      toast.error(err.message);
-      setConnecting("");
-    }
-  };
 
   return (
     <>
@@ -155,15 +146,19 @@ export default function AccountTab({
                 key={provider.name}
                 title={provider.displayName}
                 badge="Not connected"
-                detail="Connect it to sign in without a password."
+                detail={
+                  account.hasPassword
+                    ? "Connect it to sign in without a password."
+                    : "Ask an admin to set a password for you first."
+                }
               >
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={Boolean(connecting)}
-                  onClick={() => connect(provider.name)}
+                  disabled={!account.hasPassword}
+                  onClick={() => setConnecting(provider)}
                 >
-                  {connecting === provider.name ? "Connecting…" : "Connect"}
+                  Connect
                 </Button>
               </SettingRow>
             ))}
@@ -204,6 +199,13 @@ export default function AccountTab({
             await actions.updatePassword(current, next);
             toast.success("Password changed.");
           }}
+        />
+      )}
+      {connecting && (
+        <ConnectModal
+          name={connecting.displayName}
+          onClose={() => setConnecting(null)}
+          onConnect={(password) => actions.connectSSO(connecting.name, password)}
         />
       )}
       <ConfirmDialog

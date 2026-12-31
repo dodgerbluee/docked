@@ -571,3 +571,31 @@ func TestTwoRequestsForOneName(t *testing.T) {
 		t.Errorf("rename: %v", err)
 	}
 }
+
+func TestWrongPasswordsForConnectLeaveSignInAlone(t *testing.T) {
+	env := newTestEnv(t, true)
+	call := func(method, path, body string) (int, string) {
+		t.Helper()
+		req, _ := http.NewRequest(method, env.ts.URL+path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+env.token(t, env.memberID, "member"))
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		text, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(text)
+	}
+	wrong := `{"provider":"sso","currentPassword":"wrong"}`
+	for i := range 20 {
+		if status, text := call(http.MethodPost, "/api/auth/oauth/connect", wrong); status != http.StatusForbidden {
+			t.Fatalf("try %d = %d %s", i, status, text)
+		}
+	}
+	if status, text := call(http.MethodPost, "/api/auth/oauth/connect", wrong); status != http.StatusTooManyRequests || !strings.Contains(text, "Too many tries") {
+		t.Fatalf("try 21 = %d %s", status, text)
+	}
+	if status, _ := call(http.MethodGet, "/api/auth/oauth/login?provider=sso", ""); status == http.StatusTooManyRequests {
+		t.Fatal("single sign-on is refused after wrong passwords in Settings")
+	}
+}
