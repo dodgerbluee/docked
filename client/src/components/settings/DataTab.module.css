@@ -311,7 +311,7 @@
 
 .expandHint {
   color: var(--text-secondary);
-  font-size: 0.75em;
+  font-size: 0.8125rem;
   font-style: italic;
   margin-left: 8px;
 }
@@ -327,7 +327,7 @@
 }
 
 .dataHeader {
-  font-size: 0.75em;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
