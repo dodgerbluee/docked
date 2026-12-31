@@ -266,7 +266,7 @@ body.dark-mode .checkbox:has(input[type="checkbox"]:focus-visible)::before {
 }
 
 .runnerBadge {
-  font-size: 0.65rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;

@@ -195,7 +195,7 @@ body.dark-mode .skipUserButton:hover:not(:disabled) {
 }
 
 .skipHelperText {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-tertiary);
   text-align: center;
   white-space: nowrap;

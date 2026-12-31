@@ -675,7 +675,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                         dataKey="name"
                         width={150}
                         stroke="rgba(255,255,255,0.5)"
-                        tick={{ fontSize: 12 }}
+                        tick={{ fontSize: 13 }}
                       />
                       <Tooltip content={<CustomTooltip />} />
                       <Bar dataKey="count" fill={COLORS.cyan} name="Runs">

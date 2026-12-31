@@ -105,7 +105,7 @@ body.dark-mode .sidebarItem.active {
 
 .countBadge {
   flex-shrink: 0;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   padding: 1px 6px;
   border-radius: 10px;
   background: rgba(30, 144, 255, 0.15);
@@ -125,7 +125,7 @@ body.dark-mode .countBadge {
 /* Updates item — same style as other tabs */
 .updatesItem .updatesBadge {
   flex-shrink: 0;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   padding: 1px 6px;
   border-radius: 10px;
   background: rgba(30, 144, 255, 0.15);

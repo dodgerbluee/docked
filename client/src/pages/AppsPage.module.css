@@ -268,7 +268,7 @@ body.dark-mode .stackHeader:hover {
 }
 
 .runnerUrl {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -280,7 +280,7 @@ body.dark-mode .stackHeader:hover {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   padding: 1px 6px;
   border-radius: 8px;
   background: var(--bg-primary);
@@ -406,7 +406,7 @@ body.dark-mode .emptyStateLink:hover {
 }
 
 .updateCardVersions {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   font-family: monospace;
 }
@@ -421,7 +421,7 @@ body.dark-mode .emptyStateLink:hover {
   align-items: center;
   gap: 5px;
   padding: 6px 14px;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   background: rgba(245, 158, 11, 0.12);
   border: 1px solid rgba(245, 158, 11, 0.4);
@@ -507,7 +507,7 @@ body.dark-mode .emptyStateLink:hover {
 }
 
 .confirmLastRunFail {
-  color: var(--text-error, #ef4444);
+  color: var(--text-danger);
 }
 
 .confirmCommand {
@@ -517,7 +517,7 @@ body.dark-mode .emptyStateLink:hover {
 }
 
 .confirmCommandLabel {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -532,7 +532,7 @@ body.dark-mode .emptyStateLink:hover {
   border-radius: 8px;
   color: var(--text-primary);
   font-family: monospace;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
@@ -543,7 +543,7 @@ body.dark-mode .emptyStateLink:hover {
 
 .confirmCommandMissing {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   font-style: italic;
 }
@@ -551,7 +551,7 @@ body.dark-mode .emptyStateLink:hover {
 .confirmPersistentNote {
   margin: 12px 0 0;
   padding: 8px 10px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
   color: var(--text-secondary);
   background: var(--bg-secondary, rgba(148, 163, 184, 0.08));
@@ -598,7 +598,7 @@ body.dark-mode .emptyStateLink:hover {
 .bulkBar > span {
   margin-left: auto;
   color: var(--text-secondary);
-  font-size: 0.81rem;
+  font-size: 0.8125rem;
 }
 .bulkBar b {
   color: var(--dodger-blue);
@@ -633,7 +633,7 @@ body.dark-mode .emptyStateLink:hover {
 }
 .reviewItem details {
   grid-column: 1/-1;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   cursor: pointer;
   color: var(--text-secondary);
 }

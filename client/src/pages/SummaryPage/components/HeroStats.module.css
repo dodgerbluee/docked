@@ -101,7 +101,7 @@
 }
 
 .cardSubtext {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-tertiary);
   margin-top: 4px;
 }
@@ -181,10 +181,10 @@
   }
 
   .cardLabel {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
   }
 
   .cardSubtext {
-    font-size: 0.6875rem;
+    font-size: 0.8125rem;
   }
 }

@@ -317,7 +317,7 @@ body.dark-mode .historyCard:hover {
   background: rgba(30, 144, 255, 0.1);
   color: var(--dodger-blue);
   border-radius: 12px;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 
@@ -349,7 +349,7 @@ body.dark-mode .historyCard:hover {
 }
 
 .imageLabel {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-tertiary);
   text-transform: uppercase;
   letter-spacing: 0.5px;

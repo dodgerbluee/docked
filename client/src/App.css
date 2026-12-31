@@ -41,7 +41,7 @@ html[data-theme="dark"] {
   --spacing-2xl: 40px;
 
   /* Typography Tokens */
-  --font-size-xs: 0.75rem;
+  --font-size-xs: 0.8125rem;
   --font-size-sm: 0.875rem;
   --font-size-base: 1rem;
   --font-size-lg: 1.125rem;
@@ -51,8 +51,8 @@ html[data-theme="dark"] {
   --font-size-4xl: 2.25rem;
 
   /* Mobile Typography Tokens */
-  --font-size-mobile-xs: 0.6875rem;
-  --font-size-mobile-sm: 0.75rem;
+  --font-size-mobile-xs: 0.8125rem;
+  --font-size-mobile-sm: 0.8125rem;
   --font-size-mobile-base: 0.875rem;
   --font-size-mobile-lg: 1rem;
   --font-size-mobile-xl: 1.125rem;
@@ -955,7 +955,7 @@ body.dark-mode .instance-stat .stat-number.current {
 }
 
 .instance-stat .stat-text {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-tertiary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -1141,7 +1141,7 @@ body.dark-mode .stack-header:hover {
 .stack-toggle {
   background: none;
   border: none;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--dodger-blue);
   cursor: pointer;
   padding: 0;
@@ -1179,7 +1179,7 @@ body.dark-mode .stack-toggle {
   padding: 3px 10px;
   border-radius: 10px;
   font-weight: 600;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .section-header {
@@ -1326,7 +1326,7 @@ body.dark-mode .batch-upgrade-button:hover:not(:disabled) {
 .badge {
   padding: 3px 10px;
   border-radius: 10px;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -1627,7 +1627,7 @@ body.dark-mode .content-tab.active {
   display: inline-block;
   padding: 0;
   border-radius: 0;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   margin-left: 6px;
 }

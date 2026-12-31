@@ -355,7 +355,7 @@ body.dark-mode .checkbox:has(input[type="checkbox"]:focus-visible)::before {
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--text-tertiary);
   background: var(--bg-tertiary);
