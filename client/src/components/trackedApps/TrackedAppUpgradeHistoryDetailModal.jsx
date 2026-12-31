@@ -5,17 +5,9 @@
 
 import React from "react";
 import PropTypes from "prop-types";
-import {
-  CheckCircle2,
-  XCircle,
-  Clock,
-  Github,
-  Gitlab,
-  Tag,
-  Hash,
-  Package,
-  FileText,
-} from "lucide-react";
+import { CheckCircle2, XCircle, Clock, Tag, Hash, Package, FileText } from "lucide-react";
+import GitHubIcon from "../icons/GitHubIcon";
+import GitLabIcon from "../icons/GitLabIcon";
 import Modal from "../ui/Modal";
 import styles from "./TrackedAppUpgradeHistoryDetailModal.module.css";
 
@@ -52,9 +44,9 @@ function formatDate(dateString) {
 function getProviderIcon(provider) {
   switch (provider) {
     case "github":
-      return Github;
+      return GitHubIcon;
     case "gitlab":
-      return Gitlab;
+      return GitLabIcon;
     case "docker":
       return Package;
     default:

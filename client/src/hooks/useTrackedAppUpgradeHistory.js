@@ -77,7 +77,7 @@ export function useTrackedAppUpgradeHistory() {
       const totalCap = options.limit || 100;
       const pageSize = Math.min(totalCap, SERVER_MAX_PAGE);
       const rows = [];
-      for (let offset = options.offset || 0; rows.length < totalCap; ) {
+      for (let offset = options.offset || 0; rows.length < totalCap;) {
         const want = Math.min(pageSize, totalCap - rows.length);
         const { data, error: gqlError } = await graphqlClient
           .query(TRACKED_APP_UPGRADE_HISTORY_QUERY, {
