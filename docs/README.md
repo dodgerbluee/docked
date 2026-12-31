@@ -1,25 +1,10 @@
 # Documentation
 
-This directory contains comprehensive documentation for the Docked project.
+Start with the [project README](../README.md): what Docked does, how to install, back up and upgrade it, and how to run it for development.
 
-## Available Documentation
+- [Database schema](./DATABASE_SCHEMA.md)
+- [Developer guide](./DEVELOPER_GUIDE.md)
+- [Architecture](./ARCHITECTURE.md)
+- [API endpoints](./API_ENDPOINTS.md)
 
-### Project Documentation
-
-- **[README.md](../README.md)** - Project overview and quick start
-- **[UPGRADE.md](../UPGRADE.md)** - Upgrade instructions
-- **[DATABASE_SETUP.md](../DATABASE_SETUP.md)** - Database setup guide
-- **[DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md)** - Database schema documentation (auto-generated)
-
-## Quick Links
-
-### For Developers
-
-- [Getting Started](../README.md#installation)
-- [Development Setup](../README.md#development-mode)
-- [Developer Guide](./DEVELOPER_GUIDE.md) - Setup, common tasks, and best practices
-- [Architecture Guide](./ARCHITECTURE.md) - System architecture and design patterns
-- [API Documentation](./API_ENDPOINTS.md) - Complete API reference
-- [Contributing](../README.md#contributing)
-
----
+Many files here were written for the earlier Node.js server and its Portainer connection. The server is now written in Go and reaches Docker through dockhand agents. Where a document and the code disagree, the code is right.
