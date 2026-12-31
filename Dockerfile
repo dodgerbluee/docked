@@ -18,7 +18,7 @@ COPY client/ ./
 RUN npm run build
 
 # Stage 2: Build Go GraphQL backend
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS backend-builder
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS backend-builder
 
 WORKDIR /app/backend
 
@@ -32,7 +32,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -o /docked-graphql 
 
 # Stage 3: Final image — Go binary only (Node fully retired in phase 8d;
 # Node above is build-time only)
-FROM alpine:3.22
+FROM alpine:3.25
 
 # Timezone + CA certs (Go needs /etc/ssl/certs for registry/OAuth/Discord HTTPS)
 RUN apk add --no-cache tzdata ca-certificates
