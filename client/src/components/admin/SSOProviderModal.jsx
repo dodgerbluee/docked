@@ -55,6 +55,7 @@ export default function SSOProviderModal({ provider, onSave, onTest, onClose }) 
     autoRegister: provider?.autoRegister ?? false,
     enabled: provider?.enabled ?? true,
     move: "",
+    currentPassword: "",
   });
   const [test, setTest] = useState(null); // { busy } | { ok } | { error }
   const issuer = values.issuerUrl.trim();
@@ -65,6 +66,17 @@ export default function SSOProviderModal({ provider, onSave, onTest, onClose }) 
   const asks = provider
     ? moved && plainIssuer(issuer) !== plainIssuer(provider.issuerUrl || "")
     : earlier;
+
+  // As the server decides it: a session alone must not choose who vouches for
+  // people at sign-in. A new name or turning it off needs nothing.
+  const needsOwnPassword =
+    !provider ||
+    moved ||
+    values.providerType !== provider.providerType ||
+    values.clientId.trim() !== provider.clientId ||
+    Boolean(values.clientSecret.trim()) ||
+    values.defaultRole !== provider.defaultRole ||
+    (values.enabled && !provider.enabled);
 
   // A result belongs to the address it was asked for; editing the field
   // retires both a shown result and one still on its way.
@@ -100,6 +112,7 @@ export default function SSOProviderModal({ provider, onSave, onTest, onClose }) 
         autoRegister: values.autoRegister,
         enabled: values.enabled,
         ...(asks && { sameProvider: values.move === "same" }),
+        ...(needsOwnPassword && { currentPassword: values.currentPassword }),
       });
     } catch (err) {
       if (err.code === "SAME_PROVIDER") setEarlier(true);
@@ -185,6 +198,16 @@ export default function SSOProviderModal({ provider, onSave, onTest, onClose }) 
         checked={values.enabled}
         onChange={(checked) => setValue("enabled", checked)}
       />
+      {needsOwnPassword && (
+        <Input
+          label="Your current password"
+          type="password"
+          autoComplete="current-password"
+          required
+          helperText="Your own, to confirm that this change comes from you."
+          {...bind("currentPassword")}
+        />
+      )}
     </FormModal>
   );
 }

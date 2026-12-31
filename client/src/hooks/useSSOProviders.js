@@ -94,7 +94,7 @@ export function useSSOProviders() {
       const { data, error: gqlError } = await graphqlClient
         .mutation(UPDATE_SSO_PROVIDER_MUTATION, { id: String(id), input: providerData })
         .toPromise();
-      if (gqlError) throw new Error(gqlError.message);
+      if (gqlError) throw new Error(gqlError.graphQLErrors?.[0]?.message || gqlError.message);
       requireSuccess(data?.updateSSOProvider, "Could not update the provider");
       await fetchProviders();
       return { success: true };

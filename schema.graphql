@@ -690,6 +690,8 @@ input CreateSSOProviderInput {
   autoRegister: Boolean
   defaultRole: String
   enabled: Boolean
+  # The caller's own password, required.
+  currentPassword: String
 }
 
 input UpdateSSOProviderInput {
@@ -706,6 +708,9 @@ input UpdateSSOProviderInput {
   autoRegister: Boolean
   defaultRole: String
   enabled: Boolean
+  # The caller's own password, required to change the type, address, client or
+  # role, to send a secret and to turn the provider on.
+  currentPassword: String
 }
 
 # -----------------------------------------------------------------------------

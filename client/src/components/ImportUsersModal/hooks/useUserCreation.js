@@ -122,8 +122,8 @@ export function useUserCreation({
         const isInstanceAdmin =
           wasMarkedAsInstanceAdmin && !verificationSkipped && verificationSuccessful;
 
-        // Someone signed in confirms a new instance admin with their password.
-        needsOwnPassword = isInstanceAdmin && Boolean(sessionToken);
+        // Someone signed in confirms an import with their password.
+        needsOwnPassword = Boolean(sessionToken);
         if (needsOwnPassword && !ownPassword) {
           setError("Enter your own current password.");
           return { success: false, imported: false, username };

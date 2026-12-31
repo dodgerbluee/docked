@@ -195,17 +195,18 @@ type CreateRunnerInput struct {
 }
 
 type CreateSSOProviderInput struct {
-	Name         string  `json:"name"`
-	DisplayName  string  `json:"displayName"`
-	ProviderType string  `json:"providerType"`
-	ClientID     string  `json:"clientId"`
-	ClientSecret string  `json:"clientSecret"`
-	IssuerURL    string  `json:"issuerUrl"`
-	SameProvider *bool   `json:"sameProvider,omitempty"`
-	Scopes       *string `json:"scopes,omitempty"`
-	AutoRegister *bool   `json:"autoRegister,omitempty"`
-	DefaultRole  *string `json:"defaultRole,omitempty"`
-	Enabled      *bool   `json:"enabled,omitempty"`
+	Name            string  `json:"name"`
+	DisplayName     string  `json:"displayName"`
+	ProviderType    string  `json:"providerType"`
+	ClientID        string  `json:"clientId"`
+	ClientSecret    string  `json:"clientSecret"`
+	IssuerURL       string  `json:"issuerUrl"`
+	SameProvider    *bool   `json:"sameProvider,omitempty"`
+	Scopes          *string `json:"scopes,omitempty"`
+	AutoRegister    *bool   `json:"autoRegister,omitempty"`
+	DefaultRole     *string `json:"defaultRole,omitempty"`
+	Enabled         *bool   `json:"enabled,omitempty"`
+	CurrentPassword *string `json:"currentPassword,omitempty"`
 }
 
 type CreateTrackedAppInput struct {
@@ -782,16 +783,17 @@ type UpdateRunnerInput struct {
 }
 
 type UpdateSSOProviderInput struct {
-	DisplayName  *string `json:"displayName,omitempty"`
-	ProviderType *string `json:"providerType,omitempty"`
-	ClientID     *string `json:"clientId,omitempty"`
-	ClientSecret *string `json:"clientSecret,omitempty"`
-	IssuerURL    *string `json:"issuerUrl,omitempty"`
-	SameProvider *bool   `json:"sameProvider,omitempty"`
-	Scopes       *string `json:"scopes,omitempty"`
-	AutoRegister *bool   `json:"autoRegister,omitempty"`
-	DefaultRole  *string `json:"defaultRole,omitempty"`
-	Enabled      *bool   `json:"enabled,omitempty"`
+	DisplayName     *string `json:"displayName,omitempty"`
+	ProviderType    *string `json:"providerType,omitempty"`
+	ClientID        *string `json:"clientId,omitempty"`
+	ClientSecret    *string `json:"clientSecret,omitempty"`
+	IssuerURL       *string `json:"issuerUrl,omitempty"`
+	SameProvider    *bool   `json:"sameProvider,omitempty"`
+	Scopes          *string `json:"scopes,omitempty"`
+	AutoRegister    *bool   `json:"autoRegister,omitempty"`
+	DefaultRole     *string `json:"defaultRole,omitempty"`
+	Enabled         *bool   `json:"enabled,omitempty"`
+	CurrentPassword *string `json:"currentPassword,omitempty"`
 }
 
 type UpdateTrackedAppInput struct {

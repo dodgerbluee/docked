@@ -536,6 +536,19 @@ func TestOAuthCallbackLinkRequiredThenLink(t *testing.T) {
 	if status != http.StatusUnauthorized || body["error"] != "Incorrect password" {
 		t.Fatalf("wrong password: %d %v", status, body)
 	}
+	// Another identity that claims the account has tries of its own, so it
+	// cannot keep the owner from connecting theirs.
+	other, err := signOAuthLinkToken(authTestSecret, "myidp", idp.srv.URL, &oauth.NormalizedUser{ID: "someone-else"},
+		&oauthResolvedUser{existingUserID: 1, existingUsername: "localuser"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 21 {
+		status, body = doJSON(t, h, http.MethodPost, "/auth/oauth/link", map[string]any{"linkToken": other, "password": "wrong"}, "")
+		if want := map[bool]int{true: http.StatusUnauthorized, false: http.StatusTooManyRequests}[i < 20]; status != want {
+			t.Fatalf("try %d of the other identity: %d %v", i+1, status, body)
+		}
+	}
 	// Not once the password changed after the redirect.
 	bump := func(by int) {
 		if _, err := database.Exec("UPDATE users SET token_version = token_version + ? WHERE username = 'localuser'", by); err != nil {

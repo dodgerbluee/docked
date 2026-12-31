@@ -80,6 +80,7 @@ var passwordFields = map[string]bool{
 // adminFields do so only when they are given the caller's password.
 var adminFields = map[string]bool{
 	"createUser": true, "updateUser": true, "setUserPassword": true, "setUserRole": true,
+	"createSSOProvider": true, "updateSSOProvider": true,
 }
 
 func takesPassword(field *ast.Field, vars map[string]any) bool {

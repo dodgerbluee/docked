@@ -275,7 +275,7 @@ Endpoints marked as **Public** do not require authentication.
 
 **Public** - Create user with full configuration (admin only)
 
-To create an instance admin, an instance admin sends the code from the server log as `verificationToken` and their own password as `currentPassword`. Without any account yet, the code alone is enough.
+An instance admin sends their own password as `currentPassword`. A new instance admin also needs the code from the server log as `verificationToken`. Without any account yet, no password is asked.
 
 **Request Body:**
 

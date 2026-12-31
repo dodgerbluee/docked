@@ -189,6 +189,15 @@ func SignIn(ctx context.Context, database *sql.DB, username, password string, pa
 	return user, nil
 }
 
+type identityKey struct{}
+
+// WithIdentity names who is confirming a password without a session: the
+// identity at a sign-in provider that is about to be connected. Its tries are
+// its own, so it cannot use up those of someone else.
+func WithIdentity(ctx context.Context, identity string) context.Context {
+	return context.WithValue(ctx, identityKey{}, identity)
+}
+
 // ConfirmPassword checks the current password of a signed-in user before a
 // change to their account. Its limit is separate, so strangers at the sign-in
 // page cannot use it up. It is counted per sign-in: whoever holds a stolen
@@ -198,7 +207,10 @@ func SignIn(ctx context.Context, database *sql.DB, username, password string, pa
 // nobody else can get in its way.
 func ConfirmPassword(ctx context.Context, user *db.UserRow, password string) error {
 	account := strconv.FormatInt(user.ID, 10)
-	key := account + "|" // no session: the tries that link an identity at sign-in
+	key := account + "|"
+	if identity, ok := ctx.Value(identityKey{}).(string); ok {
+		key += "identity|" + identity
+	}
 	if session, ok := SessionFrom(ctx); ok {
 		switch {
 		case session.SignIn != "":
@@ -258,9 +270,9 @@ var (
 	ErrNoOwnPassword  = errors.New("Your account has no password, so this cannot be confirmed. Ask another admin to set one, or use the reset-password command on the server.")
 )
 
-// ConfirmAdmin is ConfirmPassword for an admin about to make an instance admin
-// or to set a password: with their session alone, someone else could keep access
-// for good. An admin without a password is refused, never waved through.
+// ConfirmAdmin is ConfirmPassword for an admin about to make an instance admin,
+// to set a password, to import accounts or to decide who vouches for people at
+// sign-in: with their session alone, someone else could keep access for good. An admin without a password is refused, never waved through.
 func ConfirmAdmin(ctx context.Context, admin *db.UserRow, password string) error {
 	if admin.PasswordHash.String == "" {
 		return ErrNoOwnPassword

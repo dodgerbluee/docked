@@ -515,7 +515,11 @@ func OAuthLink(database *sql.DB, secret string) http.HandlerFunc {
 			runnerFail(w, http.StatusForbidden, errAccountDisabled.Error())
 			return
 		}
-		if err := auth.ConfirmPassword(r.Context(), user, password); err != nil {
+		providerName, _ := claims["providerName"].(string)
+		oauthID, _ := claims["oauthId"].(string)
+		issuer, _ := claims["issuer"].(string)
+		ctx := auth.WithIdentity(r.Context(), fmt.Sprintf("%q %q %q", providerName, issuer, oauthID))
+		if err := auth.ConfirmPassword(ctx, user, password); err != nil {
 			if errors.Is(err, auth.ErrTooManyAttempts) || errors.Is(err, auth.ErrBusy) {
 				runnerFail(w, http.StatusTooManyRequests, err.Error())
 			} else {
@@ -524,9 +528,6 @@ func OAuthLink(database *sql.DB, secret string) http.HandlerFunc {
 			return
 		}
 
-		providerName, _ := claims["providerName"].(string)
-		oauthID, _ := claims["oauthId"].(string)
-		issuer, _ := claims["issuer"].(string)
 		if err := db.LinkOAuthToUser(r.Context(), database, user.ID, user.TokenVersion, providerName, issuer, oauthID); err != nil {
 			slog.Error("Account linking failed", "error", err.Error())
 			runnerFail(w, http.StatusInternalServerError, "Account linking failed")

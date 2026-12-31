@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -428,7 +429,7 @@ func TestChangingAnIssuerAsksWhatItMeans(t *testing.T) {
 	exec(`INSERT INTO oauth_providers (id, name, display_name, provider_type, client_id, client_secret, issuer_url) VALUES (1, 'sso', 'SSO', 'generic_oidc', 'c', 's', 'https://one.example.com/')`)
 	exec(`UPDATE users SET oauth_provider = 'sso', oauth_provider_id = '1' WHERE username = 'member'`)
 	change := func(in map[string]any) gqlResp {
-		in["clientSecret"] = "s"
+		in["clientSecret"], in["currentPassword"] = "s", "adminpass"
 		return env.gql(t, admin, `mutation($in: UpdateSSOProviderInput!) { updateSSOProvider(id: "1", input: $in) { success } }`, map[string]any{"in": in})
 	}
 	mustGQL(t, change(map[string]any{"issuerUrl": "https://one.example.com"})) // only the slash
@@ -441,14 +442,29 @@ func TestChangingAnIssuerAsksWhatItMeans(t *testing.T) {
 	if got := issuer(); got != "https://two.example.com" {
 		t.Fatalf("the link followed to a different provider: %q", got)
 	}
-	// Not when the only instance admin would be left without a way in.
+	// Not when the only instance admin would be left without a way in. An admin
+	// without a password cannot ask for it, so this is one layer down.
 	exec(`UPDATE users SET oauth_provider = 'sso', oauth_provider_id = '2', password_hash = NULL WHERE username = 'admin'`)
-	wantGQLError(t, change(map[string]any{"issuerUrl": "https://four.example.com", "sameProvider": false}), "Set a password for an instance admin first")
-	mustGQL(t, change(map[string]any{"issuerUrl": "https://four.example.com", "sameProvider": true}))
+	wantGQLError(t, change(map[string]any{"issuerUrl": "https://four.example.com", "sameProvider": true}), "Your account has no password")
+	below := func(address string, same bool) error {
+		row, err := db.GetOAuthProviderByID(t.Context(), env.database, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return db.ChangeOAuthProvider(t.Context(), env.database, row, map[string]any{"issuer_url": address}, &same, db.EnvProvider{})
+	}
+	if err := below("https://four.example.com", false); err == nil || !strings.Contains(err.Error(), "Set a password for an instance admin first") {
+		t.Fatalf("the last way in: %v", err)
+	}
+	if err := below("https://four.example.com", true); err != nil {
+		t.Fatal(err)
+	}
 	// Two people have the same id at two providers: they cannot be at one.
 	exec(`CREATE UNIQUE INDEX one_identity ON users (oauth_provider, oauth_provider_id, oauth_issuer)`)
 	exec(`UPDATE users SET oauth_provider_id = '1' WHERE username = 'admin'`)
-	wantGQLError(t, change(map[string]any{"issuerUrl": "https://two.example.com", "sameProvider": true}), "more than one provider")
+	if err := below("https://two.example.com", true); err == nil || !strings.Contains(err.Error(), "more than one provider") {
+		t.Fatalf("two people with one id: %v", err)
+	}
 }
 
 func TestANewProviderAsksAboutEarlierAccounts(t *testing.T) {
@@ -469,7 +485,7 @@ func TestANewProviderAsksAboutEarlierAccounts(t *testing.T) {
 		return u
 	}
 	create := func(issuer string, same any) gqlResp {
-		in := map[string]any{"name": "sso", "displayName": "SSO", "providerType": "generic_oidc", "clientId": "c", "clientSecret": "s", "issuerUrl": issuer}
+		in := map[string]any{"name": "sso", "displayName": "SSO", "providerType": "generic_oidc", "clientId": "c", "clientSecret": "s", "issuerUrl": issuer, "currentPassword": "adminpass"}
 		if same != nil {
 			in["sameProvider"] = same
 		}
@@ -705,8 +721,8 @@ func TestLargeQueriesAreNotKept(t *testing.T) {
 	}
 }
 
-// adminRoutes are all the ways to make an instance admin or to set someone's
-// password. own is the JSON of the acting admin's password, or empty.
+// adminRoutes are all the ways to make an instance admin, to set someone's
+// password or to choose who vouches for people at sign-in. own is the JSON of the acting admin's password, or empty.
 var adminRoutes = map[string]func(env *testEnv, own string) (query string){
 	"createUser": func(_ *testEnv, own string) string {
 		return `mutation { createUser(input: {username: "second", password: "a long password", instanceAdmin: true` + own + `}) { id } }`
@@ -728,7 +744,32 @@ var adminRoutes = map[string]func(env *testEnv, own string) (query string){
 	},
 }
 
-// accounts is everything in the users table, to see that nothing has changed.
+func init() {
+	adminRoutes["createSSOProvider"] = func(_ *testEnv, own string) string {
+		return `mutation { createSSOProvider(input: {name: "new", displayName: "New", providerType: "generic_oidc", clientId: "c", clientSecret: "s", issuerUrl: "https://new.example.com", enabled: false` + own + `}) { success } }`
+	}
+	for name, field := range map[string]string{
+		"type": `providerType: "authentik"`, "address": `issuerUrl: "https://two.example.com", clientSecret: "s"`,
+		"client id": `clientId: "other"`, "secret": `clientSecret: "other"`,
+		"role": `defaultRole: "Administrator"`, "on": `enabled: true`,
+	} {
+		adminRoutes["updateSSOProvider, "+name] = func(_ *testEnv, own string) string {
+			return `mutation { updateSSOProvider(id: 7, input: {displayName: "Changed", ` + field + own + `}) { success } }`
+		}
+	}
+}
+
+// addProvider saves the provider those routes change. It is off.
+func (env *testEnv) addProvider(t *testing.T) {
+	t.Helper()
+	if _, err := env.database.Exec(`INSERT INTO oauth_providers (id, name, display_name, provider_type, client_id, client_secret, issuer_url, default_role, enabled)
+		VALUES (7, 'sso', 'SSO', 'generic_oidc', 'c', 's', 'https://one.example.com', 'Member', 0)`); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// accounts is everything about accounts and providers, to see that nothing has
+// changed.
 func (env *testEnv) accounts(t *testing.T) string {
 	t.Helper()
 	rows, err := env.database.Query("SELECT id, username, COALESCE(name, ''), COALESCE(password_hash, ''), role, instance_admin, disabled, token_version FROM users ORDER BY id")
@@ -745,6 +786,11 @@ func (env *testEnv) accounts(t *testing.T) string {
 		}
 		fmt.Fprintln(&all, id, username, name, hash, role, admin, disabled, version)
 	}
+	var providers sql.NullString
+	if err := env.database.QueryRow(`SELECT group_concat(id || name || display_name || provider_type || client_id || client_secret || issuer_url || default_role || enabled, x'0a') FROM oauth_providers`).Scan(&providers); err != nil {
+		t.Fatal(err)
+	}
+	all.WriteString(providers.String)
 	return all.String()
 }
 
@@ -752,7 +798,7 @@ func TestAdminsConfirmWithTheirPassword(t *testing.T) {
 	for name, route := range adminRoutes {
 		t.Run(name, func(t *testing.T) {
 			env := newTestEnv(t, true)
-			auth.ResetLimits()
+			env.addProvider(t)
 			admin := env.token(t, env.adminID, "admin")
 			before := env.accounts(t)
 			refused := func(token, own, text string) {
@@ -793,14 +839,19 @@ func TestAdminsConfirmWithTheirPassword(t *testing.T) {
 	}
 }
 
-func TestOrdinaryAccountChangesNeedNoPassword(t *testing.T) {
+func TestOrdinaryAdminChangesNeedNoPassword(t *testing.T) {
 	env := newTestEnv(t, true)
+	env.addProvider(t)
 	admin := env.token(t, env.adminID, "admin")
 	for _, q := range []string{
 		`mutation { createUser(input: {username: "plain", password: "a long password", instanceAdmin: false}) { id } }`,
 		`mutation { createUser(input: {username: "plain2", password: "a long password", role: ADMINISTRATOR}) { id } }`,
 		fmt.Sprintf(`mutation { a: updateUser(id: %d, input: {disabled: true}) { id } b: updateUser(id: %d, input: {disabled: false}) { id } }`, env.memberID, env.memberID),
-		// The form sends every field, so an admin stays one without a password.
+		// The form sends every field, so this is a new name.
+		`mutation { updateSSOProvider(id: 7, input: {displayName: "Renamed", providerType: "generic_oidc", clientId: "c", issuerUrl: "https://one.example.com", scopes: "openid", defaultRole: "Member", autoRegister: false, enabled: false}) { success } }`,
+		`mutation { updateSSOProvider(id: 7, input: {enabled: true, currentPassword: "adminpass"}) { success } }`,
+		`mutation { updateSSOProvider(id: 7, input: {enabled: false}) { success } }`,
+		// Likewise, an admin stays one without a password.
 		fmt.Sprintf(`mutation { updateUser(id: %d, input: {name: "Admin", role: ADMINISTRATOR, instanceAdmin: true, password: ""}) { id } }`, env.adminID),
 		fmt.Sprintf(`mutation { setUserRole(userId: %d, role: ADMINISTRATOR, instanceAdmin: true) { success } }`, env.adminID),
 		fmt.Sprintf(`mutation { updateUser(id: %d, input: {instanceAdmin: true, currentPassword: "adminpass"}) { id } }`, env.memberID),
@@ -825,7 +876,7 @@ func TestOneConfirmedAdminChangePerRequest(t *testing.T) {
 	}
 }
 
-func TestImportingAnAdminAsksForThePassword(t *testing.T) {
+func TestImportingAccountsAsksForThePassword(t *testing.T) {
 	env := newTestEnv(t, true)
 	auth.ResetLimits()
 	post := func(token, own string, admin bool) (int, string) {
@@ -892,9 +943,91 @@ func TestImportingAnAdminAsksForThePassword(t *testing.T) {
 	if _, err := env.database.Exec("DELETE FROM users WHERE username = 'second'"); err != nil {
 		t.Fatal(err)
 	}
-	if got, body := post(token, "", false); got != 200 {
+	before = env.accounts(t)
+	if got, body := post(token, "", false); got != 400 || env.accounts(t) != before {
+		t.Fatalf("an ordinary account without the password: %d %s", got, body)
+	}
+	if got, body := post(token, "adminpass", false); got != 200 {
 		t.Fatalf("an ordinary account: %d %s", got, body)
 	}
 }
 
 var importsFrom int
+
+// ownRoutes are the changes to one's own account that need the password. They
+// return the status, or 200, and the text of the answer.
+var ownRoutes = map[string]func(env *testEnv, t *testing.T, token, password string) (int, string){
+	"updatePassword": ownMutation(`mutation($p: String!) { updatePassword(input: {currentPassword: $p, newPassword: "a long password"}) { success } }`),
+	"updateUsername": ownMutation(`mutation($p: String!) { updateUsername(input: {newUsername: "renamed", password: $p}) { success } }`),
+	"profile, name":  ownMutation(`mutation($p: String!) { updateProfile(input: {username: "renamed", currentPassword: $p}) { success } }`),
+	"profile, email": ownMutation(`mutation($p: String!) { updateProfile(input: {email: "new@example.com", currentPassword: $p}) { success } }`),
+	"delete account": ownMutation(`mutation($p: String!) { deleteAccount(currentPassword: $p) { success } }`),
+	"connect to SSO": func(env *testEnv, t *testing.T, token, password string) (int, string) {
+		req, _ := http.NewRequest(http.MethodPost, env.ts.URL+"/api/auth/oauth/connect", strings.NewReader(`{"provider":"sso","currentPassword":"`+password+`"}`))
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		text, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(text)
+	},
+}
+
+func ownMutation(query string) func(env *testEnv, t *testing.T, token, password string) (int, string) {
+	return func(env *testEnv, t *testing.T, token, password string) (int, string) {
+		r := env.gql(t, token, query, map[string]any{"p": password})
+		return http.StatusOK, fmt.Sprint(r.Errors)
+	}
+}
+
+func TestOwnChangesCountPerSession(t *testing.T) {
+	for name, route := range ownRoutes {
+		t.Run(name, func(t *testing.T) {
+			env := newTestEnv(t, true)
+			thief, owner := env.token(t, env.memberID, "member"), env.token(t, env.memberID, "member")
+			before := env.accounts(t)
+			for i := range 20 {
+				if _, text := route(env, t, thief, "nope"); !strings.Contains(text, "incorrect") {
+					t.Fatalf("try %d: %s", i, text)
+				}
+			}
+			if _, text := route(env, t, thief, "memberpass"); !strings.Contains(text, "Too many") {
+				t.Fatalf("try 21: %s", text)
+			}
+			if env.accounts(t) != before {
+				t.Fatal("a refusal changed the account")
+			}
+			// Connecting goes on to look for the provider, which is not set up.
+			if _, text := route(env, t, owner, "memberpass"); text != "[]" && !strings.Contains(text, "not set up") {
+				t.Fatalf("another session of the same account: %s", text)
+			}
+		})
+	}
+}
+
+func TestOwnChangesAreRefusedWithoutAPassword(t *testing.T) {
+	for name, route := range ownRoutes {
+		t.Run(name, func(t *testing.T) {
+			env := newTestEnv(t, true)
+			if _, err := env.database.Exec("UPDATE users SET password_hash = NULL, oauth_provider = 'sso', oauth_provider_id = '1' WHERE id = ?", env.memberID); err != nil {
+				t.Fatal(err)
+			}
+			token, before := env.token(t, env.memberID, "member"), env.accounts(t)
+			for _, password := range []string{"", "anything"} {
+				_, text := route(env, t, token, password)
+				if password == "" && name == "updateUsername" {
+					if !strings.Contains(text, "password is required") {
+						t.Errorf("no password sent: %s", text)
+					}
+				} else if !strings.Contains(text, "This account has no password") {
+					t.Errorf("%q: %s", password, text)
+				}
+			}
+			if env.accounts(t) != before {
+				t.Error("the account changed")
+			}
+		})
+	}
+}

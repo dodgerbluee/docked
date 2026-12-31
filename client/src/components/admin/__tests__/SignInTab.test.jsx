@@ -49,6 +49,7 @@ it("asks what a new issuer address means", async () => {
   expect(screen.getByLabelText(question)).toBeRequired();
   type(question, "same");
   type(/^Client secret/, "s");
+  type(/^Your current password/, "mine");
   await click("button", "Save");
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ sameProvider: true }));
 });
@@ -64,6 +65,7 @@ it("asks when a new provider has the short name of an earlier one", async () => 
   type(/^Issuer address/, "https://one.example.com");
   type(/^Client ID/, "docked");
   type(/^Client secret/, "s");
+  type(/^Your current password/, "mine");
   expect(screen.queryByLabelText("What is this provider?")).toBeNull();
   await click("button", "Add provider");
   expect(onSave.mock.calls[0][0]).not.toHaveProperty("sameProvider");
@@ -71,4 +73,59 @@ it("asks when a new provider has the short name of an earlier one", async () => 
   type("What is this provider?", "different");
   await click("button", "Add provider");
   expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ sameProvider: false }));
+});
+
+it("asks for the own password when a provider changes who vouches for people", async () => {
+  const provider = {
+    id: 1,
+    name: "sso",
+    displayName: "SSO",
+    providerType: "generic_oidc",
+    issuerUrl: "https://one.example.com",
+    clientId: "c",
+    defaultRole: "Member",
+    autoRegister: true,
+    enabled: true,
+  };
+  const onSave = vi.fn(async () => {});
+  const field = () => screen.queryByLabelText(/^Your current password/);
+  const type = (label, value) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const open = (changes) =>
+    render(
+      <SSOProviderModal
+        provider={{ ...provider, ...changes }}
+        onSave={onSave}
+        onTest={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+
+  const first = open();
+  type(/^Name/, "Renamed");
+  await click("checkbox", "Show on the sign-in page");
+  expect(field()).toBeNull();
+  for (const [label, value, back] of [
+    [/^Type/, "authentik", "generic_oidc"],
+    [/^Issuer address/, "https://two.example.com", provider.issuerUrl],
+    [/^Client ID/, "other", "c"],
+    [/^Client secret/, "s", ""],
+    [/^Role of new accounts/, "Administrator", "Member"],
+  ]) {
+    type(label, value);
+    expect(field()).toBeRequired();
+    type(label, back);
+    expect(field()).toBeNull();
+  }
+  await click("button", "Save");
+  expect(onSave.mock.calls[0][0]).not.toHaveProperty("currentPassword");
+  first.unmount();
+
+  open({ enabled: false });
+  await click("checkbox", "Show on the sign-in page");
+  fireEvent.change(field(), { target: { value: "mine" } });
+  await click("button", "Save");
+  expect(onSave).toHaveBeenLastCalledWith(
+    expect.objectContaining({ enabled: true, currentPassword: "mine" })
+  );
 });
