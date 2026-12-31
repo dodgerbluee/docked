@@ -37,7 +37,9 @@ func newUsersDB(t *testing.T) *sql.DB {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if _, err := database.Exec(usersDDL); err != nil {
+	if _, err := database.Exec(usersDDL + `;
+		CREATE TABLE runner_enrollment_tokens (user_id INTEGER, token TEXT, expires_at TEXT, used INTEGER);
+		CREATE TABLE known_addresses (user_id INTEGER, address_hash TEXT)`); err != nil {
 		t.Fatalf("ddl: %v", err)
 	}
 	t.Cleanup(func() { database.Close() })

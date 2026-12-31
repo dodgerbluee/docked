@@ -1093,8 +1093,8 @@ func migrateAccounts(ctx context.Context, tx *sql.Tx) error {
 
 // migrateSignInRecords (0021): the issuer an SSO identity belongs to, and where
 // each account signed in from. Links from before get the issuer their provider
-// has now; one without a saved provider stays NULL and gets it at the next
-// sign-in.
+// has now. One without a saved provider stays NULL: the provider set in the
+// environment gets it at startup, a new one only after asking.
 func migrateSignInRecords(ctx context.Context, tx *sql.Tx) error {
 	for _, column := range []string{"oauth_provider", "oauth_provider_id", "oauth_issuer"} {
 		if err := txAddColumn(ctx, tx, "users", column, "TEXT"); err != nil {

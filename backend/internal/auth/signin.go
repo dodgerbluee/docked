@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
-	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -25,8 +24,8 @@ var (
 	ErrTooManyAttempts = errors.New("Too many failed sign-ins. Try again in a few minutes.")
 )
 
-// MaxUsernameLength applies to new names, and to every name before any work is
-// done for it.
+// MaxUsernameLength applies to new names. Longer ones that already exist keep
+// working.
 const MaxUsernameLength = 100
 
 // UsernameTooLong reports whether a name is over the limit.
@@ -35,70 +34,115 @@ func UsernameTooLong(name string) bool {
 }
 
 const (
-	signInLimit  = 20
 	signInWindow = 15 * time.Minute
+	// signInLimit is for one device or address on one account.
+	signInLimit = 20
+	// knownLimit is for all devices and addresses together that signed in to an
+	// account before.
+	knownLimit = 100
+	// strangerLimit is for everyone else together on one account. Below it,
+	// attempts beyond signInLimit are only slowed down: refusing them would let
+	// anyone keep the owner out at a new device. Above it guessing would no
+	// longer be limited.
+	strangerLimit = 200
 )
+
+// strangerTurns leaves room in the queue for passwords to someone known, however
+// many others are guessing.
+var strangerTurns = make(chan struct{}, maxHashesWaiting-5)
+
+// SlowDown is how long an attempt waits once there were many before it.
+var SlowDown = time.Second
 
 // Failed sign-ins are counted per account, by its id, so a changed or similar
 // name shares nothing with another account. A device or an address that signed
-// in to the account before has a count of its own: strangers can use up theirs
-// without keeping the owner out. Names without an account are counted too, or
-// the missing limit would tell which names exist.
+// in to the account before has counts of its own: strangers can use up theirs
+// without keeping the owner out. Names without an account are counted too, as
+// they were typed, or the missing limit would tell which names exist.
 var (
-	byAddress = limit.NewPerClient(signInLimit, signInWindow)
-	strangers = limit.NewCounter(signInLimit, signInWindow)
-	unknown   = limit.NewCounter(signInLimit, signInWindow)
-	known     = limit.NewCounter(signInLimit, signInWindow)
-	confirms  = limit.NewCounter(signInLimit, signInWindow)
+	knownOne    *limit.Counter // one known address or device on its account
+	knownAll    *limit.Counter // all known ones of one account
+	strangerOne *limit.Counter // one other address on one account
+	strangerAll *limit.Counter // all others on one account
+	addresses   *limit.Counter // one address on any account; only slows down
+	confirms    *limit.Counter
 )
 
+func init() { ResetLimits() }
+
 // reserve takes an attempt before the password is checked, so guesses sent at
-// the same time all count. It returns how to give the attempt back.
-func reserve(ctx context.Context, database *sql.DB, user *db.UserRow, username string) (refund func(), ok bool) {
+// the same time all count. It returns how to give the attempt back, whether it
+// comes from someone known, and whether it has to wait first.
+func reserve(ctx context.Context, database *sql.DB, user *db.UserRow, username string) (refund func(), isKnown, slow, ok bool) {
+	var undo []func()
+	refund = func() {
+		for _, f := range undo {
+			f()
+		}
+	}
+	take := func(c *limit.Counter, key string) bool {
+		if !c.Take(key) {
+			return false
+		}
+		undo = append(undo, func() { c.Refund(key) })
+		return true
+	}
+	both := func(one *limit.Counter, own string, all *limit.Counter, account string) bool {
+		if take(one, own) && take(all, account) {
+			return true
+		}
+		refund()
+		return false
+	}
+
 	client := limit.ClientFrom(ctx)
+	account := "name|" + username
 	if user != nil {
-		key := knownDevice(ctx, user.ID)
-		if key == "" && isKnownAddress(ctx, database, user.ID, client) {
-			key = addressHash(user.ID, client)
+		account = fmt.Sprintf("id|%d", user.ID)
+		key := knownDevice(ctx, user.ID, user.TokenVersion)
+		if key == "" && isKnownAddress(ctx, database, user, client) {
+			key = addressHash(user, client)
 		}
 		if key != "" {
-			return func() { known.Refund(key) }, known.Take(key)
+			return refund, true, false, both(knownOne, key, knownAll, fmt.Sprintf("%s|%d", account, user.TokenVersion))
 		}
 	}
-	if client.Address != "" {
-		if !byAddress.Take("", client) {
-			return nil, false
+	for _, address := range []string{client.Address, client.Via} {
+		if address != "" && !take(addresses, limit.Network(address)) {
+			slow = true
 		}
-		refund = func() { byAddress.Refund("", client) }
-	} else {
-		refund = func() {}
 	}
-	counter, key := unknown, strings.ToLower(username)
-	if user != nil {
-		counter, key = strangers, strconv.FormatInt(user.ID, 10)
-	}
-	if !counter.Take(key) {
-		refund()
-		return nil, false
-	}
-	first := refund
-	return func() { first(); counter.Refund(key) }, true
+	slow = slow || strangerAll.Count(account) >= signInLimit
+	return refund, false, slow, both(strangerOne, limit.Network(client.Address)+"|"+account, strangerAll, account)
 }
 
 // SignIn checks a username and password. passwordAllowed is false when the
 // server accepts SSO only; instance admins may still use their password then,
 // so a broken identity provider cannot lock the owner out.
 func SignIn(ctx context.Context, database *sql.DB, username, password string, passwordAllowed bool) (*db.UserRow, error) {
-	if UsernameTooLong(username) {
-		return nil, ErrBadCredentials
-	}
 	user, err := db.GetUserByUsername(ctx, database, username)
 	if err != nil {
 		return nil, fmt.Errorf("look up user: %w", err)
 	}
-	refund, ok := reserve(ctx, database, user, username)
+	refund, isKnown, slow, ok := reserve(ctx, database, user, username)
 	if !ok {
 		return nil, ErrTooManyAttempts
+	}
+	if slow {
+		select {
+		case <-ctx.Done():
+			return nil, ErrBusy
+		case <-time.After(SlowDown):
+		}
+	}
+	if !isKnown {
+		select {
+		case strangerTurns <- struct{}{}:
+			defer func() { <-strangerTurns }()
+		default:
+			refund()
+			return nil, ErrBusy
+		}
 	}
 	hash := dummyHash()
 	if user != nil && user.PasswordHash.String != "" {
@@ -116,7 +160,7 @@ func SignIn(ctx context.Context, database *sql.DB, username, password string, pa
 		return nil, ErrPasswordSignInOff
 	}
 	refund()
-	RememberAddress(ctx, database, user.ID)
+	rememberAddress(ctx, database, user)
 
 	if NeedsRehash(hash) {
 		if fresh, err := HashPassword(password); err != nil {
@@ -154,10 +198,12 @@ func ConfirmPassword(user *db.UserRow, password string) error {
 	return nil
 }
 
-// ResetLimits forgets every counted attempt. For tests.
+// ResetLimits forgets every counted attempt.
 func ResetLimits() {
-	byAddress = limit.NewPerClient(signInLimit, signInWindow)
-	for _, c := range []**limit.Counter{&strangers, &unknown, &known, &confirms} {
-		*c = limit.NewCounter(signInLimit, signInWindow)
-	}
+	knownOne = limit.NewCounter(signInLimit, signInWindow)
+	knownAll = limit.NewCounter(knownLimit, signInWindow)
+	strangerOne = limit.NewCounter(signInLimit, signInWindow)
+	strangerAll = limit.NewCounter(strangerLimit, signInWindow)
+	addresses = limit.NewCounter(signInLimit, signInWindow)
+	confirms = limit.NewCounter(signInLimit, signInWindow)
 }

@@ -37,20 +37,16 @@ func Backup(ctx context.Context, database *sql.DB, dbPath string) (string, error
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", fmt.Errorf("create the backups folder: %w", err)
 	}
-	// Left by a start that was stopped while it was copying.
-	stale, _ := filepath.Glob(filepath.Join(dir, "unfinished-*"))
-	for _, f := range stale {
-		_ = os.Remove(f)
-	}
+	removeUnfinished(dir)
 
 	version, err := currentSchema(ctx, database)
 	if err != nil {
 		return "", err
 	}
 	tmp := filepath.Join(dir, "unfinished-"+strconv.Itoa(os.Getpid())+".db")
-	defer os.Remove(tmp) //nolint:errcheck // gone after the rename
+	defer removeUnfinished(dir) // also the journal SQLite keeps beside the copy
 	if _, err := database.ExecContext(ctx, "VACUUM INTO ?", tmp); err != nil {
-		return "", fmt.Errorf("back up the database to %s: %w", dir, err)
+		return "", fmt.Errorf("back up the database to %s, which needs %s: %w", dir, spaceNeeded(dbPath), err)
 	}
 	if err := os.Chmod(tmp, 0o600); err != nil {
 		return "", fmt.Errorf("protect the backup: %w", err)
@@ -84,9 +80,32 @@ func Backup(ctx context.Context, database *sql.DB, dbPath string) (string, error
 	return path, nil
 }
 
+// spaceNeeded describes the free space an upgrade needs: one copy that stays and,
+// for a moment, two more while the database is rewritten without old credentials.
+func spaceNeeded(dbPath string) string {
+	var size int64
+	for _, f := range []string{dbPath, dbPath + "-wal"} {
+		if info, err := os.Stat(f); err == nil {
+			size += info.Size()
+		}
+	}
+	const mb = 1 << 20
+	return fmt.Sprintf("about %d MB of free space (three times the database)", (3*size+mb-1)/mb)
+}
+
+// removeUnfinished deletes what a copy that did not get its name left behind,
+// also one of an earlier start that was stopped.
+func removeUnfinished(dir string) {
+	stale, _ := filepath.Glob(filepath.Join(dir, "unfinished-*"))
+	for _, f := range stale {
+		_ = os.Remove(f)
+	}
+}
+
 // PruneBackups keeps the newest copy of each of the last schema versions. Call
 // it only after the server has started.
 func PruneBackups(dbPath string) {
+	removeUnfinished(backupDir(dbPath))
 	all := backupsOf(backupDir(dbPath))
 	versions := make([]int, 0, len(all))
 	for v, copies := range all {

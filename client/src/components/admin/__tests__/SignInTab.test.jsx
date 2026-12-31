@@ -52,3 +52,23 @@ it("asks what a new issuer address means", async () => {
   await click("button", "Save");
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ sameProvider: true }));
 });
+
+it("asks when a new provider has the short name of an earlier one", async () => {
+  const asked = Object.assign(new Error("Accounts are connected"), { code: "SAME_PROVIDER" });
+  const onSave = vi.fn().mockRejectedValueOnce(asked).mockResolvedValue();
+  render(<SSOProviderModal onSave={onSave} onTest={vi.fn()} onClose={vi.fn()} />);
+  const type = (label, value) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  type(/^Name/, "Home");
+  type(/^Short name/, "home");
+  type(/^Issuer address/, "https://one.example.com");
+  type(/^Client ID/, "docked");
+  type(/^Client secret/, "s");
+  expect(screen.queryByLabelText("What is this provider?")).toBeNull();
+  await click("button", "Add provider");
+  expect(onSave.mock.calls[0][0]).not.toHaveProperty("sameProvider");
+  expect(await screen.findByLabelText("What is this provider?")).toBeRequired();
+  type("What is this provider?", "different");
+  await click("button", "Add provider");
+  expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ sameProvider: false }));
+});

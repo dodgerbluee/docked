@@ -68,7 +68,7 @@ func (r *Resolver) checkAccountFields(ctx context.Context, exceptID int64, usern
 	return nil
 }
 
-var errUsernameTaken = errors.New("That username is taken")
+var errUsernameTaken = db.ErrUsernameTaken
 
 // checkNewUsername refuses a name that is too long or, in any mix of upper and
 // lower case, belongs to another account. An account keeps the name it has.

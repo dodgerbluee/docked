@@ -5950,6 +5950,9 @@ input CreateSSOProviderInput {
   clientId: String!
   clientSecret: String!
   issuerUrl: String!
+  # Needed when accounts are still connected under this name to another address,
+  # with the same meaning as below. The error then has the code SAME_PROVIDER.
+  sameProvider: Boolean
   scopes: String
   autoRegister: Boolean
   defaultRole: String
@@ -27871,7 +27874,7 @@ func (ec *executionContext) unmarshalInputCreateSSOProviderInput(ctx context.Con
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"name", "displayName", "providerType", "clientId", "clientSecret", "issuerUrl", "scopes", "autoRegister", "defaultRole", "enabled"}
+	fieldsInOrder := [...]string{"name", "displayName", "providerType", "clientId", "clientSecret", "issuerUrl", "sameProvider", "scopes", "autoRegister", "defaultRole", "enabled"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -27920,6 +27923,13 @@ func (ec *executionContext) unmarshalInputCreateSSOProviderInput(ctx context.Con
 				return it, err
 			}
 			it.IssuerURL = data
+		case "sameProvider":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("sameProvider"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.SameProvider = data
 		case "scopes":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("scopes"))
 			data, err := ec.unmarshalOString2ᚖstring(ctx, v)

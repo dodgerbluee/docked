@@ -536,6 +536,19 @@ func TestOAuthCallbackLinkRequiredThenLink(t *testing.T) {
 	if status != http.StatusUnauthorized || body["error"] != "Incorrect password" {
 		t.Fatalf("wrong password: %d %v", status, body)
 	}
+	// Not once the password changed after the redirect.
+	bump := func(by int) {
+		if _, err := database.Exec("UPDATE users SET token_version = token_version + ? WHERE username = 'localuser'", by); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bump(1)
+	status, _ = doJSON(t, h, http.MethodPost, "/auth/oauth/link",
+		map[string]any{"linkToken": linkToken, "password": "Str0ngPass!"}, "")
+	if status != http.StatusBadRequest {
+		t.Fatalf("link from before a password change: %d", status)
+	}
+	bump(-1)
 	// Correct password → link + tokens.
 	status, body = doJSON(t, h, http.MethodPost, "/auth/oauth/link",
 		map[string]any{"linkToken": linkToken, "password": "Str0ngPass!"}, "")
@@ -822,7 +835,22 @@ func TestOAuthConnectWhileSignedIn(t *testing.T) {
 	alice := seedUser(t, database, "alice", "password123", 1)
 	bob := seedUser(t, database, "bob", "password123", 0)
 
-	connect := func(userID int64, username string) *url.URL {
+	// session gives the browser the cookie a signed-in browser has.
+	session := func(token string) string {
+		rec := httptest.NewRecorder()
+		if _, _, ok := auth.StartCookieSession(rec, httptest.NewRequest(http.MethodPost, "/", nil), token); !ok {
+			t.Fatal("no session")
+		}
+		for _, c := range rec.Result().Cookies() {
+			if strings.HasPrefix(c.Name, "docked_session_") {
+				return "; " + c.Name + "=" + c.Value
+			}
+		}
+		t.Fatal("no session cookie")
+		return ""
+	}
+	// start begins connecting and returns how to come back from the provider.
+	start := func(userID int64, username string, with func(token string) string) func() *url.URL {
 		t.Helper()
 		token, _, err := auth.GenerateTokens(userID, username, "Administrator", 0)
 		if err != nil {
@@ -839,12 +867,52 @@ func TestOAuthConnectWhileSignedIn(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 			t.Fatal(err)
 		}
-		start, _ := url.Parse(body.URL)
-		idp.nonce = start.Query().Get("nonce")
-		resp := doOAuthGet(t, h, "/auth/oauth/callback?code=c&state="+start.Query().Get("state"),
-			map[string]string{"Cookie": strings.Split(rec.Header().Get("Set-Cookie"), ";")[0]})
-		loc, _ := url.Parse(resp.Header.Get("Location"))
-		return loc
+		to, _ := url.Parse(body.URL)
+		cookies := strings.Split(rec.Header().Get("Set-Cookie"), ";")[0] + with(token)
+		return func() *url.URL {
+			idp.nonce = to.Query().Get("nonce")
+			resp := doOAuthGet(t, h, "/auth/oauth/callback?code=c&state="+to.Query().Get("state"), map[string]string{"Cookie": cookies})
+			loc, _ := url.Parse(resp.Header.Get("Location"))
+			return loc
+		}
+	}
+	connect := func(userID int64, username string) *url.URL { return start(userID, username, session)() }
+
+	// An ended session cannot finish what it started.
+	refused := func(why string, loc *url.URL) {
+		t.Helper()
+		if loc.Query().Get("sso") == "connected" {
+			t.Fatalf("%s: connected", why)
+		}
+		var linked int
+		if err := database.QueryRow("SELECT COUNT(*) FROM users WHERE oauth_provider_id IS NOT NULL").Scan(&linked); err != nil || linked != 0 {
+			t.Fatalf("%s: %d linked, %v", why, linked, err)
+		}
+	}
+	refused("no session in this browser", start(alice, "alice", func(string) string { return "" })())
+	bobs, _, _ := auth.GenerateTokens(bob, "bob", "Administrator", 0)
+	refused("the session of somebody else", start(alice, "alice", func(string) string { return session(bobs) })())
+	refused("after signing out", start(alice, "alice", func(token string) string {
+		if err := db.RevokeToken(t.Context(), database, token, alice, time.Now().Add(time.Hour).Unix()); err != nil {
+			t.Fatal(err)
+		}
+		return session(token)
+	})())
+	finish := start(alice, "alice", session)
+	if _, err := database.Exec("UPDATE users SET token_version = 1 WHERE id = ?", alice); err != nil {
+		t.Fatal(err)
+	}
+	refused("after the sessions ended", finish())
+	if _, err := database.Exec("UPDATE users SET token_version = 0 WHERE id = ?", alice); err != nil {
+		t.Fatal(err)
+	}
+	finish = start(alice, "alice", session)
+	if _, err := database.Exec("UPDATE users SET disabled = 1 WHERE id = ?", alice); err != nil {
+		t.Fatal(err)
+	}
+	refused("while disabled", finish())
+	if _, err := database.Exec("UPDATE users SET disabled = 0 WHERE id = ?", alice); err != nil {
+		t.Fatal(err)
 	}
 
 	if loc := connect(alice, "alice"); loc.Path != "/settings/account" || loc.Query().Get("sso") != "connected" {

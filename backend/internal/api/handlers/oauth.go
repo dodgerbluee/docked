@@ -8,7 +8,6 @@ package handlers
 // must match Node exactly.
 
 import (
-	"context"
 	"crypto/subtle"
 	"database/sql"
 	"errors"
@@ -133,7 +132,7 @@ func OAuthLogin(registry *oauth.Registry, cfg config.OAuthConfig, database *sql.
 			return
 		}
 
-		authorizationURL, err := startOAuthFlow(w, r, database, provider, 0)
+		authorizationURL, err := startOAuthFlow(w, r, database, provider, nil)
 		if err != nil {
 			slog.Error("Failed to initiate OAuth login", "error", err.Error())
 			oauthInternalError(w)
@@ -147,8 +146,8 @@ func OAuthLogin(registry *oauth.Registry, cfg config.OAuthConfig, database *sql.
 
 // startOAuthFlow stores the state, PKCE verifier and nonce of a new redirect,
 // ties it to this browser with a cookie and returns the provider's address.
-// linkUserID is set when a signed-in user is connecting their account.
-func startOAuthFlow(w http.ResponseWriter, r *http.Request, database *sql.DB, provider *oauth.Provider, linkUserID int64) (string, error) {
+// link is set when a signed-in user is connecting their account.
+func startOAuthFlow(w http.ResponseWriter, r *http.Request, database *sql.DB, provider *oauth.Provider, link *auth.TokenClaims) (string, error) {
 	codeVerifier, codeChallenge, err := oauth.GeneratePKCE()
 	if err != nil {
 		return "", err
@@ -162,8 +161,8 @@ func startOAuthFlow(w http.ResponseWriter, r *http.Request, database *sql.DB, pr
 		return "", err
 	}
 	callbackURL := fmt.Sprintf("%s://%s/api/auth/oauth/callback", requestProtocol(r), requestHost(r))
-	if linkUserID != 0 {
-		err = db.CreateOAuthLinkState(r.Context(), database, state, codeVerifier, nonce, &callbackURL, &provider.Name, linkUserID)
+	if link != nil {
+		err = db.CreateOAuthLinkState(r.Context(), database, state, codeVerifier, nonce, &callbackURL, &provider.Name, link.UserID, link.TokenVersion)
 	} else {
 		err = db.CreateOAuthState(r.Context(), database, state, codeVerifier, nonce, &callbackURL, &provider.Name)
 	}
@@ -189,7 +188,7 @@ func startOAuthFlow(w http.ResponseWriter, r *http.Request, database *sql.DB, pr
 // connecting their account and gets the address to open.
 func OAuthConnect(registry *oauth.Registry, database *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		userID, ok := auth.UserID(r.Context())
+		session, ok := auth.SessionFrom(r.Context())
 		if !ok {
 			runnerFail(w, http.StatusUnauthorized, "Authentication required")
 			return
@@ -204,7 +203,7 @@ func OAuthConnect(registry *oauth.Registry, database *sql.DB) http.HandlerFunc {
 			runnerFail(w, http.StatusBadRequest, "That sign-in provider is not set up")
 			return
 		}
-		address, err := startOAuthFlow(w, r, database, provider, userID)
+		address, err := startOAuthFlow(w, r, database, provider, session)
 		if err != nil {
 			slog.Error("could not start connecting an account", "error", err.Error())
 			runnerFail(w, http.StatusBadGateway, "The sign-in provider could not be reached")
@@ -218,8 +217,20 @@ func OAuthConnect(registry *oauth.Registry, database *sql.DB) http.HandlerFunc {
 const oauthAccountPage = "/settings/account"
 
 // finishConnect links the identity to the user who started the redirect and
-// returns the message to show when it cannot.
-func finishConnect(ctx context.Context, database *sql.DB, userID int64, provider, issuer, subject string) string {
+// returns the message to show when it cannot. That user must still be signed in
+// to this browser, with the sessions they had when they started: otherwise
+// whoever held an ended session could connect an identity of their own.
+func finishConnect(r *http.Request, database *sql.DB, state *db.OAuthStateRow, provider, issuer, subject string) string {
+	ctx, userID := r.Context(), state.LinkUserID.Int64
+	user, err := db.GetUserByID(ctx, database, userID)
+	if err != nil {
+		slog.Error("could not connect an account", "error", err.Error())
+		return "Your account could not be connected. Try again."
+	}
+	if user == nil || user.Disabled == 1 || !state.LinkTokenVersion.Valid ||
+		state.LinkTokenVersion.Int64 != user.TokenVersion || !auth.HasSession(r, database, user) {
+		return "Your session ended before the account was connected. Sign in and connect it again."
+	}
 	taken, err := db.GetUserByOAuthID(ctx, database, provider, issuer, subject)
 	if err != nil {
 		slog.Error("could not connect an account", "error", err.Error())
@@ -228,7 +239,7 @@ func finishConnect(ctx context.Context, database *sql.DB, userID int64, provider
 	if taken != nil && taken.ID != userID {
 		return "That identity already belongs to another account."
 	}
-	if err := db.LinkOAuthToUser(ctx, database, userID, provider, issuer, subject); err != nil {
+	if err := db.LinkOAuthToUser(ctx, database, userID, user.TokenVersion, provider, issuer, subject); err != nil {
 		slog.Error("could not connect an account", "error", err.Error())
 		return "Your account could not be connected. Try again."
 	}
@@ -344,7 +355,7 @@ func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *s
 
 		if storedState.LinkUserID.Valid {
 			target := frontendBase + oauthAccountPage + "?sso=connected"
-			if msg := finishConnect(r.Context(), database, storedState.LinkUserID.Int64, providerName, provider.IssuerURL, normalizedUser.ID); msg != "" {
+			if msg := finishConnect(r, database, storedState, providerName, provider.IssuerURL, normalizedUser.ID); msg != "" {
 				target = frontendBase + oauthAccountPage + "?ssoError=" + url.QueryEscape(msg)
 			}
 			http.Redirect(w, r, target, http.StatusFound)
@@ -358,7 +369,7 @@ func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *s
 		}
 
 		if result.linkRequired {
-			linkToken, terr := signOAuthLinkToken(secret, providerName, provider.IssuerURL, normalizedUser, result.existingUserID, result.existingUsername)
+			linkToken, terr := signOAuthLinkToken(secret, providerName, provider.IssuerURL, normalizedUser, result)
 			if terr != nil {
 				slog.Error("OAuth callback failed", "error", terr.Error())
 				redirectErr("Authentication failed. Please try again or contact your administrator.")
@@ -467,6 +478,10 @@ func OAuthLink(database *sql.DB, secret string) http.HandlerFunc {
 			runnerFail(w, http.StatusBadRequest, "User account not found")
 			return
 		}
+		if version, ok := claims["targetTokenVersion"].(float64); !ok || int64(version) != user.TokenVersion {
+			runnerFail(w, http.StatusBadRequest, "Invalid linking session. Please try signing in with SSO again.")
+			return
+		}
 
 		if user.Disabled == 1 {
 			runnerFail(w, http.StatusForbidden, errAccountDisabled.Error())
@@ -484,7 +499,7 @@ func OAuthLink(database *sql.DB, secret string) http.HandlerFunc {
 		providerName, _ := claims["providerName"].(string)
 		oauthID, _ := claims["oauthId"].(string)
 		issuer, _ := claims["issuer"].(string)
-		if err := db.LinkOAuthToUser(r.Context(), database, user.ID, providerName, issuer, oauthID); err != nil {
+		if err := db.LinkOAuthToUser(r.Context(), database, user.ID, user.TokenVersion, providerName, issuer, oauthID); err != nil {
 			slog.Error("Account linking failed", "error", err.Error())
 			runnerFail(w, http.StatusInternalServerError, "Account linking failed")
 			return
@@ -569,7 +584,7 @@ func resolveOAuthUser(r *http.Request, registry *oauth.Registry, database *sql.D
 					byEmail.OAuthProvider.String)
 			}
 			if byEmail.PasswordHash.Valid && byEmail.PasswordHash.String != "" {
-				return &oauthResolvedUser{linkRequired: true,
+				return &oauthResolvedUser{linkRequired: true, TokenVersion: byEmail.TokenVersion,
 					existingUserID: byEmail.ID, existingUsername: byEmail.Username}, nil
 			}
 			// Passwordless account: auto-linking on an email (or username)
@@ -599,7 +614,7 @@ func resolveOAuthUser(r *http.Request, registry *oauth.Registry, database *sql.D
 	}
 	if byName != nil {
 		if byName.PasswordHash.Valid && byName.PasswordHash.String != "" {
-			return &oauthResolvedUser{linkRequired: true,
+			return &oauthResolvedUser{linkRequired: true, TokenVersion: byName.TokenVersion,
 				existingUserID: byName.ID, existingUsername: byName.Username}, nil
 		}
 		return nil, errors.New(
@@ -633,7 +648,7 @@ func resolveOAuthUser(r *http.Request, registry *oauth.Registry, database *sql.D
 // signOAuthLinkToken mints the short-lived link JWT (Node: HS256, 5m,
 // issuer "docked", audience "docked-oauth-link" written as a string).
 func signOAuthLinkToken(secret, providerName, issuer string, user *oauth.NormalizedUser,
-	targetUserID int64, targetUsername string) (string, error) {
+	target *oauthResolvedUser) (string, error) {
 	now := time.Now()
 	var emailArg any
 	if user.Email != "" {
@@ -646,12 +661,14 @@ func signOAuthLinkToken(secret, providerName, issuer string, user *oauth.Normali
 		"oauthId":        user.ID,
 		"oauthUsername":  user.Username,
 		"oauthEmail":     emailArg,
-		"targetUserId":   targetUserID,
-		"targetUsername": targetUsername,
-		"iss":            "docked",
-		"aud":            "docked-oauth-link",
-		"iat":            now.Unix(),
-		"exp":            now.Add(5 * time.Minute).Unix(),
+		"targetUserId":   target.existingUserID,
+		"targetUsername": target.existingUsername,
+		// A password change in the meantime ends this link too.
+		"targetTokenVersion": target.TokenVersion,
+		"iss":                "docked",
+		"aud":                "docked-oauth-link",
+		"iat":                now.Unix(),
+		"exp":                now.Add(5 * time.Minute).Unix(),
 	}
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
 }

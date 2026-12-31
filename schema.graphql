@@ -683,6 +683,9 @@ input CreateSSOProviderInput {
   clientId: String!
   clientSecret: String!
   issuerUrl: String!
+  # Needed when accounts are still connected under this name to another address,
+  # with the same meaning as below. The error then has the code SAME_PROVIDER.
+  sameProvider: Boolean
   scopes: String
   autoRegister: Boolean
   defaultRole: String

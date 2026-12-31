@@ -21,25 +21,28 @@ type OAuthStateRow struct {
 	ProviderName sql.NullString
 	// LinkUserID is set when a signed-in user is connecting their account.
 	LinkUserID sql.NullInt64
+	// LinkTokenVersion is the token version that user had. It has changed when
+	// their sessions were ended meanwhile.
+	LinkTokenVersion sql.NullInt64
 }
 
 // CreateOAuthState stores the state + PKCE verifier + nonce for a pending
 // SSO login (single-use; consumed by ConsumeOAuthState).
 func CreateOAuthState(ctx context.Context, database *sql.DB, state, codeVerifier, nonce string, redirectURI, providerName *string) error {
-	return createOAuthState(ctx, database, state, codeVerifier, nonce, redirectURI, providerName, nil)
+	return createOAuthState(ctx, database, state, codeVerifier, nonce, redirectURI, providerName, nil, nil)
 }
 
 // CreateOAuthLinkState stores a pending redirect for a signed-in user who is
 // connecting their account to a provider.
-func CreateOAuthLinkState(ctx context.Context, database *sql.DB, state, codeVerifier, nonce string, redirectURI, providerName *string, userID int64) error {
-	return createOAuthState(ctx, database, state, codeVerifier, nonce, redirectURI, providerName, &userID)
+func CreateOAuthLinkState(ctx context.Context, database *sql.DB, state, codeVerifier, nonce string, redirectURI, providerName *string, userID, tokenVersion int64) error {
+	return createOAuthState(ctx, database, state, codeVerifier, nonce, redirectURI, providerName, &userID, &tokenVersion)
 }
 
-func createOAuthState(ctx context.Context, database *sql.DB, state, codeVerifier, nonce string, redirectURI, providerName *string, linkUserID *int64) error {
+func createOAuthState(ctx context.Context, database *sql.DB, state, codeVerifier, nonce string, redirectURI, providerName *string, linkUserID, linkTokenVersion *int64) error {
 	_, err := database.ExecContext(ctx,
-		`INSERT INTO oauth_states (state, code_verifier, nonce, redirect_uri, provider_name, link_user_id)
-		 VALUES (?, ?, ?, ?, ?, ?)`,
-		state, codeVerifier, nonce, redirectURI, providerName, linkUserID)
+		`INSERT INTO oauth_states (state, code_verifier, nonce, redirect_uri, provider_name, link_user_id, link_token_version)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		state, codeVerifier, nonce, redirectURI, providerName, linkUserID, linkTokenVersion)
 	if err != nil {
 		return fmt.Errorf("create oauth state: %w", err)
 	}
@@ -57,8 +60,8 @@ func ConsumeOAuthState(ctx context.Context, database *sql.DB, state string) (*OA
 	var createdAt string
 	err := database.QueryRowContext(ctx,
 		`DELETE FROM oauth_states WHERE state = ?
-		 RETURNING code_verifier, nonce, redirect_uri, provider_name, link_user_id, created_at`, state).
-		Scan(&r.CodeVerifier, &r.Nonce, &r.RedirectURI, &r.ProviderName, &r.LinkUserID, &createdAt)
+		 RETURNING code_verifier, nonce, redirect_uri, provider_name, link_user_id, link_token_version, created_at`, state).
+		Scan(&r.CodeVerifier, &r.Nonce, &r.RedirectURI, &r.ProviderName, &r.LinkUserID, &r.LinkTokenVersion, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -132,6 +135,10 @@ func GetUserByOAuthID(ctx context.Context, database *sql.DB, provider, issuer, p
 // none. The provider set in the environment is not in the database, so its links
 // are filled at startup.
 func SetMissingIssuers(ctx context.Context, database *sql.DB, provider, issuer string) error {
+	return setMissingIssuers(ctx, database, provider, issuer)
+}
+
+func setMissingIssuers(ctx context.Context, database execer, provider, issuer string) error {
 	_, err := database.ExecContext(ctx,
 		"UPDATE users SET oauth_issuer = ? WHERE oauth_provider = ? AND oauth_issuer IS NULL",
 		NormalizeIssuer(issuer), provider)
@@ -206,12 +213,12 @@ func CreateOAuthUser(ctx context.Context, database *sql.DB, username string, ema
 	}
 }
 
-// LinkOAuthToUser attaches a provider identity to an existing user. Errors
-// with ErrNoRows-style "user not found" when the id does not exist.
-func LinkOAuthToUser(ctx context.Context, database *sql.DB, userID int64, provider, issuer, providerID string) error {
+// LinkOAuthToUser attaches a provider identity to an existing user. It fails
+// when the account is gone or disabled, or its sessions ended since tokenVersion.
+func LinkOAuthToUser(ctx context.Context, database *sql.DB, userID, tokenVersion int64, provider, issuer, providerID string) error {
 	res, err := database.ExecContext(ctx,
-		"UPDATE users SET oauth_provider = ?, oauth_provider_id = ?, oauth_issuer = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-		provider, providerID, NormalizeIssuer(issuer), userID)
+		"UPDATE users SET oauth_provider = ?, oauth_provider_id = ?, oauth_issuer = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND token_version = ? AND disabled = 0",
+		provider, providerID, NormalizeIssuer(issuer), userID, tokenVersion)
 	if err != nil {
 		return fmt.Errorf("link oauth to user: %w", err)
 	}

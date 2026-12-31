@@ -3,6 +3,7 @@ package graph
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -10,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/vektah/gqlparser/v2/gqlerror"
 
 	"github.com/dockedapp/backend/graph/model"
 	"github.com/dockedapp/backend/internal/db"
@@ -21,6 +24,23 @@ var ssoSlugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
 func isValidSSOSlug(name string) bool {
 	return ssoSlugRe.MatchString(name) && len(name) >= 2 && len(name) <= 50
+}
+
+// envProvider is the provider set in the environment.
+func (r *Resolver) envProvider() db.EnvProvider {
+	if r.Cfg == nil || !r.Cfg.OAuth.Enabled {
+		return db.EnvProvider{}
+	}
+	return db.EnvProvider{Name: r.Cfg.OAuth.Provider, IssuerURL: r.Cfg.OAuth.IssuerURL}
+}
+
+// providerError marks the question the form has to ask, so it need not read the
+// text.
+func providerError(err error) error {
+	if errors.Is(err, db.ErrWhichProvider) {
+		return &gqlerror.Error{Message: err.Error(), Extensions: map[string]any{"code": "SAME_PROVIDER"}}
+	}
+	return err
 }
 
 func validSSOProviderType(t string) bool {

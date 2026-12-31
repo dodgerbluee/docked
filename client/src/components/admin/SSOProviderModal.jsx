@@ -24,7 +24,7 @@ const MOVES = [
   { value: "different", label: "Different provider" },
 ];
 const MOVE_NOTES = {
-  "": "Accounts are connected to the provider at the old address.",
+  "": "Accounts are connected to the provider that was here before.",
   same: "Connected accounts keep working. Only choose this if the people and their IDs are the same.",
   different:
     "Connected accounts are not carried over. Their owners sign in with a password and connect again; anyone without a password needs one from an admin first.",
@@ -59,7 +59,12 @@ export default function SSOProviderModal({ provider, onSave, onTest, onClose }) 
   const [test, setTest] = useState(null); // { busy } | { ok } | { error }
   const issuer = values.issuerUrl.trim();
   const moved = Boolean(provider) && issuer !== provider.issuerUrl;
-  const asks = moved && plainIssuer(issuer) !== plainIssuer(provider.issuerUrl || "");
+  // For a new provider only the server knows that accounts are connected to an
+  // earlier one with its short name.
+  const [earlier, setEarlier] = useState(false);
+  const asks = provider
+    ? moved && plainIssuer(issuer) !== plainIssuer(provider.issuerUrl || "")
+    : earlier;
 
   // A result belongs to the address it was asked for; editing the field
   // retires both a shown result and one still on its way.
@@ -81,20 +86,26 @@ export default function SSOProviderModal({ provider, onSave, onTest, onClose }) 
     if (issuerRef.current === issuer) setTest(result);
   };
 
-  const save = () =>
-    onSave({
-      ...(!provider && { name: values.name.trim() }),
-      displayName: values.displayName.trim(),
-      providerType: values.providerType,
-      issuerUrl: issuer,
-      clientId: values.clientId.trim(),
-      ...(values.clientSecret.trim() && { clientSecret: values.clientSecret.trim() }),
-      scopes: values.scopes.trim(),
-      defaultRole: values.defaultRole,
-      autoRegister: values.autoRegister,
-      enabled: values.enabled,
-      ...(asks && { sameProvider: values.move === "same" }),
-    });
+  const save = async () => {
+    try {
+      await onSave({
+        ...(!provider && { name: values.name.trim() }),
+        displayName: values.displayName.trim(),
+        providerType: values.providerType,
+        issuerUrl: issuer,
+        clientId: values.clientId.trim(),
+        ...(values.clientSecret.trim() && { clientSecret: values.clientSecret.trim() }),
+        scopes: values.scopes.trim(),
+        defaultRole: values.defaultRole,
+        autoRegister: values.autoRegister,
+        enabled: values.enabled,
+        ...(asks && { sameProvider: values.move === "same" }),
+      });
+    } catch (err) {
+      if (err.code === "SAME_PROVIDER") setEarlier(true);
+      throw err;
+    }
+  };
 
   return (
     <FormModal
@@ -138,7 +149,7 @@ export default function SSOProviderModal({ provider, onSave, onTest, onClose }) 
       </div>
       {asks && (
         <Select
-          label="What is at the new address?"
+          label={provider ? "What is at the new address?" : "What is this provider?"}
           required
           options={MOVES}
           helperText={MOVE_NOTES[values.move]}

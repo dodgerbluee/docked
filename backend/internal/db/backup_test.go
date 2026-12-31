@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -114,6 +116,27 @@ func TestAStoppedBackupLeavesNoUsableName(t *testing.T) {
 	}
 	if got := namesIn(t, dir); len(got) != 1 || got[0] != filepath.Base(made) {
 		t.Fatalf("files = %v", got)
+	}
+}
+
+func TestAFailedBackupSaysWhatItNeeds(t *testing.T) {
+	database, path := backupFixture(t)
+	dir := backupDir(path)
+	// A folder in the way of the copy fails like a full disk does.
+	blocked := filepath.Join(dir, "unfinished-"+strconv.Itoa(os.Getpid())+".db")
+	if err := os.MkdirAll(filepath.Join(blocked, "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "unfinished-7.db-journal"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Backup(t.Context(), database, path)
+	if err == nil || !strings.Contains(err.Error(), "MB of free space") {
+		t.Fatalf("error = %v", err)
+	}
+	PruneBackups(path)
+	if got := namesIn(t, dir); len(got) != 1 || got[0] != filepath.Base(blocked) {
+		t.Fatalf("left behind: %v", got)
 	}
 }
 

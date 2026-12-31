@@ -320,6 +320,9 @@ func (r *mutationResolver) Register(ctx context.Context, input model.RegisterInp
 	} else {
 		id, role, _, err = db.RegisterUser(ctx, r.DB, input.Username, hash, email)
 	}
+	if errors.Is(err, errUsernameTaken) {
+		return nil, fmt.Errorf("Username already exists")
+	}
 	if err != nil {
 		return nil, fmt.Errorf("create user: %w", err)
 	}
@@ -2643,8 +2646,8 @@ func (r *mutationResolver) CreateSSOProvider(ctx context.Context, input model.Cr
 	if input.Enabled != nil && !*input.Enabled {
 		row.Enabled = 0
 	}
-	if _, err := db.CreateOAuthProvider(ctx, r.DB, &row); err != nil {
-		return nil, err
+	if err := db.AddOAuthProvider(ctx, r.DB, &row, input.SameProvider, r.envProvider()); err != nil {
+		return nil, providerError(err)
 	}
 	r.OAuth.Invalidate()
 	return &model.SuccessResult{Success: true, Message: strPtr("Provider created")}, nil
@@ -2673,16 +2676,6 @@ func (r *mutationResolver) UpdateSSOProvider(ctx context.Context, id string, inp
 	if input.IssuerURL != nil && *input.IssuerURL != existing.IssuerURL &&
 		(input.ClientSecret == nil || *input.ClientSecret == "") {
 		return nil, fmt.Errorf("Enter the client secret again to change the issuer address")
-	}
-	moved := input.IssuerURL != nil && db.NormalizeIssuer(*input.IssuerURL) != db.NormalizeIssuer(existing.IssuerURL)
-	if moved && input.SameProvider == nil {
-		links, err := db.CountProviderLinks(ctx, r.DB, existing.Name)
-		if err != nil {
-			return nil, err
-		}
-		if links > 0 {
-			return nil, fmt.Errorf("Say whether this is the same provider at a new address or a different provider")
-		}
 	}
 	updates := map[string]any{}
 	if input.DisplayName != nil {
@@ -2721,14 +2714,8 @@ func (r *mutationResolver) UpdateSSOProvider(ctx context.Context, id string, inp
 		}
 		updates["enabled"] = v
 	}
-	if moved {
-		if err := db.ReplaceOAuthProvider(ctx, r.DB, existing, updates, input.SameProvider != nil && *input.SameProvider); err != nil {
-			return nil, err
-		}
-	} else if len(updates) > 0 {
-		if _, err := db.UpdateOAuthProvider(ctx, r.DB, pid, updates); err != nil {
-			return nil, err
-		}
+	if err := db.ChangeOAuthProvider(ctx, r.DB, existing, updates, input.SameProvider, r.envProvider()); err != nil {
+		return nil, providerError(err)
 	}
 	r.OAuth.Invalidate()
 	return &model.SuccessResult{Success: true, Message: strPtr("Provider updated")}, nil
@@ -2743,12 +2730,15 @@ func (r *mutationResolver) DeleteSSOProvider(ctx context.Context, id string) (*m
 	if err != nil {
 		return nil, fmt.Errorf("invalid provider ID")
 	}
-	changes, err := db.DeleteOAuthProvider(ctx, r.DB, pid)
+	existing, err := db.GetOAuthProviderByID(ctx, r.DB, pid)
 	if err != nil {
 		return nil, err
 	}
-	if changes == 0 {
+	if existing == nil {
 		return nil, fmt.Errorf("provider not found")
+	}
+	if err := db.RemoveOAuthProvider(ctx, r.DB, existing, r.envProvider()); err != nil {
+		return nil, err
 	}
 	r.OAuth.Invalidate()
 	return &model.SuccessResult{Success: true, Message: strPtr("Provider deleted")}, nil
