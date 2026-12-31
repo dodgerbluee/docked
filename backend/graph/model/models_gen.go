@@ -220,12 +220,13 @@ type CreateTrackedAppInput struct {
 }
 
 type CreateUserInput struct {
-	Username      string  `json:"username"`
-	Name          *string `json:"name,omitempty"`
-	Email         *string `json:"email,omitempty"`
-	Password      string  `json:"password"`
-	Role          *Role   `json:"role,omitempty"`
-	InstanceAdmin *bool   `json:"instanceAdmin,omitempty"`
+	Username        string  `json:"username"`
+	Name            *string `json:"name,omitempty"`
+	Email           *string `json:"email,omitempty"`
+	Password        string  `json:"password"`
+	Role            *Role   `json:"role,omitempty"`
+	InstanceAdmin   *bool   `json:"instanceAdmin,omitempty"`
+	CurrentPassword *string `json:"currentPassword,omitempty"`
 }
 
 type DeleteImageInput struct {
@@ -806,13 +807,14 @@ type UpdateTrackedAppInput struct {
 }
 
 type UpdateUserInput struct {
-	Username      *string `json:"username,omitempty"`
-	Name          *string `json:"name,omitempty"`
-	Email         *string `json:"email,omitempty"`
-	Password      *string `json:"password,omitempty"`
-	Role          *Role   `json:"role,omitempty"`
-	InstanceAdmin *bool   `json:"instanceAdmin,omitempty"`
-	Disabled      *bool   `json:"disabled,omitempty"`
+	Username        *string `json:"username,omitempty"`
+	Name            *string `json:"name,omitempty"`
+	Email           *string `json:"email,omitempty"`
+	Password        *string `json:"password,omitempty"`
+	Role            *Role   `json:"role,omitempty"`
+	InstanceAdmin   *bool   `json:"instanceAdmin,omitempty"`
+	Disabled        *bool   `json:"disabled,omitempty"`
+	CurrentPassword *string `json:"currentPassword,omitempty"`
 }
 
 type UpdateUserPreferencesInput struct {

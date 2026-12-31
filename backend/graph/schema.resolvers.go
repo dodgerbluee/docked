@@ -600,27 +600,30 @@ func (r *mutationResolver) DisconnectSso(ctx context.Context) (*model.SuccessRes
 
 // CreateUser is the resolver for the createUser field.
 func (r *mutationResolver) CreateUser(ctx context.Context, input model.CreateUserInput) (*model.User, error) {
-	if _, err := requireAdmin(ctx, r.DB); err != nil {
+	adminID, err := requireAdmin(ctx, r.DB)
+	if err != nil {
 		return nil, err
 	}
-	return r.createAccount(ctx, input)
+	return r.createAccount(ctx, adminID, input)
 }
 
 // UpdateUser is the resolver for the updateUser field.
 func (r *mutationResolver) UpdateUser(ctx context.Context, id string, input model.UpdateUserInput) (*model.User, error) {
-	if _, err := requireAdmin(ctx, r.DB); err != nil {
+	adminID, err := requireAdmin(ctx, r.DB)
+	if err != nil {
 		return nil, err
 	}
 	uid, err := strconv.ParseInt(id, 10, 64)
 	if err != nil {
 		return nil, fmt.Errorf("invalid user id")
 	}
-	return r.editAccount(ctx, uid, input)
+	return r.editAccount(ctx, adminID, uid, input)
 }
 
 // SetUserPassword is the resolver for the setUserPassword field.
-func (r *mutationResolver) SetUserPassword(ctx context.Context, userID string, newPassword string) (*model.SuccessResult, error) {
-	if _, err := requireAdmin(ctx, r.DB); err != nil {
+func (r *mutationResolver) SetUserPassword(ctx context.Context, userID string, newPassword string, currentPassword *string) (*model.SuccessResult, error) {
+	adminID, err := requireAdmin(ctx, r.DB)
+	if err != nil {
 		return nil, err
 	}
 	uid, err := strconv.ParseInt(userID, 10, 64)
@@ -630,15 +633,15 @@ func (r *mutationResolver) SetUserPassword(ctx context.Context, userID string, n
 	if newPassword == "" {
 		return nil, errors.New(auth.PasswordTooShort)
 	}
-	if _, err := r.editAccount(ctx, uid, model.UpdateUserInput{Password: &newPassword}); err != nil {
+	if _, err := r.editAccount(ctx, adminID, uid, model.UpdateUserInput{Password: &newPassword, CurrentPassword: currentPassword}); err != nil {
 		return nil, err
 	}
 	return &model.SuccessResult{Success: true}, nil
 }
 
 // SetUserRole is the resolver for the setUserRole field.
-func (r *mutationResolver) SetUserRole(ctx context.Context, userID string, role model.Role, instanceAdmin *bool) (*model.SuccessResult, error) {
-	_, err := requireAdmin(ctx, r.DB)
+func (r *mutationResolver) SetUserRole(ctx context.Context, userID string, role model.Role, instanceAdmin *bool, currentPassword *string) (*model.SuccessResult, error) {
+	adminID, err := requireAdmin(ctx, r.DB)
 	if err != nil {
 		return nil, err
 	}
@@ -669,7 +672,16 @@ func (r *mutationResolver) SetUserRole(ctx context.Context, userID string, role 
 		// "demoted" user keeps every admin capability.
 		newInstanceAdmin = false
 	}
-	if err := db.SetUserRole(ctx, r.DB, uid, dbRole, newInstanceAdmin); err != nil {
+	changes := db.UserChanges{Role: &dbRole}
+	if newInstanceAdmin != (target.InstanceAdmin == 1) {
+		changes.InstanceAdmin = &newInstanceAdmin
+		if newInstanceAdmin {
+			if err := r.confirmAdmin(ctx, adminID, currentPassword); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if err := db.UpdateUser(ctx, r.DB, uid, changes); err != nil {
 		return nil, err
 	}
 	return &model.SuccessResult{Success: true, Message: strPtr("User role updated successfully")}, nil

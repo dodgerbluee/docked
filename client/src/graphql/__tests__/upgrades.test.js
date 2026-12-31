@@ -19,7 +19,7 @@ vi.mock("../client", () => ({
   },
 }));
 
-const source = { id: "abc123def456", image: "img:1", name: "famOS", runnerId: 16 };
+const source = { id: "abc123def456", image: "img:1", name: "notes", runnerId: 16 };
 
 const opResult = (payload) => ({ toPromise: () => Promise.resolve(payload) });
 

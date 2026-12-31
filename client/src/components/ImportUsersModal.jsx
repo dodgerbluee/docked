@@ -10,6 +10,7 @@ import Modal from "./ui/Modal";
 import { useModal } from "../contexts/ModalContext";
 import Button from "./ui/Button";
 import Alert from "./ui/Alert";
+import Input from "./ui/Input";
 import FileUploadStep from "./ImportUsersModal/FileUploadStep";
 import StepRenderer from "./ImportUsersModal/StepRenderer";
 import { graphqlClient } from "../graphql/client";
@@ -87,6 +88,8 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
     setVerificationTokens,
     verificationInputTokens,
     setVerificationInputTokens,
+    ownPassword,
+    setOwnPassword,
     importedUsers,
     setImportedUsers,
     importErrors,
@@ -152,6 +155,7 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
     userSkippedSteps,
     verificationStatus,
     verificationInputTokens,
+    ownPassword,
     setImporting,
     setError,
     setImportedUsers,
@@ -511,6 +515,16 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
     return `Step ${currentStepIndex + 1} of ${totalStepsForCurrentUser}: ${currentUser.username}`;
   };
 
+  // Asked at the step that adds the user. Before the first account there is no
+  // session, and the code from the server log is enough.
+  const needsOwnPassword =
+    Boolean(currentUser) &&
+    currentStepIndex === totalStepsForCurrentUser - 1 &&
+    isInstanceAdmin(currentUser) &&
+    verificationStatus[currentUser.username] === true &&
+    !userSkippedSteps[currentUser.username]?.has(STEP_TYPES.INSTANCE_ADMIN_VERIFICATION) &&
+    Boolean(localStorage.getItem("authToken"));
+
   return (
     <Modal
       isOpen={isOpen}
@@ -566,6 +580,17 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
             setVerificationStatus={setVerificationStatus}
             setUserStepErrors={setUserStepErrors}
           />
+          {needsOwnPassword && (
+            <Input
+              label="Your current password"
+              type="password"
+              autoComplete="current-password"
+              required
+              helperText="Your own, to confirm that you are adding an instance admin."
+              value={ownPassword}
+              onChange={(event) => setOwnPassword(event.target.value)}
+            />
+          )}
         </div>
 
         {error && (

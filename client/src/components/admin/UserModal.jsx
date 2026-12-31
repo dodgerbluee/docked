@@ -32,10 +32,16 @@ export default function UserModal({ user, isYou, onSaved, onClose }) {
     name: user?.name || "",
     email: user?.email || "",
     password: "",
+    currentPassword: "",
     role: user?.role || "MEMBER",
     instanceAdmin: Boolean(user?.instanceAdmin),
     disabled: Boolean(user?.disabled),
   });
+
+  // The server asks for it too: a session alone must not make an admin or set
+  // someone's password.
+  const needsOwnPassword =
+    (values.instanceAdmin && !user?.instanceAdmin) || Boolean(user && values.password);
 
   useEffect(() => {
     if (!user) return undefined;
@@ -64,6 +70,7 @@ export default function UserModal({ user, isYou, onSaved, onClose }) {
       instanceAdmin: values.instanceAdmin,
       ...(values.password && { password: values.password }),
       ...(user && { disabled: values.disabled }),
+      ...(needsOwnPassword && { currentPassword: values.currentPassword }),
     };
     const { data, error } = await graphqlClient
       .mutation(
@@ -72,7 +79,9 @@ export default function UserModal({ user, isYou, onSaved, onClose }) {
       )
       .toPromise();
     if (error || !(data?.updateUser || data?.createUser)) {
-      throw new Error(error?.message || "The user could not be saved.");
+      throw new Error(
+        error?.graphQLErrors?.[0]?.message || error?.message || "The user could not be saved."
+      );
     }
     toast.success(user ? "User saved." : `${username} added.`);
     onSaved();
@@ -138,6 +147,16 @@ export default function UserModal({ user, isYou, onSaved, onClose }) {
             helperText="Cannot sign in. Nothing of theirs is deleted."
             checked={values.disabled}
             onChange={(checked) => setValue("disabled", checked)}
+          />
+        )}
+        {needsOwnPassword && (
+          <Input
+            label="Your current password"
+            type="password"
+            autoComplete="current-password"
+            required
+            helperText="Your own, to confirm that this change comes from you."
+            {...bind("currentPassword")}
           />
         )}
       </FormModal>

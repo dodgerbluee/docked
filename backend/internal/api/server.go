@@ -77,10 +77,27 @@ var passwordFields = map[string]bool{
 	"updateProfile": true, "deleteAccount": true,
 }
 
+// adminFields do so only when they are given the caller's password.
+var adminFields = map[string]bool{
+	"createUser": true, "updateUser": true, "setUserPassword": true, "setUserRole": true,
+}
+
+func takesPassword(field *ast.Field, vars map[string]any) bool {
+	if passwordFields[field.Name] {
+		return true
+	}
+	if !adminFields[field.Name] {
+		return false
+	}
+	args := field.ArgumentMap(vars)
+	input, _ := args["input"].(map[string]any)
+	return args["currentPassword"] != nil || input["currentPassword"] != nil
+}
+
 // checkSelections counts what an operation asks for, with fragments spelled
 // out, and returns why it is refused. It stops at the limit: fragments that use
 // each other twice double with every step.
-func checkSelections(op *ast.OperationDefinition, signedIn bool) string {
+func checkSelections(op *ast.OperationDefinition, vars map[string]any, signedIn bool) string {
 	visited, fields, passwords := 0, 0, 0
 	var walk func(set ast.SelectionSet, root bool) bool
 	walk = func(set ast.SelectionSet, root bool) bool {
@@ -94,7 +111,7 @@ func checkSelections(op *ast.OperationDefinition, signedIn bool) string {
 			case *ast.Field:
 				if root {
 					fields++
-					if op.Operation == ast.Mutation && passwordFields[node.Name] {
+					if op.Operation == ast.Mutation && takesPassword(node, vars) {
 						passwords++
 					}
 				}
@@ -385,7 +402,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 		// Cost + depth budgets: cap aliasing/list fan-out amplification of
 		// the DB and network work a single request can trigger.
 		if opCtx := graphql.GetOperationContext(ctx); opCtx != nil && opCtx.Operation != nil {
-			if refused := checkSelections(opCtx.Operation, auth.UserIDFromContext(ctx) != 0); refused != "" {
+			if refused := checkSelections(opCtx.Operation, opCtx.Variables, auth.UserIDFromContext(ctx) != 0); refused != "" {
 				return reject(refused)
 			}
 			if cost := complexity.Calculate(ctx, execSchema, opCtx.Operation, opCtx.Variables); cost > maxQueryComplexity {

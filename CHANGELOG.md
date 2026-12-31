@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Failed sign-ins are limited per account and address. Many of them slow sign-in down before they block it, and they never keep out a browser or address that signed in since the last password change.
 - Changing a password or role, or disabling an account, also ends what it had pending: connecting single sign-on and unused runner codes.
 - Connecting single sign-on to an account asks for its current password.
+- Making an instance admin and setting someone's password asks the acting admin for their own current password. API clients send it as `currentPassword`.
 - A GraphQL request may contain one operation that takes a password, such as `login`, and 30 fields when it comes from someone not signed in.
 - `X-Forwarded-For` is only fully trusted from the addresses in `TRUSTED_PROXIES`.
 - An SSO account belongs to the issuer address of its provider. Changing that address, or adding a provider with the short name of an earlier one, asks whether it is still the same provider.

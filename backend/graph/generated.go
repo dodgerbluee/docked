@@ -403,8 +403,8 @@ type ComplexityRoot struct {
 		SetDebugEndpointsEnabled     func(childComplexity int, enabled bool) int
 		SetDisallowedContainers      func(childComplexity int, containers []string) int
 		SetSSOSettings               func(childComplexity int, allowLocalLogin bool) int
-		SetUserPassword              func(childComplexity int, userID string, newPassword string) int
-		SetUserRole                  func(childComplexity int, userID string, role model.Role, instanceAdmin *bool) int
+		SetUserPassword              func(childComplexity int, userID string, newPassword string, currentPassword *string) int
+		SetUserRole                  func(childComplexity int, userID string, role model.Role, instanceAdmin *bool, currentPassword *string) int
 		StartContainer               func(childComplexity int, containerID string, runnerID string) int
 		TestDiscordWebhook           func(childComplexity int, id string) int
 		TestDiscordWebhookURL        func(childComplexity int, webhookURL string) int
@@ -890,8 +890,8 @@ type MutationResolver interface {
 	DisconnectSso(ctx context.Context) (*model.SuccessResult, error)
 	CreateUser(ctx context.Context, input model.CreateUserInput) (*model.User, error)
 	UpdateUser(ctx context.Context, id string, input model.UpdateUserInput) (*model.User, error)
-	SetUserPassword(ctx context.Context, userID string, newPassword string) (*model.SuccessResult, error)
-	SetUserRole(ctx context.Context, userID string, role model.Role, instanceAdmin *bool) (*model.SuccessResult, error)
+	SetUserPassword(ctx context.Context, userID string, newPassword string, currentPassword *string) (*model.SuccessResult, error)
+	SetUserRole(ctx context.Context, userID string, role model.Role, instanceAdmin *bool, currentPassword *string) (*model.SuccessResult, error)
 	DeleteUser(ctx context.Context, userID string) (*model.SuccessResult, error)
 	PullContainers(ctx context.Context, runnerID *string) (*model.Operation, error)
 	StartContainer(ctx context.Context, containerID string, runnerID string) (*model.SuccessResult, error)
@@ -2840,7 +2840,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.SetUserPassword(childComplexity, args["userId"].(string), args["newPassword"].(string)), true
+		return e.ComplexityRoot.Mutation.SetUserPassword(childComplexity, args["userId"].(string), args["newPassword"].(string), args["currentPassword"].(*string)), true
 	case "Mutation.setUserRole":
 		if e.ComplexityRoot.Mutation.SetUserRole == nil {
 			break
@@ -2851,7 +2851,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.SetUserRole(childComplexity, args["userId"].(string), args["role"].(model.Role), args["instanceAdmin"].(*bool)), true
+		return e.ComplexityRoot.Mutation.SetUserRole(childComplexity, args["userId"].(string), args["role"].(model.Role), args["instanceAdmin"].(*bool), args["currentPassword"].(*string)), true
 	case "Mutation.startContainer":
 		if e.ComplexityRoot.Mutation.StartContainer == nil {
 			break
@@ -6166,6 +6166,8 @@ input CreateUserInput {
   password: String!
   role: Role
   instanceAdmin: Boolean
+  # The caller's own password, required to create an instance admin.
+  currentPassword: String
 }
 
 # Fields left out stay as they are.
@@ -6178,6 +6180,9 @@ input UpdateUserInput {
   role: Role
   instanceAdmin: Boolean
   disabled: Boolean
+  # The caller's own password, required to set a password or to make someone an
+  # instance admin.
+  currentPassword: String
 }
 
 input UpdateUsernameInput {
@@ -6570,8 +6575,15 @@ type Mutation {
   # Admin user management
   createUser(input: CreateUserInput!): User!
   updateUser(id: ID!, input: UpdateUserInput!): User!
-  setUserPassword(userId: ID!, newPassword: String!): SuccessResult!
-  setUserRole(userId: ID!, role: Role!, instanceAdmin: Boolean): SuccessResult!
+  # currentPassword is the caller's own. Setting a password always needs it, a
+  # role only when it makes someone an instance admin.
+  setUserPassword(userId: ID!, newPassword: String!, currentPassword: String): SuccessResult!
+  setUserRole(
+    userId: ID!
+    role: Role!
+    instanceAdmin: Boolean
+    currentPassword: String
+  ): SuccessResult!
   deleteUser(userId: ID!): SuccessResult!
 
   # ── Containers ────────────────────────────────────────────────────────────
@@ -8846,6 +8858,14 @@ func (ec *executionContext) field_Mutation_setUserPassword_args(ctx context.Cont
 		return nil, err
 	}
 	args["newPassword"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "currentPassword",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["currentPassword"] = arg2
 	return args, nil
 }
 
@@ -8876,6 +8896,14 @@ func (ec *executionContext) field_Mutation_setUserRole_args(ctx context.Context,
 		return nil, err
 	}
 	args["instanceAdmin"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "currentPassword",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["currentPassword"] = arg3
 	return args, nil
 }
 
@@ -15960,7 +15988,7 @@ func (ec *executionContext) _Mutation_setUserPassword(ctx context.Context, field
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().SetUserPassword(ctx, fc.Args["userId"].(string), fc.Args["newPassword"].(string))
+			return ec.Resolvers.Mutation().SetUserPassword(ctx, fc.Args["userId"].(string), fc.Args["newPassword"].(string), fc.Args["currentPassword"].(*string))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.SuccessResult) graphql.Marshaler {
@@ -16004,7 +16032,7 @@ func (ec *executionContext) _Mutation_setUserRole(ctx context.Context, field gra
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().SetUserRole(ctx, fc.Args["userId"].(string), fc.Args["role"].(model.Role), fc.Args["instanceAdmin"].(*bool))
+			return ec.Resolvers.Mutation().SetUserRole(ctx, fc.Args["userId"].(string), fc.Args["role"].(model.Role), fc.Args["instanceAdmin"].(*bool), fc.Args["currentPassword"].(*string))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.SuccessResult) graphql.Marshaler {
@@ -28053,7 +28081,7 @@ func (ec *executionContext) unmarshalInputCreateUserInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"username", "name", "email", "password", "role", "instanceAdmin"}
+	fieldsInOrder := [...]string{"username", "name", "email", "password", "role", "instanceAdmin", "currentPassword"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -28102,6 +28130,13 @@ func (ec *executionContext) unmarshalInputCreateUserInput(ctx context.Context, o
 				return it, err
 			}
 			it.InstanceAdmin = data
+		case "currentPassword":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("currentPassword"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.CurrentPassword = data
 		}
 	}
 	return it, nil
@@ -28930,7 +28965,7 @@ func (ec *executionContext) unmarshalInputUpdateUserInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"username", "name", "email", "password", "role", "instanceAdmin", "disabled"}
+	fieldsInOrder := [...]string{"username", "name", "email", "password", "role", "instanceAdmin", "disabled", "currentPassword"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -28986,6 +29021,13 @@ func (ec *executionContext) unmarshalInputUpdateUserInput(ctx context.Context, o
 				return it, err
 			}
 			it.Disabled = data
+		case "currentPassword":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("currentPassword"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.CurrentPassword = data
 		}
 	}
 	return it, nil

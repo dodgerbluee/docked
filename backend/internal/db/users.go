@@ -415,12 +415,6 @@ func requireInstanceAdmin(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
-// SetUserRole updates a user's role and instance-admin flag. A change ends the
-// user's sessions; the last instance admin cannot be demoted.
-func SetUserRole(ctx context.Context, database *sql.DB, userID int64, role string, instanceAdmin bool) error {
-	return UpdateUser(ctx, database, userID, UserChanges{Role: &role, InstanceAdmin: &instanceAdmin})
-}
-
 // GetUserCount returns the total number of users.
 func GetUserCount(ctx context.Context, database *sql.DB) (int, error) {
 	var count int

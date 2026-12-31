@@ -61,6 +61,7 @@ export function useUserCreation({
   userSkippedSteps,
   verificationStatus,
   verificationInputTokens,
+  ownPassword,
   setImporting,
   setError,
   setImportedUsers,
@@ -82,6 +83,7 @@ export function useUserCreation({
       // credentials, so it must know whether the session it belongs to is still
       // the live one by the time the request lands.
       const generation = getSessionGeneration();
+      let needsOwnPassword = false;
 
       try {
         const createAxios = axios.create({
@@ -119,6 +121,13 @@ export function useUserCreation({
         // 3. Verification was successful
         const isInstanceAdmin =
           wasMarkedAsInstanceAdmin && !verificationSkipped && verificationSuccessful;
+
+        // Someone signed in confirms a new instance admin with their password.
+        needsOwnPassword = isInstanceAdmin && Boolean(sessionToken);
+        if (needsOwnPassword && !ownPassword) {
+          setError("Enter your own current password.");
+          return { success: false, imported: false, username };
+        }
 
         // Build user data
         const userData = {
@@ -165,6 +174,7 @@ export function useUserCreation({
           credentials: Object.keys(credentials).length > 0 ? credentials : null,
           skippedSteps: Array.from(skippedSteps),
           verificationToken: enteredToken,
+          ...(needsOwnPassword && { currentPassword: ownPassword }),
         });
 
         if (response.data.success) {
@@ -226,7 +236,10 @@ export function useUserCreation({
       } catch (err) {
         const errorMsg =
           err.response?.data?.error || getErrorMessage(err) || "Failed to create user";
-        setImportErrors((prev) => [...prev, `User "${currentUser.username}": ${errorMsg}`]);
+        // A refused password is typed again at this step, so it is no result.
+        if (!(needsOwnPassword && [400, 403, 429].includes(err.response?.status))) {
+          setImportErrors((prev) => [...prev, `User "${currentUser.username}": ${errorMsg}`]);
+        }
         setError(errorMsg);
         return { success: false, imported: false, username: currentUser.username };
       } finally {
@@ -240,6 +253,7 @@ export function useUserCreation({
       userSkippedSteps,
       verificationStatus,
       verificationInputTokens,
+      ownPassword,
       setImporting,
       setError,
       setImportedUsers,

@@ -253,6 +253,24 @@ func ConfirmPassword(ctx context.Context, user *db.UserRow, password string) err
 	return nil
 }
 
+var (
+	ErrPasswordNeeded = errors.New("Enter your own current password to do this.")
+	ErrNoOwnPassword  = errors.New("Your account has no password, so this cannot be confirmed. Ask another admin to set one, or use the reset-password command on the server.")
+)
+
+// ConfirmAdmin is ConfirmPassword for an admin about to make an instance admin
+// or to set a password: with their session alone, someone else could keep access
+// for good. An admin without a password is refused, never waved through.
+func ConfirmAdmin(ctx context.Context, admin *db.UserRow, password string) error {
+	if admin.PasswordHash.String == "" {
+		return ErrNoOwnPassword
+	}
+	if password == "" {
+		return ErrPasswordNeeded
+	}
+	return ConfirmPassword(ctx, admin, password)
+}
+
 // ResetLimits forgets every counted attempt.
 func ResetLimits() {
 	knownOne = limit.NewCounter(signInLimit, signInWindow)

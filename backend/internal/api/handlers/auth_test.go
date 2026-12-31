@@ -458,6 +458,7 @@ func TestCreateUserWithConfigGates(t *testing.T) {
 				"username": "mallory", "password": "password123", "instanceAdmin": true,
 			},
 			"verificationToken": "vtoken",
+			"currentPassword":   "rootpass123",
 		}, adminToken)
 	if code != http.StatusOK {
 		t.Fatalf("admin with token: code=%d", code)
