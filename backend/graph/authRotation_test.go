@@ -32,7 +32,7 @@ func TestRefreshTokenSingleUse(t *testing.T) {
 		t.Fatalf("seed user: %v", err)
 	}
 
-	_, refresh0, err := auth.GenerateTokens(1, "u1", "Administrator", 0)
+	access0, refresh0, err := auth.GenerateTokens(1, "u1", "Administrator", 0)
 	if err != nil {
 		t.Fatalf("generate tokens: %v", err)
 	}
@@ -44,6 +44,10 @@ func TestRefreshTokenSingleUse(t *testing.T) {
 	payload, err := mr.RefreshToken(authCtx, model.RefreshTokenInput{RefreshToken: refresh0})
 	if err != nil {
 		t.Fatalf("first refresh: %v", err)
+	}
+	first, _ := auth.SessionFrom(auth.ContextWithRawToken(ctx, access0))
+	if next, ok := auth.SessionFrom(auth.ContextWithRawToken(ctx, payload.Token)); !ok || next.SignIn != first.ID {
+		t.Errorf("a refreshed token does not name its sign-in: %+v", next)
 	}
 
 	if _, err := mr.RefreshToken(authCtx, model.RefreshTokenInput{RefreshToken: refresh0}); err == nil {

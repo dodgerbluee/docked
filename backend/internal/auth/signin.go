@@ -48,11 +48,12 @@ const (
 )
 
 // strangerGate holds sign-ins, per address. Someone known does not pass it, so
-// others cannot fill it up for them. confirmGate holds checks of the current
-// password, per session.
+// others cannot fill it up for them. The other two hold checks of the current
+// password after a wrong try, per sign-in and per account.
 var (
-	strangerGate = newGate(100, 10)
-	confirmGate  = newGate(100, 2)
+	strangerGate   = newGate(100, 10)
+	confirmOneGate = newGate(100, 2)
+	confirmGate    = newGate(100, 10)
 )
 
 // strangerTurns leaves room in the queue for passwords to someone known, however
@@ -73,8 +74,8 @@ var (
 	strangerOne *limit.Counter // one other address on one account
 	strangerAll *limit.Counter // all others on one account
 	addresses   *limit.Counter // one address on any account; only slows down
-	confirmOne  *limit.Counter // one session confirming its password
-	confirmAll  *limit.Counter // all sessions of one account; only slows down
+	confirmOne  *limit.Counter // one sign-in confirming its password
+	confirmAll  *limit.Counter // all sign-ins of one account; only slows down
 )
 
 func init() { ResetLimits() }
@@ -190,23 +191,24 @@ func SignIn(ctx context.Context, database *sql.DB, username, password string, pa
 
 // ConfirmPassword checks the current password of a signed-in user before a
 // change to their account. Its limit is separate, so strangers at the sign-in
-// page cannot use it up. It is counted per session: whoever holds a stolen one
-// must not keep the owner from changing the password, which is what ends it.
-// Many tries by all sessions together make every further one wait, longer and
-// longer up to ten times SlowDown.
+// page cannot use it up. It is counted per sign-in: whoever holds a stolen
+// session must not keep the owner from changing the password, which is what ends
+// it. After a wrong try the next ones of that sign-in wait, longer the more there
+// were on the account, up to ten times SlowDown. The first never waits, so
+// nobody else can get in its way.
 func ConfirmPassword(ctx context.Context, user *db.UserRow, password string) error {
 	account := strconv.FormatInt(user.ID, 10)
 	key := account + "|" // no session: the tries that link an identity at sign-in
 	if session, ok := SessionFrom(ctx); ok {
-		if key += session.ID; session.ID == "" { // from before tokens had one
+		switch {
+		case session.SignIn != "":
+			key += session.SignIn
+		case session.ID != "":
+			key += session.ID
+		default: // from before tokens had an id
 			key += RawTokenFromContext(ctx)
 		}
 	}
-	leave, ok := confirmGate.enter(key)
-	if !ok {
-		return ErrBusy
-	}
-	defer leave()
 	if !confirmOne.Take(key) {
 		return ErrTooManyAttempts
 	}
@@ -218,9 +220,22 @@ func ConfirmPassword(ctx context.Context, user *db.UserRow, password string) err
 			confirmAll.Refund(account)
 		}
 	}
-	if steps > 0 {
-		if err := pause(ctx, time.Duration(steps)*SlowDown); err != nil {
-			return err
+	if confirmOne.Count(key) > 1 {
+		for _, room := range []struct {
+			gate *gate
+			key  string
+		}{{confirmOneGate, key}, {confirmGate, account}} {
+			leave, ok := room.gate.enter(room.key)
+			if !ok {
+				refund()
+				return ErrBusy
+			}
+			defer leave()
+		}
+		if steps > 0 {
+			if err := pause(ctx, time.Duration(steps)*SlowDown); err != nil {
+				return err
+			}
 		}
 	}
 	if user.PasswordHash.String == "" {
