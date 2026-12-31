@@ -72,9 +72,6 @@ type EdgeConfig struct {
 	// when it exists, with index.html fallback for non-/api routes.
 	StaticDir string
 
-	// PackageJSON overrides the version endpoint's package.json lookup.
-	PackageJSON string
-
 	// LogsDir is the debug log-tail directory (Node's LOGS_DIR).
 	LogsDir string
 
@@ -157,7 +154,6 @@ func loadEdge() EdgeConfig {
 		Relaxed:     nodeEnv != "production" || os.Getenv("DISABLE_CSP") == "true" || localhost,
 		CORSOrigins: origins,
 		StaticDir:   env("STATIC_DIR", "./public"),
-		PackageJSON: os.Getenv("PACKAGE_JSON"),
 		LogsDir:     env("LOGS_DIR", "logs"),
 		ServeEdge:   os.Getenv("EDGE_SERVE") == "true",
 	}

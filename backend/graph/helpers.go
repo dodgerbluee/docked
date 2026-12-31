@@ -19,6 +19,7 @@ import (
 
 	"github.com/dockedapp/backend/graph/model"
 	"github.com/dockedapp/backend/internal/auth"
+	"github.com/dockedapp/backend/internal/buildinfo"
 	"github.com/dockedapp/backend/internal/config"
 	"github.com/dockedapp/backend/internal/db"
 	"github.com/dockedapp/backend/internal/imagesync"
@@ -1411,34 +1412,8 @@ func repoTokenToModel(t *db.RepositoryTokenRow) *model.RepositoryAccessToken {
 	}
 }
 
-// appVersionInfo mirrors the Node version controller: read version from the
-// root/server package.json (same candidates, same isDevBuild rules), with an
-// APP_VERSION env override for builds that inject it via ldflags.
+// appVersionInfo reports the running build, the same as GET /api/version.
 func appVersionInfo() *model.AppVersion {
-	version := os.Getenv("APP_VERSION")
-	if version == "" {
-		for _, p := range []string{"package.json", "../package.json", "/app/package.json"} {
-			data, err := os.ReadFile(p)
-			if err != nil {
-				continue
-			}
-			var pkg struct {
-				Version string `json:"version"`
-			}
-			if json.Unmarshal(data, &pkg) == nil && pkg.Version != "" {
-				version = pkg.Version
-				break
-			}
-		}
-	}
-	if version == "" {
-		version = "0.0.0-dev"
-	}
-	environment := os.Getenv("NODE_ENV")
-	if environment == "" {
-		environment = "development"
-	}
-	isProd := environment == "production"
-	isDevBuild := version == "1.0.0" || (!strings.Contains(version, "-dev") && !isProd)
-	return &model.AppVersion{Version: version, Environment: environment, IsDevBuild: isDevBuild}
+	info := buildinfo.Current(os.Getenv("NODE_ENV"))
+	return &model.AppVersion{Version: info.Version, Environment: info.Environment, IsDevBuild: info.IsDevBuild}
 }

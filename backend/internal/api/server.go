@@ -435,11 +435,13 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 	// Cross-process event bridge (Node → Go hub). Shared-secret guarded.
 	r.Post("/internal/events", handlers.InternalEvents(hub, cfg.JWTSecret))
 
-	// Health check (no auth)
+	// Health check (no auth). /healthz also proves the database answers; it is
+	// what the image's HEALTHCHECK calls. /health is the older address.
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"status":"ok"}`))
 	})
+	r.Get("/healthz", handlers.Healthz(database))
 
 	// Runner agent protocol + enrollment endpoints (migrated from Node's
 	// runnerController). Node proxies /api/runners/* here during the
