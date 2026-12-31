@@ -53,12 +53,10 @@ func main() {
 	}
 	defer database.Close()
 
-	// Own the full schema: Node's ensure block + versioned migrations, ported
-	// to Go (internal/db/migrate.go). Runs before the listener opens, so the
-	// entrypoint can treat "port is up" as "migrations are done" and Node's
-	// legacy migration runner never races us on fresh or old databases.
-	if err := db.Migrate(context.Background(), database); err != nil {
-		slog.Error("failed to migrate database", "path", cfg.DBPath, "error", err)
+	// The schema is brought up to date before the listener opens, so an open
+	// port means the database is ready.
+	if err := prepareDatabase(context.Background(), database, cfg.DBPath); err != nil {
+		slog.Error("failed to prepare the database", "path", cfg.DBPath, "error", err)
 		os.Exit(1)
 	}
 

@@ -31,7 +31,7 @@ const runnerCols = `id, user_id, name, url, api_key, enabled, version, latest_ve
 func scanRunner(row interface{ Scan(...any) error }) (RunnerRow, error) {
 	var r RunnerRow
 	var enabled int
-	err := row.Scan(&r.ID, &r.UserID, &r.Name, &r.URL, &r.APIKey, &enabled,
+	err := row.Scan(&r.ID, &r.UserID, &r.Name, &r.URL, sealed{&r.APIKey}, &enabled,
 		&r.Version, &r.LatestVersion, &r.VersionCheckedAt, &r.DockerEnabled, &r.LastSeen,
 		&r.DockerStatus, &r.DockerStatusSince, &r.CreatedAt, &r.UpdatedAt)
 	r.Enabled = enabled == 1
@@ -117,7 +117,7 @@ func GetRunnerByID(ctx context.Context, database *sql.DB, id, userID int64) (*Ru
 func CreateRunner(ctx context.Context, database *sql.DB, userID int64, name, url, apiKey string) (int64, error) {
 	result, err := database.ExecContext(ctx,
 		"INSERT INTO runners (user_id, name, url, api_key) VALUES (?, ?, ?, ?)",
-		userID, name, url, apiKey)
+		userID, name, url, sealed{&apiKey})
 	if err != nil {
 		return 0, fmt.Errorf("create runner: %w", err)
 	}
@@ -139,7 +139,7 @@ func UpdateRunner(ctx context.Context, database *sql.DB, id, userID int64, name,
 	}
 	if apiKey != nil {
 		setClauses = append(setClauses, "api_key = ?")
-		args = append(args, *apiKey)
+		args = append(args, sealed{apiKey})
 	}
 	if enabled != nil {
 		v := 0
@@ -258,18 +258,27 @@ func GetRunnerByName(ctx context.Context, database *sql.DB, name string) (*Runne
 }
 
 // GetRunnerByAPIKey finds the runner that owns an API key (heartbeat auth).
+// Keys are encrypted with a fresh nonce each, so they cannot be looked up by
+// value; an install has a handful of runners, so each is compared in turn.
 func GetRunnerByAPIKey(ctx context.Context, database *sql.DB, apiKey string) (*RunnerRow, error) {
-	row := database.QueryRowContext(ctx,
-		"SELECT "+runnerCols+" FROM runners WHERE api_key = ? LIMIT 1", apiKey)
-
-	r, err := scanRunner(row)
-	if err == sql.ErrNoRows {
+	if apiKey == "" {
 		return nil, nil
 	}
+	rows, err := database.QueryContext(ctx, "SELECT "+runnerCols+" FROM runners ORDER BY id")
 	if err != nil {
 		return nil, fmt.Errorf("get runner by api key: %w", err)
 	}
-	return &r, nil
+	defer rows.Close()
+	for rows.Next() {
+		r, err := scanRunner(rows)
+		if err != nil {
+			return nil, fmt.Errorf("get runner by api key: %w", err)
+		}
+		if APIKeysEqual(apiKey, r.APIKey) {
+			return &r, nil
+		}
+	}
+	return nil, rows.Err()
 }
 
 // UpdateRunnerURL rewrites only the runner URL (heartbeat IP-change path).
@@ -282,7 +291,7 @@ func UpdateRunnerURL(ctx context.Context, database *sql.DB, id int64, url string
 // UpdateRunnerAPIKey rewrites the API key and URL (re-enrollment flow).
 func UpdateRunnerAPIKey(ctx context.Context, database *sql.DB, id int64, apiKey, url string) error {
 	_, err := database.ExecContext(ctx,
-		"UPDATE runners SET api_key = ?, url = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", apiKey, url, id)
+		"UPDATE runners SET api_key = ?, url = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", sealed{&apiKey}, url, id)
 	return err
 }
 
