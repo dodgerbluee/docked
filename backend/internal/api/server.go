@@ -48,7 +48,80 @@ type wsConnectionCtxKey struct{}
 const (
 	maxQueryComplexity = 10000
 	maxQueryDepth      = 15
+	// maxPublicFields is how many operations a request may ask for before
+	// signing in. The web app asks for one at a time.
+	maxPublicFields = 30
 )
+
+// smallQueries keeps parsed queries for their next use, but no large ones: parsed,
+// a query takes many times its size, and anyone may send different ones until the
+// memory is full. The web app has about 100, none over 4 KB.
+type smallQueries struct {
+	graphql.Cache[*ast.QueryDocument]
+}
+
+const (
+	maxCachedQueries    = 300
+	maxCachedQueryBytes = 4 << 10
+)
+
+func (c smallQueries) Add(ctx context.Context, query string, doc *ast.QueryDocument) {
+	if len(query) <= maxCachedQueryBytes {
+		c.Cache.Add(ctx, query, doc)
+	}
+}
+
+// passwordFields check or hash a password of the caller, and may wait.
+var passwordFields = map[string]bool{
+	"login": true, "register": true, "updatePassword": true, "updateUsername": true,
+	"updateProfile": true, "deleteAccount": true,
+}
+
+// checkSelections counts what an operation asks for, with fragments spelled
+// out, and returns why it is refused. It stops at the limit: fragments that use
+// each other twice double with every step.
+func checkSelections(op *ast.OperationDefinition, signedIn bool) string {
+	visited, fields, passwords := 0, 0, 0
+	var walk func(set ast.SelectionSet, root bool) bool
+	walk = func(set ast.SelectionSet, root bool) bool {
+		for _, sel := range set {
+			if visited++; visited > maxQueryComplexity {
+				return false
+			}
+			var inner ast.SelectionSet
+			innerRoot := root
+			switch node := sel.(type) {
+			case *ast.Field:
+				if root {
+					fields++
+					if op.Operation == ast.Mutation && passwordFields[node.Name] {
+						passwords++
+					}
+				}
+				inner, innerRoot = node.SelectionSet, false
+			case *ast.InlineFragment:
+				inner = node.SelectionSet
+			case *ast.FragmentSpread:
+				if node.Definition != nil {
+					inner = node.Definition.SelectionSet
+				}
+			}
+			if !walk(inner, innerRoot) {
+				return false
+			}
+		}
+		return true
+	}
+	switch {
+	case !walk(op.SelectionSet, true):
+		return "query too complex"
+	case passwords > 1:
+		return "only one operation that takes a password is allowed per request"
+	case !signedIn && fields > maxPublicFields:
+		return "too many fields for a request without signing in"
+	}
+	return ""
+}
 
 // queryDepth measures the maximum selection-set nesting of a parsed query,
 // following inline fragments and named fragment spreads.
@@ -266,7 +339,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 	srv.AddTransport(transport.GET{})
 	srv.AddTransport(transport.POST{})
 	srv.AddTransport(transport.MultipartForm{})
-	srv.SetQueryCache(lru.New[*ast.QueryDocument](1000))
+	srv.SetQueryCache(smallQueries{lru.New[*ast.QueryDocument](maxCachedQueries)})
 	srv.Use(extension.Introspection{})
 	srv.Use(extension.AutomaticPersistedQuery{
 		Cache: lru.New[string](100),
@@ -312,6 +385,9 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 		// Cost + depth budgets: cap aliasing/list fan-out amplification of
 		// the DB and network work a single request can trigger.
 		if opCtx := graphql.GetOperationContext(ctx); opCtx != nil && opCtx.Operation != nil {
+			if refused := checkSelections(opCtx.Operation, auth.UserIDFromContext(ctx) != 0); refused != "" {
+				return reject(refused)
+			}
 			if cost := complexity.Calculate(ctx, execSchema, opCtx.Operation, opCtx.Variables); cost > maxQueryComplexity {
 				return reject("query too complex")
 			}

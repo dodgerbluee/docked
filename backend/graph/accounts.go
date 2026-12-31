@@ -205,7 +205,7 @@ func (r *Resolver) changeProfile(ctx context.Context, uid int64, in model.Update
 		if in.CurrentPassword == nil || *in.CurrentPassword == "" {
 			return nil, errors.New("Enter your current password to change your username or email")
 		}
-		if err := auth.ConfirmPassword(user, *in.CurrentPassword); err != nil {
+		if err := auth.ConfirmPassword(ctx, user, *in.CurrentPassword); err != nil {
 			return nil, err
 		}
 	}

@@ -47,6 +47,14 @@ const (
 	strangerLimit = 200
 )
 
+// strangerGate holds sign-ins, per address. Someone known does not pass it, so
+// others cannot fill it up for them. confirmGate holds checks of the current
+// password, per session.
+var (
+	strangerGate = newGate(100, 10)
+	confirmGate  = newGate(100, 2)
+)
+
 // strangerTurns leaves room in the queue for passwords to someone known, however
 // many others are guessing.
 var strangerTurns = make(chan struct{}, maxHashesWaiting-5)
@@ -65,7 +73,8 @@ var (
 	strangerOne *limit.Counter // one other address on one account
 	strangerAll *limit.Counter // all others on one account
 	addresses   *limit.Counter // one address on any account; only slows down
-	confirms    *limit.Counter
+	confirmOne  *limit.Counter // one session confirming its password
+	confirmAll  *limit.Counter // all sessions of one account; only slows down
 )
 
 func init() { ResetLimits() }
@@ -128,14 +137,18 @@ func SignIn(ctx context.Context, database *sql.DB, username, password string, pa
 	if !ok {
 		return nil, ErrTooManyAttempts
 	}
-	if slow {
-		select {
-		case <-ctx.Done():
-			return nil, ErrBusy
-		case <-time.After(SlowDown):
-		}
-	}
 	if !isKnown {
+		leave, ok := strangerGate.enter(limit.Network(limit.ClientFrom(ctx).Address))
+		if !ok {
+			refund()
+			return nil, ErrBusy
+		}
+		defer leave()
+		if slow {
+			if err := pause(ctx, SlowDown); err != nil {
+				return nil, err
+			}
+		}
 		select {
 		case strangerTurns <- struct{}{}:
 			defer func() { <-strangerTurns }()
@@ -177,24 +190,51 @@ func SignIn(ctx context.Context, database *sql.DB, username, password string, pa
 
 // ConfirmPassword checks the current password of a signed-in user before a
 // change to their account. Its limit is separate, so strangers at the sign-in
-// page cannot use it up.
-func ConfirmPassword(user *db.UserRow, password string) error {
-	key := strconv.FormatInt(user.ID, 10)
-	if !confirms.Take(key) {
+// page cannot use it up. It is counted per session: whoever holds a stolen one
+// must not keep the owner from changing the password, which is what ends it.
+// Many tries by all sessions together make every further one wait, longer and
+// longer up to ten times SlowDown.
+func ConfirmPassword(ctx context.Context, user *db.UserRow, password string) error {
+	account := strconv.FormatInt(user.ID, 10)
+	key := account + "|" // no session: the tries that link an identity at sign-in
+	if session, ok := SessionFrom(ctx); ok {
+		if key += session.ID; session.ID == "" { // from before tokens had one
+			key += RawTokenFromContext(ctx)
+		}
+	}
+	leave, ok := confirmGate.enter(key)
+	if !ok {
+		return ErrBusy
+	}
+	defer leave()
+	if !confirmOne.Take(key) {
 		return ErrTooManyAttempts
+	}
+	steps := min(confirmAll.Count(account)/signInLimit, 10)
+	counted := confirmAll.Take(account)
+	refund := func() {
+		confirmOne.Refund(key)
+		if counted {
+			confirmAll.Refund(account)
+		}
+	}
+	if steps > 0 {
+		if err := pause(ctx, time.Duration(steps)*SlowDown); err != nil {
+			return err
+		}
 	}
 	if user.PasswordHash.String == "" {
 		return errors.New("current password is incorrect")
 	}
 	matches, err := CheckPassword(user.PasswordHash.String, password)
 	if err != nil {
-		confirms.Refund(key)
+		refund()
 		return err
 	}
 	if !matches {
 		return errors.New("current password is incorrect")
 	}
-	confirms.Refund(key)
+	refund()
 	return nil
 }
 
@@ -205,5 +245,6 @@ func ResetLimits() {
 	strangerOne = limit.NewCounter(signInLimit, signInWindow)
 	strangerAll = limit.NewCounter(strangerLimit, signInWindow)
 	addresses = limit.NewCounter(signInLimit, signInWindow)
-	confirms = limit.NewCounter(signInLimit, signInWindow)
+	confirmOne = limit.NewCounter(signInLimit, signInWindow)
+	confirmAll = limit.NewCounter(10*signInLimit, signInWindow)
 }

@@ -13,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/99designs/gqlgen/graphql/handler/lru"
 	"github.com/coder/websocket"
+	"github.com/vektah/gqlparser/v2/ast"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/dockedapp/backend/internal/auth"
@@ -574,10 +576,11 @@ func TestTwoRequestsForOneName(t *testing.T) {
 
 func TestWrongPasswordsForConnectLeaveSignInAlone(t *testing.T) {
 	env := newTestEnv(t, true)
+	token := env.token(t, env.memberID, "member")
 	call := func(method, path, body string) (int, string) {
 		t.Helper()
 		req, _ := http.NewRequest(method, env.ts.URL+path, strings.NewReader(body))
-		req.Header.Set("Authorization", "Bearer "+env.token(t, env.memberID, "member"))
+		req.Header.Set("Authorization", "Bearer "+token)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -597,5 +600,107 @@ func TestWrongPasswordsForConnectLeaveSignInAlone(t *testing.T) {
 	}
 	if status, _ := call(http.MethodGet, "/api/auth/oauth/login?provider=sso", ""); status == http.StatusTooManyRequests {
 		t.Fatal("single sign-on is refused after wrong passwords in Settings")
+	}
+}
+
+func TestOnePasswordPerRequest(t *testing.T) {
+	env := newTestEnv(t, true)
+	login := `login(input: {username: "nobody", password: "x"}) { token }`
+	const refused = "only one operation that takes a password"
+	for name, q := range map[string]string{
+		"aliases":         `mutation { a: ` + login + ` b: ` + login + ` }`,
+		"fragment twice":  `mutation { ...f x: ` + login + ` } fragment f on Mutation { y: ` + login + ` }`,
+		"inline fragment": `mutation { a: ` + login + ` ... on Mutation { ... { b: ` + login + ` } } }`,
+		"skipped":         `mutation { a: ` + login + ` ... on Mutation @skip(if: true) { b: ` + login + ` } }`,
+		"mixed":           `mutation { a: ` + login + ` deleteAccount(currentPassword: "x") { success } }`,
+	} {
+		r := env.gqlAs(t, "10.30.0.1", "", q, nil)
+		wantGQLError(t, r, refused)
+		if len(r.Errors) != 1 {
+			t.Errorf("%s: something ran: %+v", name, r.Errors)
+		}
+	}
+	member := env.token(t, env.memberID, "member")
+	change := `updatePassword(input: {currentPassword: "x", newPassword: "a long password"}) { success }`
+	wantGQLError(t, env.gql(t, member, `mutation { a: `+change+` b: `+change+` }`, nil), refused)
+
+	many := func(n int) string {
+		var b strings.Builder
+		for i := range n {
+			fmt.Fprintf(&b, " a%d: registrationOpen", i)
+		}
+		return "{" + b.String() + " }"
+	}
+	mustGQL(t, env.gqlAs(t, "10.30.0.2", "", many(30), nil))
+	wantGQLError(t, env.gqlAs(t, "10.30.0.2", "", many(31), nil), "too many fields")
+	mustGQL(t, env.gql(t, member, many(31), nil))
+
+	// Fragments that use each other twice would take hours to spell out.
+	var bomb strings.Builder
+	bomb.WriteString(`{ __schema { ...f0 } }`)
+	for i := range 45 {
+		fmt.Fprintf(&bomb, " fragment f%d on __Schema { ...f%d ...f%d }", i, i+1, i+1)
+	}
+	bomb.WriteString(" fragment f45 on __Schema { description }")
+	wantGQLError(t, env.gqlAs(t, "10.30.0.3", "", bomb.String(), nil), "too complex")
+}
+
+func TestAWaitEndsWhenTheClientLeaves(t *testing.T) {
+	env := newTestEnv(t, true)
+	auth.SlowDown = time.Hour
+	defer func() { auth.SlowDown = 0 }()
+	graphqlBody := `{"query":"mutation { login(input: {username: \"member\", password: \"x\"}) { token } }"}`
+	for i := range 20 {
+		env.login(t, http.DefaultClient, fmt.Sprintf("192.0.2.%d", i), "member", "x")
+	}
+	for _, c := range []struct{ path, address, body string }{
+		{"/api/auth/login", "198.51.100.7", `{"username":"member","password":"x"}`}, {"/graphql", "198.51.100.8", graphqlBody},
+	} {
+		// Ten from one address are all it may have waiting, so a second ten only
+		// get in when the first have ended.
+		for round := range 2 {
+			ctx, leave := context.WithCancel(t.Context())
+			results := make(chan int, 11)
+			for range 11 {
+				go func() {
+					req, _ := http.NewRequestWithContext(ctx, http.MethodPost, env.ts.URL+c.path, strings.NewReader(c.body))
+					req.Header.Set("Content-Type", "application/json")
+					req.Header.Set("X-Forwarded-For", c.address)
+					resp, err := http.DefaultClient.Do(req)
+					if err != nil {
+						results <- 0
+						return
+					}
+					resp.Body.Close()
+					results <- resp.StatusCode
+				}()
+			}
+			if got := <-results; got == 0 {
+				t.Fatalf("%s round %d: nobody was told that the server is busy", c.path, round)
+			}
+			select {
+			case got := <-results:
+				t.Fatalf("%s round %d: a second one was refused (%d), so earlier ones still wait", c.path, round, got)
+			case <-time.After(200 * time.Millisecond):
+			}
+			leave()
+			for range 10 {
+				<-results
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+	}
+}
+
+func TestLargeQueriesAreNotKept(t *testing.T) {
+	cache := smallQueries{lru.New[*ast.QueryDocument](maxCachedQueries)}
+	small, large := "{ me { id } }", "# "+strings.Repeat("x", maxCachedQueryBytes)
+	cache.Add(t.Context(), small, &ast.QueryDocument{})
+	cache.Add(t.Context(), large, &ast.QueryDocument{})
+	if _, ok := cache.Get(t.Context(), small); !ok {
+		t.Error("a small query is not kept")
+	}
+	if _, ok := cache.Get(t.Context(), large); ok {
+		t.Error("a large query is kept")
 	}
 }

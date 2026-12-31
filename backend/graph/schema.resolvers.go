@@ -422,7 +422,7 @@ func (r *mutationResolver) UpdatePassword(ctx context.Context, input model.Updat
 	if user == nil {
 		return nil, fmt.Errorf("user not found")
 	}
-	if err := auth.ConfirmPassword(user, input.CurrentPassword); err != nil {
+	if err := auth.ConfirmPassword(ctx, user, input.CurrentPassword); err != nil {
 		return nil, err
 	}
 
@@ -462,7 +462,7 @@ func (r *mutationResolver) UpdateUsername(ctx context.Context, input model.Updat
 	if user == nil {
 		return nil, fmt.Errorf("password is incorrect")
 	}
-	if err := auth.ConfirmPassword(user, *input.Password); errors.Is(err, auth.ErrTooManyAttempts) || errors.Is(err, auth.ErrBusy) {
+	if err := auth.ConfirmPassword(ctx, user, *input.Password); errors.Is(err, auth.ErrTooManyAttempts) || errors.Is(err, auth.ErrBusy) {
 		return nil, err
 	} else if err != nil {
 		return nil, fmt.Errorf("password is incorrect")
@@ -566,7 +566,7 @@ func (r *mutationResolver) DeleteAccount(ctx context.Context, currentPassword st
 	if user.PasswordHash.String == "" {
 		return nil, fmt.Errorf("This account has no password, so ask an admin to delete it")
 	}
-	if err := auth.ConfirmPassword(user, currentPassword); err != nil {
+	if err := auth.ConfirmPassword(ctx, user, currentPassword); err != nil {
 		return nil, err
 	}
 	if err := r.removeAccount(ctx, uid); err != nil {
