@@ -31,19 +31,9 @@ export const useNavigation = ({ setActiveTab, setContentTab, setSelectedSourceIn
     setActiveTab(TAB_NAMES.TRACKED_APPS);
   }, [setActiveTab]);
 
-  const handleNavigateToSettings = useCallback(() => {
-    setActiveTab("settings");
-  }, [setActiveTab]);
-
-  const handleNavigateToBatch = useCallback(() => {
-    setActiveTab("batch-logs");
-  }, [setActiveTab]);
-
   return {
     handleNavigateToSummary,
     handleNavigateToContainers,
     handleNavigateToTrackedApps,
-    handleNavigateToSettings,
-    handleNavigateToBatch,
   };
 };

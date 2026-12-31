@@ -102,7 +102,7 @@ function UpgradeHistoryTab() {
   if (loading) {
     return (
       <div className={styles.container}>
-        <LoadingSpinner size="md" message="Loading upgrade history..." />
+        <LoadingSpinner size="md" message="Loading upgrade history…" />
       </div>
     );
   }
@@ -178,7 +178,7 @@ function UpgradeHistoryTab() {
           <Search size={18} className={styles.searchIcon} />
           <input
             type="text"
-            placeholder="Search by container or image name..."
+            placeholder="Search by container or image name…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className={styles.searchInput}
@@ -187,11 +187,12 @@ function UpgradeHistoryTab() {
         <div className={styles.filterGroup}>
           <Filter size={16} className={styles.filterIcon} />
           <select
+            aria-label="Filter by result"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className={styles.filterSelect}
           >
-            <option value="all">All Status</option>
+            <option value="all">Any result</option>
             <option value="success">Success</option>
             <option value="failed">Failed</option>
           </select>

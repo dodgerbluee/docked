@@ -27,11 +27,11 @@
   border-color: var(--border-color);
 }
 
-body.dark-mode .updateAvailable {
+:global(body.dark-mode) .updateAvailable {
   border-left: 2px solid #f59e0b !important;
 }
 
-body.dark-mode .updateAvailable:hover {
+:global(body.dark-mode) .updateAvailable:hover {
   border-left: 2px solid #f59e0b !important;
 }
 
@@ -44,11 +44,11 @@ body.dark-mode .updateAvailable:hover {
   border-color: var(--border-color);
 }
 
-body.dark-mode .currentCard {
+:global(body.dark-mode) .currentCard {
   border-left: 2px solid #10b981 !important;
 }
 
-body.dark-mode .currentCard:hover {
+:global(body.dark-mode) .currentCard:hover {
   border-left: 2px solid #10b981 !important;
 }
 
@@ -85,7 +85,7 @@ body.dark-mode .currentCard:hover {
 }
 
 .upgradeIcon {
-  color: #f59e0b;
+  color: var(--text-warning);
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -102,8 +102,8 @@ body.dark-mode .currentCard:hover {
   height: 14px;
   border-radius: 50%;
   background: rgba(239, 62, 66, 0.15);
-  color: #ef3e42;
-  font-size: 10px;
+  color: var(--text-danger);
+  font-size: 0.8125rem;
   font-weight: bold;
   flex-shrink: 0;
 }
@@ -116,8 +116,8 @@ body.dark-mode .currentCard:hover {
   height: 14px;
   border-radius: 50%;
   background: rgba(34, 197, 94, 0.15);
-  color: #22c55e;
-  font-size: 10px;
+  color: var(--text-success);
+  font-size: 0.8125rem;
   font-weight: bold;
   flex-shrink: 0;
 }
@@ -148,7 +148,7 @@ body.dark-mode .currentCard:hover {
   text-decoration: underline;
 }
 
-body.dark-mode .containerName:hover {
+:global(body.dark-mode) .containerName:hover {
   color: var(--dodger-blue-light);
 }
 
@@ -163,7 +163,7 @@ body.dark-mode .containerName:hover {
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--text-tertiary);
   background: var(--bg-tertiary);
@@ -184,7 +184,7 @@ body.dark-mode .containerName:hover {
   text-decoration: none;
 }
 
-body.dark-mode .portainerBadge:hover {
+:global(body.dark-mode) .portainerBadge:hover {
   color: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
   background: rgba(30, 136, 229, 0.15);
@@ -233,7 +233,7 @@ body.dark-mode .portainerBadge:hover {
   box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.1);
 }
 
-body.dark-mode .checkbox:hover::before {
+:global(body.dark-mode) .checkbox:hover::before {
   border-color: var(--dodger-blue-light);
   box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.15);
 }
@@ -243,7 +243,7 @@ body.dark-mode .checkbox:hover::before {
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .checkbox:has(input[type="checkbox"]:checked)::before {
+:global(body.dark-mode) .checkbox:has(input[type="checkbox"]:checked)::before {
   background: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
 }
@@ -276,7 +276,7 @@ body.dark-mode .checkbox:has(input[type="checkbox"]:checked)::before {
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .checkbox:has(input[type="checkbox"]:focus-visible)::before {
+:global(body.dark-mode) .checkbox:has(input[type="checkbox"]:focus-visible)::before {
   box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.3);
   border-color: var(--dodger-blue-light);
 }
@@ -316,11 +316,11 @@ body.dark-mode .checkbox:has(input[type="checkbox"]:focus-visible)::before {
 }
 
 .updateAvailable .imageHeaderContainer {
-  border-bottom-color: #ffffff;
+  border-bottom-color: var(--border-color);
 }
 
-body.dark-mode .updateAvailable .imageHeaderContainer {
-  border-bottom-color: #ffffff;
+:global(body.dark-mode) .updateAvailable .imageHeaderContainer {
+  border-bottom-color: var(--border-color);
 }
 
 .imageHeaderLeft {
@@ -348,7 +348,7 @@ body.dark-mode .updateAvailable .imageHeaderContainer {
   text-overflow: ellipsis;
 }
 
-body.dark-mode .imageHeader {
+:global(body.dark-mode) .imageHeader {
   color: #ffffff;
 }
 
@@ -357,7 +357,7 @@ body.dark-mode .imageHeader {
   text-decoration: underline;
 }
 
-body.dark-mode .imageHeader:hover {
+:global(body.dark-mode) .imageHeader:hover {
   color: var(--dodger-blue-light);
 }
 
@@ -371,11 +371,11 @@ body.dark-mode .imageHeader:hover {
   opacity: 0.8;
 }
 
-body.dark-mode .imageHeaderWithUpdates {
+:global(body.dark-mode) .imageHeaderWithUpdates {
   color: #ffffff;
 }
 
-body.dark-mode .imageHeaderWithUpdates:hover {
+:global(body.dark-mode) .imageHeaderWithUpdates:hover {
   color: #ffffff;
   opacity: 0.8;
 }
@@ -421,7 +421,7 @@ body.dark-mode .imageHeaderWithUpdates:hover {
   text-decoration: underline;
 }
 
-body.dark-mode .versionText:hover {
+:global(body.dark-mode) .versionText:hover {
   color: var(--dodger-blue-light);
 }
 
@@ -451,11 +451,11 @@ body.dark-mode .versionText:hover {
   opacity: 0.8;
 }
 
-body.dark-mode .digestLink {
+:global(body.dark-mode) .digestLink {
   color: #ffffff;
 }
 
-body.dark-mode .digestLink:hover {
+:global(body.dark-mode) .digestLink:hover {
   opacity: 0.8;
 }
 
@@ -499,7 +499,7 @@ body.dark-mode .digestLink:hover {
 
 .rebuildText {
   text-transform: uppercase;
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   letter-spacing: 0.05em;
 }
 
@@ -518,11 +518,11 @@ body.dark-mode .digestLink:hover {
   border-color: var(--border-color);
 }
 
-body.dark-mode .rebuildButton {
+:global(body.dark-mode) .rebuildButton {
   color: var(--text-secondary);
 }
 
-body.dark-mode .rebuildButton:hover {
+:global(body.dark-mode) .rebuildButton:hover {
   color: #ffffff;
   border-color: var(--dodger-blue-light);
 }
@@ -545,9 +545,9 @@ body.dark-mode .rebuildButton:hover {
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
-  color: #f59e0b;
+  color: var(--text-warning);
   background: rgba(245, 158, 11, 0.1);
   border: 1px solid rgba(245, 158, 11, 0.3);
   border-radius: 4px;
@@ -557,8 +557,8 @@ body.dark-mode .rebuildButton:hover {
   margin-top: 4px;
 }
 
-body.dark-mode .noDigestBadge {
-  color: #fbbf24;
+:global(body.dark-mode) .noDigestBadge {
+  color: var(--text-warning);
   background: rgba(251, 191, 36, 0.15);
   border-color: rgba(251, 191, 36, 0.4);
 }
@@ -662,4 +662,45 @@ body.dark-mode .noDigestBadge {
 .starButton[aria-pressed="true"],
 .starButton:hover {
   color: #d99008;
+}
+
+/* Fingers need more room than the drawn box. */
+@media (max-width: 768px) {
+  .checkbox {
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
+    margin: -12px;
+  }
+
+  .checkbox::before {
+    top: 12px;
+    left: 12px;
+  }
+
+  .checkbox::after {
+    left: 18px;
+    top: 15px;
+  }
+
+  .headerLeft .containerName,
+  .imageHeader {
+    min-width: var(--touch-target-min);
+    line-height: var(--touch-target-min);
+  }
+
+  .headerLeft .containerName {
+    margin-block: -12px;
+  }
+
+  .imageHeaderContainer {
+    margin-bottom: 4px;
+    padding-bottom: 0;
+  }
+
+  .starButton {
+    align-items: center;
+    justify-content: center;
+    min-height: var(--touch-target-min);
+    margin-block: -12px;
+  }
 }

@@ -1,177 +1,120 @@
 .overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  inset: 0;
+  z-index: var(--z-modal-overlay);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: var(--z-modal-overlay);
-  padding: 10px;
-  overflow-y: auto;
-  backdrop-filter: blur(2px);
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  background: rgba(0, 0, 0, 0.55);
 }
 
 /* Non-blocking overlay - allows interaction with page behind */
 .overlay.nonBlocking {
-  pointer-events: none;
   background: rgba(0, 0, 0, 0.3);
-  backdrop-filter: blur(1px);
+  pointer-events: none;
 }
 
-.overlay.nonBlocking .modal {
+.backdrop {
+  position: absolute;
+  inset: 0;
   pointer-events: auto;
 }
 
 .modal {
-  background: var(--bg-primary);
-  border-radius: 12px;
-  border: 1px solid var(--border-color);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-  max-height: 90vh;
-  overflow: auto;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
+  position: relative;
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  text-align: left;
+  pointer-events: auto;
+}
+
+.modal:focus {
+  outline: none;
 }
 
 .sm {
-  width: 100%;
-  max-width: 400px;
+  max-width: 420px;
 }
 
 .md {
-  width: 100%;
-  max-width: 600px;
+  max-width: 680px;
 }
 
-.lg {
-  width: 100%;
-  max-width: 800px;
-}
-
+.lg,
 .xl {
-  width: 100%;
-  max-width: 1000px;
+  max-width: 960px;
 }
 
 .header {
   display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
   justify-content: space-between;
-  align-items: center;
-  padding: 12px 24px;
+  gap: 12px;
+  padding: 16px 12px 12px 24px;
   border-bottom: 1px solid var(--border-color);
+}
+
+.heading {
+  flex: 1;
+  min-width: 0;
+  padding-top: 6px;
 }
 
 .title {
   margin: 0;
   color: var(--text-primary);
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
-.closeButton {
-  padding: 4px;
-  min-width: auto;
-  width: 32px;
-  height: 32px;
+.description {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.header .closeButton {
+  flex-shrink: 0;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
 }
 
 .content {
-  padding: 16px 24px;
+  flex: 1;
+  min-height: 0;
+  padding: 20px 24px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
-/* Mobile-specific modal styles */
 @media (max-width: 768px) {
-  .overlay {
-    padding: var(--spacing-mobile-md);
-  }
-
-  .modal {
-    border-radius: 16px;
-    max-height: 95vh;
-    margin: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-      env(safe-area-inset-left);
-  }
-
-  .sm {
-    max-width: 100%;
-    margin: var(--spacing-mobile-md);
-  }
-
-  .md {
-    max-width: 100%;
-    margin: var(--spacing-mobile-md);
-  }
-
-  .lg {
-    max-width: 100%;
-    margin: var(--spacing-mobile-md);
-  }
-
-  .xl {
-    max-width: 100%;
-    margin: var(--spacing-mobile-md);
-  }
-
   .header {
-    padding: var(--spacing-mobile-lg) var(--spacing-mobile-md);
-    border-bottom: 1px solid var(--border-color);
-  }
-
-  .title {
-    font-size: var(--font-size-mobile-lg);
-  }
-
-  .closeButton {
-    min-width: var(--touch-target-min);
-    min-height: var(--touch-target-min);
-    width: var(--touch-target-min);
-    height: var(--touch-target-min);
+    padding: 10px 8px 10px 16px;
   }
 
   .content {
-    padding: var(--spacing-mobile-md);
-  }
-}
-
-/* Full-screen mobile variant — takes entire viewport on mobile */
-@media (max-width: 768px) {
-  .fullScreenMobile {
-    padding: 0;
-    align-items: stretch;
-    justify-content: stretch;
+    padding: 16px;
   }
 
-  .fullScreenMobile .modal {
-    width: 100%;
-    max-width: 100%;
-    height: 100%;
-    max-height: 100%;
-    border-radius: 0;
-    border: none;
-    margin: 0;
-    box-shadow: none;
-  }
-
-  .fullScreenMobile .header {
-    position: sticky;
-    top: 0;
-    background: var(--bg-primary);
-    z-index: 1;
-    padding: calc(env(safe-area-inset-top, 0px) + var(--spacing-mobile-lg)) var(--spacing-mobile-md)
-      var(--spacing-mobile-lg);
-  }
-
-  .fullScreenMobile .content {
-    flex: 1;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--spacing-mobile-md));
+  .header .closeButton {
+    width: var(--touch-target-min);
+    min-width: var(--touch-target-min);
+    height: var(--touch-target-min);
+    min-height: var(--touch-target-min);
   }
 }

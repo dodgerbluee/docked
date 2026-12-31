@@ -24,6 +24,7 @@ import OAuthCallback from "./components/OAuthCallback";
 import LoadingSpinner from "./components/ui/LoadingSpinner";
 import { useAuth } from "./hooks/useAuth";
 import { revokeCurrentSession } from "./graphql/client";
+import LeaveGuard from "./components/ui/LeaveGuard";
 import SessionApp from "./SessionApp";
 
 /**
@@ -38,7 +39,6 @@ function App() {
     isAuthenticated,
     authToken,
     username,
-    userRole,
     instanceAdmin,
     isValidating,
     sessionKey,
@@ -91,7 +91,7 @@ function App() {
           width: "100vw",
         }}
       >
-        <LoadingSpinner size="md" message="Validating session..." />
+        <LoadingSpinner size="md" message="Validating session…" />
       </div>
     );
   }
@@ -112,16 +112,18 @@ function App() {
   // state, notifications, tabs, selections) is destroyed on logout and
   // re-initialized for the next user instead of surviving the transition.
   return (
-    <SessionApp
-      key={sessionKey}
-      authToken={authToken}
-      username={username}
-      userRole={userRole}
-      instanceAdmin={instanceAdmin}
-      handleUsernameUpdate={handleUsernameUpdate}
-      handlePasswordUpdateSuccess={handlePasswordUpdateSuccess}
-      handleLogoutWithCleanup={handleLogoutWithCleanup}
-    />
+    <>
+      <LeaveGuard />
+      <SessionApp
+        key={sessionKey}
+        authToken={authToken}
+        username={username}
+        instanceAdmin={instanceAdmin}
+        handleUsernameUpdate={handleUsernameUpdate}
+        handlePasswordUpdateSuccess={handlePasswordUpdateSuccess}
+        handleLogoutWithCleanup={handleLogoutWithCleanup}
+      />
+    </>
   );
 }
 

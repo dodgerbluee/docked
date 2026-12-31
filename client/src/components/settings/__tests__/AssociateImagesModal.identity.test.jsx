@@ -34,7 +34,7 @@ vi.mock("../../../graphql/containers", () => ({
   fetchContainersGraphql: (...args) => containersGraphqlMock(...args),
 }));
 
-import AssociateImagesModal from "../AssociateImagesModal";
+import AssociateImagesModal from "../integrations/AssociateImagesModal";
 
 function deferred() {
   let resolve;

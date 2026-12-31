@@ -45,8 +45,8 @@ export const useAvatarManagement = (isAuthenticated, authToken) => {
       if (err.response?.status !== 404) {
         console.error("Error fetching avatar:", err);
       }
-      // Only set default avatar on error (404 or other error)
-      setAvatar("/img/default-avatar.jpg");
+      // No picture: the initial is shown instead.
+      setAvatar(null);
     } finally {
       isFetchingRef.current = false;
     }
@@ -78,8 +78,8 @@ export const useAvatarManagement = (isAuthenticated, authToken) => {
       URL.revokeObjectURL(currentAvatar);
     }
 
-    if (newAvatar === "/img/default-avatar.jpg") {
-      setAvatar(newAvatar);
+    if (!newAvatar) {
+      setAvatar(null);
       return;
     }
 
@@ -106,9 +106,8 @@ export const useAvatarManagement = (isAuthenticated, authToken) => {
           const blobUrl = URL.createObjectURL(response.data);
           setAvatar(blobUrl);
         } catch (err) {
-          // If fetch fails, fall back to default avatar
           console.error("Error fetching avatar:", err);
-          setAvatar("/img/default-avatar.jpg");
+          setAvatar(null);
         }
       }
     } else if (newAvatar instanceof File) {

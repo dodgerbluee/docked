@@ -91,7 +91,7 @@
   }
 
   .iconOnlyButton {
-    width: 36px;
+    width: var(--touch-target-min);
     padding-left: 0 !important;
     padding-right: 0 !important;
     justify-content: center;
@@ -209,7 +209,7 @@
   animation: checkmarkFadeIn 0.3s ease-out;
 }
 
-body.dark-mode .checkmark {
+:global(body.dark-mode) .checkmark {
   color: var(--dodger-blue-light);
 }
 
@@ -232,13 +232,13 @@ body.dark-mode .checkmark {
 
 .deleteButtonHover:hover:not(:disabled) {
   border-color: var(--dodger-red) !important;
-  color: var(--dodger-red) !important;
+  color: var(--text-danger) !important;
   background-color: rgba(239, 62, 66, 0.1) !important;
 }
 
-body.dark-mode .deleteButtonHover:hover:not(:disabled) {
+:global(body.dark-mode) .deleteButtonHover:hover:not(:disabled) {
   border-color: var(--dodger-red) !important;
-  color: var(--dodger-red) !important;
+  color: var(--text-danger) !important;
   background-color: rgba(239, 62, 66, 0.15) !important;
 }
 
@@ -271,7 +271,7 @@ body.dark-mode .deleteButtonHover:hover:not(:disabled) {
   color: var(--dodger-blue);
 }
 
-body.dark-mode .pullSpinner svg {
+:global(body.dark-mode) .pullSpinner svg {
   color: var(--dodger-blue-light);
 }
 

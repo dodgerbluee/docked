@@ -35,17 +35,11 @@ const SectionHeader = ({ sectionKey, title, count, isCollapsed, onToggle }) => {
       role="button"
       tabIndex={0}
       aria-expanded={!isCollapsed}
-      aria-label={`${title} - ${isCollapsed ? "Expand" : "Collapse"}`}
     >
       <div className={styles.stackHeaderLeft}>
-        <button
-          className={styles.stackToggle}
-          aria-label={isCollapsed ? "Expand section" : "Collapse section"}
-          aria-hidden="true"
-          tabIndex={-1}
-        >
+        <span className={styles.stackToggle} aria-hidden="true">
           {isCollapsed ? "▶" : "▼"}
-        </button>
+        </span>
         <h3 className={styles.stackName}>{title}</h3>
       </div>
       <span className={styles.stackCount}>
@@ -67,16 +61,11 @@ SectionHeader.propTypes = {
  * Add new app card component
  */
 const AddNewCard = ({ onClick }) => (
-  <button
-    type="button"
-    className={styles.addCard}
-    onClick={onClick}
-    aria-label="Track a new app"
-    title="Track updates for Docker images or GitHub repositories. Docker examples: homeassistant/home-assistant, authentik/authentik, jellyfin/jellyfin, plexinc/pms-docker. GitHub examples: home-assistant/core, goauthentik/authentik, jellyfin/jellyfin"
-  >
+  <button type="button" className={styles.addCard} onClick={onClick}>
     <span className={styles.addCardIcon} aria-hidden="true">
       +
     </span>
+    Add repo
   </button>
 );
 
@@ -141,7 +130,7 @@ const TrackedAppsContentArea = ({
                 <div className={styles.section}>
                   <SectionHeader
                     sectionKey="apps-with-updates"
-                    title="Apps with Updates"
+                    title="Repos with updates"
                     count={appsWithUpdates.length}
                     isCollapsed={collapsedSections.has("apps-with-updates")}
                     onToggle={onToggleSection}
@@ -198,7 +187,7 @@ const TrackedAppsContentArea = ({
             <div className={styles.section}>
               <SectionHeader
                 sectionKey="updates-tab"
-                title="Apps with Updates"
+                title="Repos with updates"
                 count={displayedApps.length}
                 isCollapsed={collapsedSections.has("updates-tab")}
                 onToggle={onToggleSection}

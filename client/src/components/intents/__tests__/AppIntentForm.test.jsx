@@ -37,7 +37,7 @@ it("keeps future apps in scope and applies explicit exclusions to a scheduled ba
   fireEvent.click(screen.getByLabelText("Dry run mode"));
   fireEvent.click(screen.getByText("Review intent"));
   expect(onSubmit).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("Create live intent"));
+  fireEvent.click(screen.getByText("Add live intent"));
   await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
   expect(onSubmit.mock.calls[0][0]).toMatchObject({
     dryRun: false,

@@ -251,6 +251,17 @@ func TestDeleteUserClearsGrandchildren(t *testing.T) {
 		t.Fatalf("seed execution container: %v", err)
 	}
 
+	// The only instance admin stays, together with everything they own.
+	if _, err := DeleteUser(ctx, database, uid); !errors.Is(err, ErrLastInstanceAdmin) {
+		t.Fatalf("delete the last instance admin: err=%v", err)
+	}
+	if n := countRows(t, database, `SELECT COUNT(*) FROM runner_events`); n != 1 {
+		t.Fatalf("refused delete removed rows: runner_events = %d", n)
+	}
+	if _, err := CreateUser(ctx, database, "second-admin", "h", "Administrator", 1); err != nil {
+		t.Fatal(err)
+	}
+
 	if n, err := DeleteUser(ctx, database, uid); err != nil || n != 1 {
 		t.Fatalf("delete user: n=%d err=%v", n, err)
 	}

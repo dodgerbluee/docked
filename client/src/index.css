@@ -111,5 +111,5 @@ html {
 }
 
 .error-modal-red > div[class*="header"] > h3[class*="title"] {
-  color: var(--dodger-red) !important;
+  color: var(--text-danger) !important;
 }

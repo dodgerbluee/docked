@@ -47,7 +47,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-function setup() {
+function setup(extra = {}) {
   const currentUser = { username: "owner", instanceAdmin: true };
   return renderHook(() =>
     useUserCreation({
@@ -62,6 +62,7 @@ function setup() {
       setImportedUsers: vi.fn(),
       setImportErrors: vi.fn(),
       setVerificationTokens: vi.fn(),
+      ...extra,
     })
   );
 }
@@ -104,9 +105,14 @@ describe("useUserCreation bootstrap login", () => {
 
   it("installs bootstrap credentials and mirrors handleLogin for the live session", async () => {
     createPostMock.mockResolvedValue({ data: { success: true } });
-    loginPostMock.mockResolvedValue({
-      data: { success: true, token: "TOKEN-A", role: "Administrator", instanceAdmin: true },
-    });
+    // The login's token is exchanged for a cookie session; only its marker is kept.
+    loginPostMock.mockImplementation(async (url) =>
+      url.endsWith("/api/auth/session")
+        ? { data: { session: "session.a" } }
+        : {
+            data: { success: true, token: "TOKEN-A", role: "Administrator", instanceAdmin: true },
+          }
+    );
 
     const genBefore = getSessionGeneration();
     const { result } = setup();
@@ -115,8 +121,12 @@ describe("useUserCreation bootstrap login", () => {
       await result.current.createUserWithConfig();
     });
 
-    expect(loginPostMock).toHaveBeenCalledTimes(1);
-    expect(localStorage.getItem("authToken")).toBe("TOKEN-A");
+    expect(loginPostMock.mock.calls.map(([url]) => url)).toEqual([
+      expect.stringContaining("/api/auth/login"),
+      expect.stringContaining("/api/auth/session"),
+    ]);
+    expect(loginPostMock.mock.calls[1][2].headers.Authorization).toBe("Bearer TOKEN-A");
+    expect(localStorage.getItem("authToken")).toBe("session.a");
     expect(localStorage.getItem("userRole")).toBe("Administrator");
     // Mirrors useAuth.handleLogin: fresh urql+graphql-ws pair and a fresh
     // cache generation before the credentials go in.
@@ -128,12 +138,55 @@ describe("useUserCreation bootstrap login", () => {
     localStorage.setItem("authToken", "EXISTING");
     createPostMock.mockResolvedValue({ data: { success: true } });
 
-    const { result } = setup();
+    const { result } = setup({ ownPassword: "mine" });
     await act(async () => {
       await result.current.createUserWithConfig();
     });
 
+    expect(createPostMock).toHaveBeenCalled();
     expect(loginPostMock).not.toHaveBeenCalled();
     expect(localStorage.getItem("authToken")).toBe("EXISTING");
+  });
+});
+
+describe("confirming an import", () => {
+  beforeEach(() => {
+    createPostMock.mockReset();
+    localStorage.setItem("authToken", "session.a");
+  });
+
+  it("asks for the own password before anything is sent", async () => {
+    const setError = vi.fn();
+    const { result } = setup({ ownPassword: "", setError });
+    await act(() => result.current.createUserWithConfig());
+    expect(createPostMock).not.toHaveBeenCalled();
+    expect(setError).toHaveBeenLastCalledWith("Enter your own current password.");
+  });
+
+  it("sends it, and a refusal can be corrected", async () => {
+    const setError = vi.fn();
+    const setImportErrors = vi.fn();
+    createPostMock.mockRejectedValue({
+      response: { status: 403, data: { error: "The current password is incorrect." } },
+    });
+    const { result } = setup({ ownPassword: "mine", setError, setImportErrors });
+    let outcome;
+    await act(async () => {
+      outcome = await result.current.createUserWithConfig();
+    });
+    expect(createPostMock.mock.calls[0][1].currentPassword).toBe("mine");
+    expect(outcome.success).toBe(false);
+    expect(setError).toHaveBeenLastCalledWith("The current password is incorrect.");
+    expect(setImportErrors).not.toHaveBeenCalled();
+  });
+
+  it("sends it for an ordinary account too, but not before there is a session", async () => {
+    createPostMock.mockResolvedValue({ data: { success: true } });
+    const { result } = setup({ ownPassword: "mine", verificationStatus: {} });
+    await act(() => result.current.createUserWithConfig());
+    expect(createPostMock.mock.calls[0][1].currentPassword).toBe("mine");
+    localStorage.removeItem("authToken");
+    await act(() => result.current.createUserWithConfig());
+    expect(createPostMock.mock.calls[1][1]).not.toHaveProperty("currentPassword");
   });
 });

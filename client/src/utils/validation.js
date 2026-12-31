@@ -15,13 +15,17 @@ export function validateUsername(username) {
   return null;
 }
 
+/** The server's rule for new passwords. Older, shorter ones keep working. */
+export const MIN_PASSWORD_LENGTH = 10;
+export const PASSWORD_HINT = `At least ${MIN_PASSWORD_LENGTH} characters.`;
+
 /**
  * Validates a password
  * @param {string} password - Password to validate
- * @param {number} minLength - Minimum password length (default: 8)
+ * @param {number} minLength - Minimum password length (default: 10)
  * @returns {string|null} - Error message or null if valid
  */
-export function validatePassword(password, minLength = 8) {
+export function validatePassword(password, minLength = MIN_PASSWORD_LENGTH) {
   if (!password || password.length < minLength) {
     return `Password must be at least ${minLength} characters long`;
   }

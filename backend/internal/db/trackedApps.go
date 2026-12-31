@@ -47,7 +47,7 @@ func scanTrackedApp(row interface{ Scan(...any) error }) (TrackedAppRow, error) 
 		&r.SourceType, &r.CurrentVersion, &r.CurrentDigest, &r.LatestVersion, &r.LatestDigest,
 		&r.HasUpdate, &r.CurrentVersionPublishDate, &r.LatestVersionPublishDate,
 		&r.LastChecked, &r.CreatedAt, &r.UpdatedAt,
-		&r.RepositoryTokenID, &r.GitlabToken)
+		&r.RepositoryTokenID, sealedNull{&r.GitlabToken})
 	return r, err
 }
 
@@ -90,7 +90,7 @@ func CreateTrackedApp(ctx context.Context, database *sql.DB, userID int64, name 
 	result, err := database.ExecContext(ctx,
 		`INSERT INTO tracked_apps (user_id, name, image_name, github_repo, source_type, gitlab_token, current_version, repository_token_id)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		userID, name, imageName, githubRepo, sourceType, gitlabToken, currentVersion, repositoryTokenID)
+		userID, name, imageName, githubRepo, sourceType, sealed{gitlabToken}, currentVersion, repositoryTokenID)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint failed") {
 			return 0, fmt.Errorf("create tracked app: %w: %w", ErrTrackedAppExists, err)
@@ -149,7 +149,7 @@ func UpdateTrackedApp(ctx context.Context, database *sql.DB, id, userID int64,
 			setClauses = append(setClauses, "gitlab_token = NULL")
 		} else {
 			setClauses = append(setClauses, "gitlab_token = ?")
-			args = append(args, *gitlabToken)
+			args = append(args, sealed{gitlabToken})
 		}
 	}
 

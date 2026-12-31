@@ -91,7 +91,7 @@ it("selects eligible updates, keeps runner identities distinct and restores sing
   expect(screen.getByLabelText("Select Video on core")).not.toBeChecked();
   fireEvent.change(screen.getByLabelText("Bulk action"), { target: { value: "restart" } });
   expect(screen.getByLabelText("Select Other on media")).toBeChecked();
-  const search = screen.getByPlaceholderText("Search apps...");
+  const search = screen.getByPlaceholderText("Search apps…");
   fireEvent.change(search, { target: { value: "missingapp" } });
   expect(button("Review 0 apps →")).toBeDisabled();
   fireEvent.change(search, { target: { value: "" } });
@@ -116,7 +116,7 @@ it("submits only the filtered and confirmed targets and streams separate results
   fetch.mockResolvedValue(new Response(lines));
   await enter();
   fireEvent.click(screen.getByLabelText("Filter by core"));
-  fireEvent.change(screen.getByPlaceholderText("Search apps..."), { target: { value: "Video" } });
+  fireEvent.change(screen.getByPlaceholderText("Search apps…"), { target: { value: "Video" } });
   fireEvent.click(button("Review 2 apps →"));
   expect(fetch).not.toHaveBeenCalled();
   fireEvent.click(button("Run Upgrade (2)"));
@@ -161,7 +161,7 @@ it("creates a dry-run app intent from the reviewed runner and app pairs only", a
   expect(screen.getByLabelText("Dry run mode")).toBeChecked();
   fireEvent.click(button("Review intent"));
   expect(graphqlClient.mutation).not.toHaveBeenCalled();
-  fireEvent.click(button("Create dry-run intent"));
+  fireEvent.click(button("Add dry-run intent"));
   await screen.findByText("Created Nightly updates in Intents.");
   expect(graphqlClient.mutation.mock.calls[0][1].input).toMatchObject({
     dryRun: true,

@@ -109,15 +109,15 @@
 }
 .result span {
   font-weight: 600;
-  font-size: 12px;
+  font-size: 0.8125rem;
   text-transform: capitalize;
 }
 .result span[data-status="eligible"],
 .result span[data-status="completed"] {
-  color: var(--success, #169463);
+  color: var(--text-success);
 }
 .result span[data-status="failed"] {
-  color: var(--error, #d34d48);
+  color: var(--text-danger);
 }
 @media (max-width: 720px) {
   .layout {

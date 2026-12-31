@@ -48,7 +48,98 @@ type wsConnectionCtxKey struct{}
 const (
 	maxQueryComplexity = 10000
 	maxQueryDepth      = 15
+	// maxPublicFields is how many operations a request may ask for before
+	// signing in. The web app asks for one at a time.
+	maxPublicFields = 30
 )
+
+// smallQueries keeps parsed queries for their next use, but no large ones: parsed,
+// a query takes many times its size, and anyone may send different ones until the
+// memory is full. The web app has about 100, none over 4 KB.
+type smallQueries struct {
+	graphql.Cache[*ast.QueryDocument]
+}
+
+const (
+	maxCachedQueries    = 300
+	maxCachedQueryBytes = 4 << 10
+)
+
+func (c smallQueries) Add(ctx context.Context, query string, doc *ast.QueryDocument) {
+	if len(query) <= maxCachedQueryBytes {
+		c.Cache.Add(ctx, query, doc)
+	}
+}
+
+// passwordFields check or hash a password of the caller, and may wait.
+var passwordFields = map[string]bool{
+	"login": true, "register": true, "updatePassword": true, "updateUsername": true,
+	"updateProfile": true, "deleteAccount": true,
+}
+
+// adminFields do so only when they are given the caller's password.
+var adminFields = map[string]bool{
+	"createUser": true, "updateUser": true, "setUserPassword": true, "setUserRole": true,
+	"createSSOProvider": true, "updateSSOProvider": true,
+}
+
+func takesPassword(field *ast.Field, vars map[string]any) bool {
+	if passwordFields[field.Name] {
+		return true
+	}
+	if !adminFields[field.Name] {
+		return false
+	}
+	args := field.ArgumentMap(vars)
+	input, _ := args["input"].(map[string]any)
+	return args["currentPassword"] != nil || input["currentPassword"] != nil
+}
+
+// checkSelections counts what an operation asks for, with fragments spelled
+// out, and returns why it is refused. It stops at the limit: fragments that use
+// each other twice double with every step.
+func checkSelections(op *ast.OperationDefinition, vars map[string]any, signedIn bool) string {
+	visited, fields, passwords := 0, 0, 0
+	var walk func(set ast.SelectionSet, root bool) bool
+	walk = func(set ast.SelectionSet, root bool) bool {
+		for _, sel := range set {
+			if visited++; visited > maxQueryComplexity {
+				return false
+			}
+			var inner ast.SelectionSet
+			innerRoot := root
+			switch node := sel.(type) {
+			case *ast.Field:
+				if root {
+					fields++
+					if op.Operation == ast.Mutation && takesPassword(node, vars) {
+						passwords++
+					}
+				}
+				inner, innerRoot = node.SelectionSet, false
+			case *ast.InlineFragment:
+				inner = node.SelectionSet
+			case *ast.FragmentSpread:
+				if node.Definition != nil {
+					inner = node.Definition.SelectionSet
+				}
+			}
+			if !walk(inner, innerRoot) {
+				return false
+			}
+		}
+		return true
+	}
+	switch {
+	case !walk(op.SelectionSet, true):
+		return "query too complex"
+	case passwords > 1:
+		return "only one operation that takes a password is allowed per request"
+	case !signedIn && fields > maxPublicFields:
+		return "too many fields for a request without signing in"
+	}
+	return ""
+}
 
 // queryDepth measures the maximum selection-set nesting of a parsed query,
 // following inline fragments and named fragment spreads.
@@ -147,12 +238,10 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)
-	// Trusted-proxy-aware replacement for middleware.RealIP (which believed
-	// any X-Forwarded-For from any peer). cfg.TrustedProxies defaults to
-	// loopback+private ranges; TRUSTED_PROXIES overrides the list.
-	r.Use(apimiddleware.RealIPFrom(cfg.TrustedProxies))
+	r.Use(apimiddleware.RealIPFrom(cfg.TrustedProxies, cfg.LikelyProxies...))
 	r.Use(apimiddleware.Logger)
 	r.Use(middleware.Recoverer)
+	r.Use(auth.CookieSessions)
 
 	// Edge surface (phase 8b): helmet + cors ports, applied globally like
 	// Node's server.js. Gated behind EDGE_SERVE because during the
@@ -227,6 +316,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 				return ctx, nil, errors.New(msg)
 			}
 			token, _ := initPayload["token"].(string)
+			token = auth.ResolveSocketToken(ctx, token)
 			if token == "" {
 				return reject("authentication required")
 			}
@@ -267,7 +357,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 	srv.AddTransport(transport.GET{})
 	srv.AddTransport(transport.POST{})
 	srv.AddTransport(transport.MultipartForm{})
-	srv.SetQueryCache(lru.New[*ast.QueryDocument](1000))
+	srv.SetQueryCache(smallQueries{lru.New[*ast.QueryDocument](maxCachedQueries)})
 	srv.Use(extension.Introspection{})
 	srv.Use(extension.AutomaticPersistedQuery{
 		Cache: lru.New[string](100),
@@ -297,7 +387,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 				return reject(msg)
 			}
 			raw := auth.RawTokenFromContext(ctx)
-			uid, tokenVersion, _, err := auth.ValidateTokenWithVersion(raw, cfg.JWTSecret)
+			uid, tokenVersion, err := auth.ValidateConnection(raw, cfg.JWTSecret)
 			if err != nil {
 				return rejectSession("session expired")
 			}
@@ -313,6 +403,9 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 		// Cost + depth budgets: cap aliasing/list fan-out amplification of
 		// the DB and network work a single request can trigger.
 		if opCtx := graphql.GetOperationContext(ctx); opCtx != nil && opCtx.Operation != nil {
+			if refused := checkSelections(opCtx.Operation, opCtx.Variables, auth.UserIDFromContext(ctx) != 0); refused != "" {
+				return reject(refused)
+			}
 			if cost := complexity.Calculate(ctx, execSchema, opCtx.Operation, opCtx.Variables); cost > maxQueryComplexity {
 				return reject("query too complex")
 			}
@@ -331,24 +424,21 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 	// routes. Sensitive public operations additionally enforce their own
 	// per-operation budget inside the resolvers (see graph.publicOpLimiter),
 	// which closes the aliasing and authenticated-exemption bypasses.
-	// Identity comes from ClientKeyFromRequest: the peer address as
-	// sanitized by RealIPFrom (forwarding headers honored only from
-	// trusted proxy networks).
-	publicLimiter := apimiddleware.NewRateLimiter(60, time.Minute, 10000)
+	publicLimiter := apimiddleware.NewRateLimiter(60, time.Minute)
 	// The GraphQL transports decode the whole request body before parsing, so
 	// an unauthenticated caller could otherwise pin arbitrarily large bodies in
 	// memory per request. The REST handlers already cap at 1 MiB; queries,
 	// variables and persisted-query hashes fit far below that.
 	const maxGraphQLBodyBytes = 1 << 20
+	// Nobody has a use for a large request before signing in.
+	const maxPublicBodyBytes = 64 << 10
 	graphqlAuth := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			ctx := apimiddleware.WithClientIP(req.Context(), apimiddleware.ClientKeyFromRequest(req))
-			req = req.WithContext(ctx)
-			clientKey := apimiddleware.ClientIP(ctx)
+			ctx := req.Context()
 
 			// For WebSocket upgrades, check connection params
 			if req.Header.Get("Upgrade") == "websocket" {
-				if !publicLimiter.Allow(clientKey) {
+				if !publicLimiter.AllowRequest(req) {
 					apimiddleware.GraphQLTooManyRequests(w)
 					return
 				}
@@ -356,12 +446,13 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 				return
 			}
 
-			req.Body = http.MaxBytesReader(w, req.Body, maxGraphQLBodyBytes)
+			body := req.Body
+			req.Body = http.MaxBytesReader(w, body, maxPublicBodyBytes)
 
 			raw, ok := bearerToken(req)
 			if !ok {
 				// Allow unauthenticated access (health, login, register handle their own auth)
-				if !publicLimiter.Allow(clientKey) {
+				if !publicLimiter.AllowRequest(req) {
 					apimiddleware.GraphQLTooManyRequests(w)
 					return
 				}
@@ -373,7 +464,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 			if err != nil {
 				// Token invalid — proceed without user context
 				slog.Debug("graphql auth: token validation failed", "error", err.Error())
-				if !publicLimiter.Allow(clientKey) {
+				if !publicLimiter.AllowRequest(req) {
 					apimiddleware.GraphQLTooManyRequests(w)
 					return
 				}
@@ -386,7 +477,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 			user, err := db.GetUserByID(req.Context(), database, userID)
 			if err != nil || user == nil {
 				slog.Debug("graphql auth: token user no longer exists", "userID", userID)
-				if !publicLimiter.Allow(clientKey) {
+				if !publicLimiter.AllowRequest(req) {
 					apimiddleware.GraphQLTooManyRequests(w)
 					return
 				}
@@ -398,7 +489,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 			// a password change was meant to end is actually ended.
 			if tokenVersion != user.TokenVersion {
 				slog.Debug("graphql auth: token version stale (password changed)", "userID", userID)
-				if !publicLimiter.Allow(clientKey) {
+				if !publicLimiter.AllowRequest(req) {
 					apimiddleware.GraphQLTooManyRequests(w)
 					return
 				}
@@ -414,7 +505,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 			}
 			if err != nil || revoked {
 				slog.Debug("graphql auth: token revoked", "userID", userID)
-				if !publicLimiter.Allow(clientKey) {
+				if !publicLimiter.AllowRequest(req) {
 					apimiddleware.GraphQLTooManyRequests(w)
 					return
 				}
@@ -422,6 +513,8 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 				return
 			}
 			slog.Debug("graphql auth: token validated", "userID", userID)
+			auth.RenewCookieSession(w, req)
+			req.Body = http.MaxBytesReader(w, body, maxGraphQLBodyBytes)
 
 			ctx = auth.ContextWithUserID(ctx, userID)
 			ctx = auth.ContextWithRawToken(ctx, raw)
@@ -435,11 +528,13 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 	// Cross-process event bridge (Node → Go hub). Shared-secret guarded.
 	r.Post("/internal/events", handlers.InternalEvents(hub, cfg.JWTSecret))
 
-	// Health check (no auth)
+	// Health check (no auth). /healthz also proves the database answers; it is
+	// what the image's HEALTHCHECK calls. /health is the older address.
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"status":"ok"}`))
 	})
+	r.Get("/healthz", handlers.Healthz(database))
 
 	// Runner agent protocol + enrollment endpoints (migrated from Node's
 	// runnerController). Node proxies /api/runners/* here during the
@@ -450,7 +545,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 	// streams, destructiveLimiter (10/min) on container upgrades. The one
 	// deliberate divergence is runner heartbeats, which get their own budget
 	// (see heartbeatLimiter).
-	agentLimiter := apimiddleware.NewRateLimiter(20, 15*time.Minute, 10000)
+	agentLimiter := apimiddleware.NewRateLimiter(20, 15*time.Minute)
 	// Heartbeats are the agent liveness signal, and every runner posts one on
 	// its own cadence. They cannot share the enrollment bucket: keyed on the
 	// peer address (the API key is in the body, so the limiter cannot see the
@@ -458,13 +553,13 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 	// and get marked offline. The budget below covers roughly a dozen runners
 	// per address; the global 300/min cap and the API-key check inside the
 	// handler bound abuse.
-	heartbeatLimiter := apimiddleware.NewRateLimiter(600, 15*time.Minute, 10000)
-	writeLimiter := apimiddleware.NewRateLimiter(30, 15*time.Minute, 10000)
-	destructiveLimiter := apimiddleware.NewRateLimiter(10, time.Minute, 10000)
-	authLimiter := apimiddleware.NewRateLimiter(20, 15*time.Minute, 10000)
-	avatarLimiter := apimiddleware.NewRateLimiter(100, 15*time.Minute, 10000)
-	oauthLimiter := apimiddleware.NewRateLimiter(10, 15*time.Minute, 10000)
-	oauthPublicLimiter := apimiddleware.NewRateLimiter(20, 15*time.Minute, 10000)
+	heartbeatLimiter := apimiddleware.NewRateLimiter(600, 15*time.Minute)
+	writeLimiter := apimiddleware.NewRateLimiter(30, 15*time.Minute)
+	destructiveLimiter := apimiddleware.NewRateLimiter(10, time.Minute)
+	authLimiter := apimiddleware.NewRateLimiter(20, 15*time.Minute)
+	avatarLimiter := apimiddleware.NewRateLimiter(100, 15*time.Minute)
+	oauthLimiter := apimiddleware.NewRateLimiter(10, 15*time.Minute)
+	oauthPublicLimiter := apimiddleware.NewRateLimiter(20, 15*time.Minute)
 
 	// SSO provider registry (DB-configured providers with env fallback),
 	// lazily refreshed so GraphQL SSO CRUD is picked up without restarts.
@@ -476,7 +571,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 	// the whole /api surface; per-route limiters below stay stricter for
 	// sensitive endpoints. Localhost is exempt outside production, matching
 	// Node's skip function.
-	globalLimiter := apimiddleware.NewRateLimiter(300, time.Minute, 10000)
+	globalLimiter := apimiddleware.NewRateLimiter(300, time.Minute)
 	globalLimit := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 			key := apimiddleware.ClientKeyFromRequest(req)
@@ -484,7 +579,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 				next.ServeHTTP(w, req)
 				return
 			}
-			if !globalLimiter.Allow(key) {
+			if !globalLimiter.AllowAddress(req) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusTooManyRequests)
 				w.Write([]byte(`{"success":false,"error":"Too many requests, please try again later."}`))
@@ -493,7 +588,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 			next.ServeHTTP(w, req)
 		})
 	}
-	versionLimiter := apimiddleware.NewRateLimiter(20, 15*time.Minute, 10000)
+	versionLimiter := apimiddleware.NewRateLimiter(20, 15*time.Minute)
 
 	// Pools opened by route mounts that the process owner must release.
 	var closers []func()
@@ -535,8 +630,8 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 		// Public auth endpoints (Node keeps the edge limiter and proxies).
 		// /auth/verify is deliberately unthrottled, matching Node's route
 		// table where no limiter is registered for it.
-		r.With(apimiddleware.RateLimit(authLimiter, apimiddleware.RESTTooManyRequests)).
-			Post("/auth/login", handlers.Login(database, oauthRegistry))
+		// Sign-ins are counted in auth.SignIn, which knows whose they are.
+		r.Post("/auth/login", handlers.Login(database, oauthRegistry))
 		r.With(apimiddleware.RateLimit(authLimiter, apimiddleware.RESTTooManyRequests)).
 			Post("/auth/create-user-with-config", handlers.CreateUserWithConfig(database, cfg.JWTSecret))
 		r.Get("/auth/verify", handlers.VerifyToken(database, cfg.JWTSecret))
@@ -581,6 +676,13 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 			r.Get("/auth/export-users", handlers.ExportUsers(database))
 			r.Get("/user/export-config", handlers.ExportUserConfig(database))
 			r.Post("/auth/logout", handlers.Logout(database, cfg.JWTSecret))
+
+			// The web app's cookie session (see auth.CookieSessions).
+			r.Post("/auth/session", handlers.StartSession())
+			r.Delete("/auth/session", handlers.EndSession(database, cfg.JWTSecret))
+			// Limited by its password check. The sign-in budget of the address is
+			// shared with everyone behind it, so wrong passwords must not use it.
+			r.Post("/auth/oauth/connect", handlers.OAuthConnect(oauthRegistry, database))
 
 			// Avatar serving routes (limiter after auth, like Node).
 			r.Group(func(r chi.Router) {

@@ -1,6 +1,6 @@
 # Intents, avatar and container details regressions
 
-Investigated 2026-11-11. Source checkout: `0be9923` (`3.31.4-dev`). Public version endpoint at `https://docked.example.com/api/version` reports `3.31.5-dev`. Changes below are local and have not been deployed. Preserve the deployment's newer changes when integrating this patch.
+Investigated 2026-11-11. Source checkout: `0be9923` (`3.31.4-dev`). The public version endpoint of the deployed server reports `3.31.5-dev`. Changes below are local and have not been deployed. Preserve the deployment's newer changes when integrating this patch.
 
 ## 1–2. Missing schedule_timezone and invisible intents
 

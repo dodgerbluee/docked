@@ -30,7 +30,7 @@
   align-items: center;
   gap: 5px;
   padding: 8px 14px;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--text-secondary);
   background: none;
@@ -51,7 +51,7 @@
   border-bottom-color: var(--dodger-blue);
 }
 
-body.dark-mode .tabActive {
+:global(body.dark-mode) .tabActive {
   color: var(--dodger-blue-light);
   border-bottom-color: var(--dodger-blue-light);
 }
@@ -74,7 +74,7 @@ body.dark-mode .tabActive {
 }
 
 .detailLabel {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -98,7 +98,7 @@ body.dark-mode .tabActive {
   gap: 5px;
   padding: 3px 10px;
   border-radius: 10px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -106,19 +106,19 @@ body.dark-mode .tabActive {
 
 .statusOnline {
   background: rgba(34, 197, 94, 0.12);
-  color: #22c55e;
+  color: var(--text-success);
 }
 
-body.dark-mode .statusOnline {
+:global(body.dark-mode) .statusOnline {
   background: rgba(34, 197, 94, 0.18);
 }
 
 .statusOffline {
   background: rgba(239, 68, 68, 0.1);
-  color: var(--text-error, #ef4444);
+  color: var(--text-danger);
 }
 
-body.dark-mode .statusOffline {
+:global(body.dark-mode) .statusOffline {
   background: rgba(239, 68, 68, 0.16);
 }
 
@@ -132,7 +132,7 @@ body.dark-mode .statusOffline {
 .versionBadge {
   display: inline-flex;
   align-items: center;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-family: monospace;
   padding: 2px 8px;
   border-radius: 10px;
@@ -158,7 +158,7 @@ body.dark-mode .statusOffline {
   gap: 4px;
   padding: 3px 8px;
   border-radius: 10px;
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -166,19 +166,19 @@ body.dark-mode .statusOffline {
 
 .dockerConnected {
   background: rgba(34, 197, 94, 0.12);
-  color: #22c55e;
+  color: var(--text-success);
 }
 
-body.dark-mode .dockerConnected {
+:global(body.dark-mode) .dockerConnected {
   background: rgba(34, 197, 94, 0.18);
 }
 
 .dockerUnavailable {
   background: rgba(239, 68, 68, 0.1);
-  color: var(--text-error, #ef4444);
+  color: var(--text-danger);
 }
 
-body.dark-mode .dockerUnavailable {
+:global(body.dark-mode) .dockerUnavailable {
   background: rgba(239, 68, 68, 0.16);
 }
 
@@ -188,7 +188,7 @@ body.dark-mode .dockerUnavailable {
 }
 
 .dockerSince {
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   font-style: italic;
 }
@@ -211,8 +211,8 @@ body.dark-mode .dockerUnavailable {
   background: rgba(245, 158, 11, 0.07);
   border: 1px solid rgba(245, 158, 11, 0.25);
   border-radius: 8px;
-  font-size: 0.8rem;
-  color: #f59e0b;
+  font-size: 0.8125rem;
+  color: var(--text-warning);
   flex-wrap: wrap;
   margin-top: 4px;
 }
@@ -223,12 +223,12 @@ body.dark-mode .dockerUnavailable {
   gap: 4px;
   margin-left: auto;
   padding: 4px 12px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   background: rgba(245, 158, 11, 0.12);
   border: 1px solid rgba(245, 158, 11, 0.4);
   border-radius: 5px;
-  color: #f59e0b;
+  color: var(--text-warning);
   cursor: pointer;
   transition: background 0.15s;
   white-space: nowrap;
@@ -272,13 +272,13 @@ body.dark-mode .dockerUnavailable {
   cursor: not-allowed;
 }
 
-body.dark-mode .checkUpdatesBtn {
+:global(body.dark-mode) .checkUpdatesBtn {
   background: rgba(30, 136, 229, 0.12);
   border-color: rgba(30, 136, 229, 0.3);
   color: var(--dodger-blue-light);
 }
 
-body.dark-mode .checkUpdatesBtn:hover:not(:disabled) {
+:global(body.dark-mode) .checkUpdatesBtn:hover:not(:disabled) {
   background: rgba(30, 136, 229, 0.22);
   border-color: var(--dodger-blue-light);
 }
@@ -341,7 +341,7 @@ body.dark-mode .checkUpdatesBtn:hover:not(:disabled) {
 }
 
 .eventType {
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -349,7 +349,7 @@ body.dark-mode .checkUpdatesBtn:hover:not(:disabled) {
 }
 
 .eventTime {
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   white-space: nowrap;
   cursor: default;
@@ -370,7 +370,7 @@ body.dark-mode .checkUpdatesBtn:hover:not(:disabled) {
 }
 
 .eventDetailItem {
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   font-family: monospace;
   padding: 1px 6px;
   border-radius: 4px;
@@ -386,7 +386,7 @@ body.dark-mode .checkUpdatesBtn:hover:not(:disabled) {
   gap: 5px;
   padding: 6px 12px;
   margin-top: 8px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--text-secondary);
   background: var(--bg-secondary);
@@ -427,7 +427,7 @@ body.dark-mode .checkUpdatesBtn:hover:not(:disabled) {
 }
 
 .logsLabel {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -466,7 +466,7 @@ body.dark-mode .checkUpdatesBtn:hover:not(:disabled) {
   max-height: 350px;
   overflow-y: auto;
   font-family: "SF Mono", "Monaco", "Inconsolata", "Fira Mono", "Droid Sans Mono", monospace;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   line-height: 1.5;
 }
 
@@ -485,7 +485,7 @@ body.dark-mode .checkUpdatesBtn:hover:not(:disabled) {
   border: 1px solid rgba(239, 68, 68, 0.2);
   border-radius: 8px;
   font-size: 0.82rem;
-  color: var(--text-error, #ef4444);
+  color: var(--text-danger);
 }
 
 .restartError {
@@ -498,7 +498,7 @@ body.dark-mode .checkUpdatesBtn:hover:not(:disabled) {
   border: 1px solid rgba(239, 68, 68, 0.2);
   border-radius: 8px;
   font-size: 0.82rem;
-  color: var(--text-error, #ef4444);
+  color: var(--text-danger);
 }
 
 .eventsError {
@@ -508,7 +508,7 @@ body.dark-mode .checkUpdatesBtn:hover:not(:disabled) {
   gap: 10px;
   padding: 24px 0;
   font-size: 0.85rem;
-  color: var(--text-error, #ef4444);
+  color: var(--text-danger);
 }
 
 /* ==========================================
@@ -536,101 +536,16 @@ body.dark-mode .checkUpdatesBtn:hover:not(:disabled) {
 }
 
 /* ==========================================
-   Footer
-   ========================================== */
-
-.footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border-color);
-}
-
-.footerRight {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.editButton {
-  background: var(--bg-secondary);
-  padding: 8px 18px;
-  border-radius: 10px;
-  border: 2px dashed var(--border-color);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-  transition: all 0.2s;
-  font-family: inherit;
-}
-
-.editButton:hover {
-  border-color: var(--dodger-blue);
-  background: var(--bg-tertiary, var(--bg-secondary));
-}
-
-.editButton:hover .editButtonIcon {
-  color: var(--dodger-blue);
-}
-
-body.dark-mode .editButton:hover {
-  border-color: var(--dodger-blue-light);
-}
-
-body.dark-mode .editButton:hover .editButtonIcon {
-  color: var(--dodger-blue-light);
-}
-
-.editButtonIcon {
-  color: var(--text-secondary);
-  transition: color 0.2s;
-}
-
-.editButtonText {
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-/* ==========================================
    Responsive
    ========================================== */
 
 @media (max-width: 768px) {
-  .footer {
-    flex-direction: column-reverse;
-    gap: 8px;
-  }
-
-  .footer > button {
-    width: 100%;
-  }
-
-  .footerRight {
-    width: 100%;
-    justify-content: stretch;
-  }
-
-  .footerRight > * {
-    flex: 1;
-  }
-
-  .editButton {
-    flex: 1;
-    justify-content: center;
-  }
-
   .tabBar {
     overflow-x: auto;
   }
 
   .tab {
     padding: 8px 10px;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
   }
 }

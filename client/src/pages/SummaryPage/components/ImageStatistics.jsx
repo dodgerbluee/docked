@@ -42,12 +42,12 @@ const ImageStatistics = ({
       <div className={styles.header}>
         <div className={styles.headerContent}>
           <Package size={20} className={styles.headerIcon} />
-          <h3 className={styles.title}>Image Statistics</h3>
+          <h2 className={styles.title}>Images</h2>
         </div>
       </div>
 
       <div className={styles.content}>
-        {/* Row 1: Ring (total + % in use) + In Use / Unused boxes — matches Container Health layout */}
+        {/* Row 1: Ring (total + % in use) + In Use / Unused boxes — matches Container health layout */}
         <div className={styles.chartAndStatsRow}>
           <div className={styles.scoreRing}>
             <svg viewBox="0 0 120 120" className={styles.ringChart}>

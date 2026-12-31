@@ -1,0 +1,355 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tailLinesLabel {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.tailLinesInput {
+  width: 60px;
+  padding: 4px 6px;
+  font-size: 0.8125rem;
+  font-family: inherit;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  text-align: center;
+  -moz-appearance: textfield;
+}
+
+.tailLinesInput::-webkit-outer-spin-button,
+.tailLinesInput::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.tailLinesInput:focus {
+  outline: 2px solid var(--dodger-blue);
+  outline-offset: 1px;
+  border-color: var(--dodger-blue);
+}
+
+.content {
+  flex: 1;
+  padding: 15px;
+  overflow-y: auto;
+  font-family: monospace;
+  font-size: 0.8125rem;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  min-height: 400px;
+  max-height: 70vh;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+}
+
+/* Keep dark mode using bg-primary for better contrast */
+:global(body.dark-mode) .content {
+  background: var(--bg-primary);
+}
+
+.logContent {
+  margin: 0;
+  color: var(--text-primary);
+  font-family: monospace;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.logEntry {
+  margin-bottom: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.logEntry:last-child {
+  border-bottom: none;
+}
+
+.logLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.logMeta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.logBracket {
+  color: var(--text-primary);
+}
+
+.logLineClickable {
+  cursor: pointer;
+  padding: 4px 8px;
+  margin: -4px -8px;
+  border-radius: 4px;
+  transition: background-color 0.2s ease;
+}
+
+.logLineClickable:hover {
+  background-color: var(--bg-tertiary);
+}
+
+.expandIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  margin-right: 4px;
+  flex-shrink: 0;
+  width: 18px; /* Fixed width to ensure alignment */
+  min-width: 18px;
+}
+
+.expandHint {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-style: italic;
+  margin-left: 8px;
+}
+
+.logTimestamp {
+  color: var(--text-secondary);
+  font-weight: 500;
+  margin-right: 4px;
+}
+
+.logContext {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.logMessage {
+  color: var(--text-primary);
+  flex: 1;
+  min-width: 0;
+}
+
+.logMetadata {
+  margin-top: 8px;
+  margin-left: 20px;
+  padding: 12px;
+  background: transparent;
+  border-left: 3px solid var(--border-color);
+  border-radius: 4px;
+  animation: slideDown 0.2s ease-out;
+}
+
+.metadataHeader {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+
+.logMetadataContent {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: "Courier New", Courier, monospace;
+}
+
+.logStack {
+  margin-top: 8px;
+  margin-left: 20px;
+  padding: 12px;
+  background: transparent;
+  border-left: 3px solid var(--dodger-red);
+  border-radius: 4px;
+  animation: slideDown 0.2s ease-out;
+}
+
+.stackHeader {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-danger);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.logStackContent {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-danger);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: "Courier New", Courier, monospace;
+}
+
+/* Log level color coding - only the level text inside brackets is colored */
+.logDefault {
+  color: var(--text-primary);
+}
+
+.logInfo {
+  color: var(--text-success);
+  font-weight: 600;
+}
+
+.logWarn {
+  color: var(--text-warning); /* Yellow/amber for warnings */
+  font-weight: 600;
+}
+
+:global(body.dark-mode) .logWarn {
+  color: var(--text-warning); /* Lighter yellow for dark mode */
+}
+
+.logError {
+  color: var(--text-danger);
+  font-weight: 600;
+}
+
+.logDebug {
+  color: var(--text-warning); /* Orange for debug logs (lighter than warn) */
+  font-weight: 600;
+}
+
+:global(body.dark-mode) .logDebug {
+  color: var(--text-warning); /* Lighter orange for dark mode */
+}
+
+.empty {
+  color: var(--text-secondary);
+  text-align: center;
+  padding: 40px;
+}
+
+/* ==================== Mobile Responsive ==================== */
+@media (max-width: 768px) {
+  .actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .actions button {
+    min-width: unset;
+    font-size: 0.8125rem;
+  }
+
+  .tailLinesInput {
+    width: 52px;
+  }
+
+  .content {
+    min-height: 250px;
+    max-height: 60vh;
+    padding: 8px;
+    font-size: 0.8125rem;
+    overflow-x: hidden;
+  }
+
+  .logContent {
+    font-size: 0.8125rem;
+  }
+
+  .logEntry {
+    margin-bottom: 4px;
+    padding: 6px 0;
+  }
+
+  /* Stacked layout: meta row on top, message below */
+  .logLine {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .logMeta {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    flex-shrink: 0;
+  }
+
+  /* Show short timestamp on mobile via CSS content replacement */
+  .logTimestamp {
+    font-size: 0;
+    line-height: 0;
+  }
+
+  .logTimestamp::after {
+    content: attr(data-short);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+
+  /* Hide context on mobile — reduce noise */
+  .logContext {
+    display: none;
+  }
+
+  /* Message takes full width, wraps naturally */
+  .logMessage {
+    width: 100%;
+    word-break: break-word;
+    overflow-wrap: break-word;
+    padding-left: 22px; /* align with text after expand icon */
+    box-sizing: border-box;
+  }
+
+  .expandHint {
+    display: none;
+  }
+
+  .logLineClickable {
+    min-height: var(--touch-target-min);
+  }
+
+  .logMetadata,
+  .logStack {
+    margin-left: 8px;
+    padding: 8px;
+  }
+
+  .empty {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 768px) {
+  .tailLinesInput {
+    font-size: 1rem;
+  }
+}

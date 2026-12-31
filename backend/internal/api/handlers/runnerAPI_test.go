@@ -44,7 +44,7 @@ func newRunnerTestDB(t *testing.T) *sql.DB {
 			username TEXT, password_hash TEXT, role TEXT,
 			password_changed INTEGER DEFAULT 0, instance_admin INTEGER DEFAULT 0,
 			email TEXT, last_login TEXT,
-			oauth_provider TEXT, oauth_provider_id TEXT, token_version INTEGER NOT NULL DEFAULT 0,
+			oauth_provider TEXT, oauth_provider_id TEXT, token_version INTEGER NOT NULL DEFAULT 0, name TEXT, disabled INTEGER NOT NULL DEFAULT 0,
 			created_at TEXT DEFAULT CURRENT_TIMESTAMP,
 			updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 		)`,
@@ -88,8 +88,8 @@ func newRunnerTestDB(t *testing.T) *sql.DB {
 }
 
 func newRunnerTestRouter(database *sql.DB) http.Handler {
-	agentLimiter := middleware.NewRateLimiter(1000, time.Hour, 100)
-	writeLimiter := middleware.NewRateLimiter(1000, time.Hour, 100)
+	agentLimiter := middleware.NewRateLimiter(1000, time.Hour)
+	writeLimiter := middleware.NewRateLimiter(1000, time.Hour)
 
 	r := chi.NewRouter()
 	r.Route("/api", func(r chi.Router) {
@@ -477,10 +477,13 @@ func TestEnrollmentFlow(t *testing.T) {
 		t.Fatalf("registered: got %d %v", status, body)
 	}
 	row, _ := body["runner"].(map[string]any)
-	for _, key := range []string{"id", "user_id", "name", "url", "api_key", "enabled", "created_at", "updated_at", "docker_enabled"} {
+	for _, key := range []string{"id", "user_id", "name", "url", "enabled", "created_at", "updated_at", "docker_enabled"} {
 		if _, ok := row[key]; !ok {
 			t.Fatalf("runner row missing key %q: %v", key, row)
 		}
+	}
+	if _, leaked := row["api_key"]; leaked {
+		t.Fatalf("the runner key must never be returned: %v", row)
 	}
 	if int64(row["id"].(float64)) != runnerID || row["name"] != "newbox" {
 		t.Fatalf("runner row mismatch: %v", row)

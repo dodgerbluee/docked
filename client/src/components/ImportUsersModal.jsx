@@ -7,8 +7,10 @@
 import React, { useMemo, useCallback, useEffect, useRef } from "react";
 import PropTypes from "prop-types";
 import Modal from "./ui/Modal";
+import { useModal } from "../contexts/ModalContext";
 import Button from "./ui/Button";
 import Alert from "./ui/Alert";
+import Input from "./ui/Input";
 import FileUploadStep from "./ImportUsersModal/FileUploadStep";
 import StepRenderer from "./ImportUsersModal/StepRenderer";
 import { graphqlClient } from "../graphql/client";
@@ -33,6 +35,15 @@ const STEP_TYPES = {
   DOCKERHUB: "dockerhub",
   DISCORD: "discord",
 };
+
+function CancelButton() {
+  const { requestClose, isBusy } = useModal();
+  return (
+    <Button variant="outline" onClick={requestClose} disabled={isBusy}>
+      Cancel
+    </Button>
+  );
+}
 
 function ImportUsersModal({ isOpen, onClose, onSuccess }) {
   // Use custom hook for all state management
@@ -77,6 +88,8 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
     setVerificationTokens,
     verificationInputTokens,
     setVerificationInputTokens,
+    ownPassword,
+    setOwnPassword,
     importedUsers,
     setImportedUsers,
     importErrors,
@@ -142,6 +155,7 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
     userSkippedSteps,
     verificationStatus,
     verificationInputTokens,
+    ownPassword,
     setImporting,
     setError,
     setImportedUsers,
@@ -466,7 +480,7 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
   // If on file selection step (before import has started)
   if (!importStarted && currentUserIndex === 0 && currentStepIndex === 0 && !importing) {
     return (
-      <Modal isOpen={isOpen} onClose={handleClose} title="Import Users" size="lg">
+      <Modal isOpen={isOpen} onClose={handleClose} title="Import users" size="md" isBusy={loading}>
         <FileUploadStep
           file={file}
           usersData={usersData}
@@ -477,7 +491,6 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
           onFileChange={handleFileChange}
           onFileButtonClick={handleFileButtonClick}
           onStartImport={handleStartImport}
-          onClose={handleClose}
         />
       </Modal>
     );
@@ -485,16 +498,16 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
 
   // Import flow - show current user's current step
   const getStepTitle = () => {
-    if (!currentUser) return "Import Users";
+    if (!currentUser) return "Import users";
 
     const stepNames = {
-      [STEP_TYPES.INSTANCE_ADMIN_VERIFICATION]: "Instance Admin Verification",
-      [STEP_TYPES.PASSWORD]: "Set Password",
-      [STEP_TYPES.DOCKERHUB]: "Docker Hub Credentials",
-      [STEP_TYPES.DISCORD]: "Discord Webhooks",
+      [STEP_TYPES.INSTANCE_ADMIN_VERIFICATION]: "instance admin check",
+      [STEP_TYPES.PASSWORD]: "password",
+      [STEP_TYPES.DOCKERHUB]: "Docker Hub credentials",
+      [STEP_TYPES.DISCORD]: "Discord webhooks",
     };
 
-    return `Import User ${currentUserIndex + 1} of ${totalUsers}: ${stepNames[currentStepType] || "Unknown"}`;
+    return `Import user ${currentUserIndex + 1} of ${totalUsers}: ${stepNames[currentStepType] || "Unknown"}`;
   };
 
   const getStepIndicator = () => {
@@ -502,8 +515,22 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
     return `Step ${currentStepIndex + 1} of ${totalStepsForCurrentUser}: ${currentUser.username}`;
   };
 
+  // Asked at the step that adds the user. Before the first account there is no
+  // session, and nothing to confirm.
+  const needsOwnPassword =
+    Boolean(currentUser) &&
+    currentStepIndex === totalStepsForCurrentUser - 1 &&
+    Boolean(localStorage.getItem("authToken"));
+
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title={getStepTitle()} size="lg">
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      title={getStepTitle()}
+      size="md"
+      isDirty={importedUsers.length < totalUsers}
+      isBusy={importing || loading}
+    >
       <div className={styles.form}>
         <div className={styles.stepIndicator}>
           <span>{getStepIndicator()}</span>
@@ -518,7 +545,7 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
             }
             size="sm"
           >
-            Skip User
+            Skip user
           </Button>
         </div>
 
@@ -550,6 +577,17 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
             setVerificationStatus={setVerificationStatus}
             setUserStepErrors={setUserStepErrors}
           />
+          {needsOwnPassword && (
+            <Input
+              label="Your current password"
+              type="password"
+              autoComplete="current-password"
+              required
+              helperText="The one you signed in with, to confirm that you are adding accounts."
+              value={ownPassword}
+              onChange={(event) => setOwnPassword(event.target.value)}
+            />
+          )}
         </div>
 
         {error && (
@@ -562,7 +600,7 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
         {importStarted && importErrors.length > 0 && (
           <Alert variant="warning" className={styles.alert}>
             <div>
-              <strong>Import Errors:</strong>
+              <strong>Not imported:</strong>
               <ul>
                 {importErrors.map((err, idx) => (
                   <li key={idx}>{err}</li>
@@ -593,12 +631,10 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
                 disabled={importing || loading}
                 className={styles.skipStepButton}
               >
-                Skip Step
+                Skip step
               </Button>
             )}
-            <Button variant="secondary" onClick={handleClose} disabled={importing || loading}>
-              Cancel
-            </Button>
+            <CancelButton />
             <Button
               variant="primary"
               onClick={handleNext}
@@ -606,11 +642,11 @@ function ImportUsersModal({ isOpen, onClose, onSuccess }) {
               loading={importing || loading}
             >
               {importing
-                ? "Creating User..."
+                ? "Adding…"
                 : currentStepIndex < totalStepsForCurrentUser - 1
                   ? "Next"
                   : currentUserIndex < totalUsers - 1
-                    ? "Next User"
+                    ? "Next user"
                     : "Finish"}
             </Button>
           </div>

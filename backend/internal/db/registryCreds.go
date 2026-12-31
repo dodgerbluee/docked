@@ -15,7 +15,7 @@ func GetRegistryCredentials(ctx context.Context, database *sql.DB, userID int64)
 	var r RegistryCredentialRow
 	err := database.QueryRowContext(ctx,
 		"SELECT id, username, token FROM docker_hub_credentials WHERE user_id = ?", userID).
-		Scan(&r.ID, &r.Username, &r.Token)
+		Scan(&r.ID, &r.Username, sealedNull{&r.Token})
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -33,7 +33,7 @@ func UpsertRegistryCredentials(ctx context.Context, database *sql.DB, userID int
 		   username = COALESCE(?, username),
 		   token = COALESCE(?, token),
 		   updated_at = CURRENT_TIMESTAMP`,
-		userID, username, token, username, token)
+		userID, username, sealed{token}, username, sealed{token})
 	return err
 }
 

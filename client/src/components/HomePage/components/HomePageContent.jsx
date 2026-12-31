@@ -4,12 +4,15 @@
 
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
+import { useNavigate } from "react-router-dom";
 import TabNavigation from "../../TabNavigation/TabNavigation";
 import MobileNavigation from "../../Navigation/MobileNavigation";
 import RateLimitError from "../../ErrorDisplay/RateLimitError";
 import LoadingSpinner from "../../ui/LoadingSpinner";
 import { TAB_NAMES, CONTENT_TABS } from "../../../constants/apiConstants";
 import { SETTINGS_TABS } from "../../../constants/settings";
+import { ADMIN_TABS } from "../../../constants/admin";
+import { adminPath, settingsPath } from "../../../constants/routes";
 
 // Lazy-loaded tab pages — only one is active at a time
 const SummaryPage = lazy(() => import("../../../pages/SummaryPage"));
@@ -18,7 +21,6 @@ const ContainersPage = lazy(() => import("../../../pages/ContainersPage"));
 const AppsPage = lazy(() => import("../../../pages/AppsPage"));
 const AnalyticsPage = lazy(() => import("../../../pages/AnalyticsPage"));
 const SettingsPage = lazy(() => import("../../../pages/SettingsPage"));
-const BatchPage = lazy(() => import("../../../pages/BatchPage"));
 const AdminPage = lazy(() => import("../../../pages/AdminPage"));
 
 /**
@@ -26,12 +28,9 @@ const AdminPage = lazy(() => import("../../../pages/AdminPage"));
  * @param {Object} props
  */
 const HomePageContent = ({
-  darkMode,
   instanceAdmin,
   activeTab,
   contentTab,
-  settingsTab,
-  configurationTab,
   containers,
   containersWithUpdates,
   trackedAppsBehind,
@@ -53,16 +52,13 @@ const HomePageContent = ({
   lastPullTime,
   successfullyUpdatedContainersRef,
   selectedSourceInstances,
-  username,
-  authToken,
+  account,
+  accountError,
+  refreshAccount,
   avatar,
-  recentAvatars,
   colorScheme,
-  batchConfig,
   setActiveTab,
   setContentTab,
-  setSettingsTab,
-  setConfigurationTab,
   setSelectedSourceInstances,
   setError,
   setContainers,
@@ -81,7 +77,6 @@ const HomePageContent = ({
   handleAvatarUploaded,
   handleBatchConfigUpdate,
   handleColorSchemeChange,
-  onTemporaryThemeToggle,
   handleClear,
   handleClearGitHubCache,
   handleLogoutWithCleanup,
@@ -89,15 +84,14 @@ const HomePageContent = ({
 }) => {
   const [appsWithUpdates, setAppsWithUpdates] = useState(0);
 
-  // Navigate to the Settings → Sources tab (used by welcome/CTA flows)
-  const navigateToSources = useCallback(() => {
-    setActiveTab(TAB_NAMES.SETTINGS);
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        setTimeout(() => setSettingsTab(SETTINGS_TABS.SOURCES), 200);
-      });
-    });
-  }, [setActiveTab, setSettingsTab]);
+  const navigate = useNavigate();
+  const openSources = useCallback(() => navigate(settingsPath(SETTINGS_TABS.SOURCES)), [navigate]);
+  const openRepoSettings = useCallback(
+    () => navigate(settingsPath(SETTINGS_TABS.REPOS)),
+    [navigate]
+  );
+  // The server log belongs to the admin; the hint about it is not for others.
+  const openLogs = useCallback(() => navigate(adminPath(ADMIN_TABS.LOGS)), [navigate]);
 
   // Render summary page
   const renderSummary = useCallback(() => {
@@ -117,7 +111,7 @@ const HomePageContent = ({
         onSetContentTab={setContentTab}
         isLoading={isLoading}
         dataFetched={dataFetched}
-        onAddInstance={navigateToSources}
+        onAddInstance={openSources}
       />
     );
   }, [
@@ -132,7 +126,7 @@ const HomePageContent = ({
     setActiveTab,
     setSelectedSourceInstances,
     setContentTab,
-    navigateToSources,
+    openSources,
   ]);
 
   // Render tracked apps
@@ -142,21 +136,10 @@ const HomePageContent = ({
         onDeleteTrackedApp={fetchTrackedApps}
         onUpgradeTrackedApp={fetchTrackedApps}
         onEditTrackedApp={fetchTrackedApps}
-        onNavigateToSettings={() => {
-          // Navigate to settings first
-          setActiveTab(TAB_NAMES.SETTINGS);
-          // Set the Tracked Apps tab after a delay to ensure Settings page is rendered
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              setTimeout(() => {
-                setSettingsTab(SETTINGS_TABS.TRACKED_APPS);
-              }, 200);
-            });
-          });
-        }}
+        onNavigateToSettings={openRepoSettings}
       />
     );
-  }, [fetchTrackedApps, setActiveTab, setSettingsTab]);
+  }, [fetchTrackedApps, openRepoSettings]);
 
   // Track previous tab to detect navigation
   const previousTabRef = useRef(activeTab);
@@ -208,78 +191,35 @@ const HomePageContent = ({
     }
   }, [activeTab, fetchContainers]);
 
-  // Mobile menu removed; avatar menu handles mobile options
+  const isSection = activeTab === TAB_NAMES.SETTINGS || activeTab === TAB_NAMES.ADMIN;
+  const navigation = {
+    activeTab,
+    containersWithUpdates,
+    trackedAppsBehind,
+    appsWithUpdates,
+    // The links change the page; coming back to the containers starts afresh.
+    onTabChange: (tab) => {
+      if (tab === TAB_NAMES.CONTAINERS) {
+        setSelectedSourceInstances(new Set());
+        setContentTab(CONTENT_TABS.UPDATES);
+      }
+    },
+  };
 
   return (
     <div className="homepage-container">
-      {/* Tabs - Show for all tabs except settings, configuration, batch logs, and admin */}
-      {activeTab !== TAB_NAMES.SETTINGS &&
-        activeTab !== TAB_NAMES.CONFIGURATION &&
-        activeTab !== TAB_NAMES.BATCH_LOGS &&
-        activeTab !== TAB_NAMES.ADMIN && (
-          <>
-            <TabNavigation
-              activeTab={activeTab}
-              onTabChange={(tab) => {
-                setActiveTab(tab);
-                if (tab === TAB_NAMES.CONTAINERS) {
-                  setSelectedSourceInstances(new Set());
-                  setContentTab(CONTENT_TABS.UPDATES);
-                }
-              }}
-              containersWithUpdates={containersWithUpdates}
-              trackedAppsBehind={trackedAppsBehind}
-              appsWithUpdates={appsWithUpdates}
-            />
-
-            {/* Mobile Navigation - Bottom Navigation Bar */}
-            <MobileNavigation
-              activeTab={activeTab}
-              onTabChange={(tab) => {
-                setActiveTab(tab);
-                if (tab === TAB_NAMES.CONTAINERS) {
-                  setSelectedSourceInstances(new Set());
-                  setContentTab(CONTENT_TABS.UPDATES);
-                }
-              }}
-              containersWithUpdates={containersWithUpdates}
-              trackedAppsBehind={trackedAppsBehind}
-              appsWithUpdates={appsWithUpdates}
-              darkMode={darkMode}
-              instanceAdmin={instanceAdmin}
-              onThemeToggle={onTemporaryThemeToggle}
-              onLogout={handleLogoutWithCleanup}
-            />
-          </>
-        )}
-
-      {/* Mobile Navigation - Always show on mobile */}
-      {activeTab === TAB_NAMES.SETTINGS ||
-      activeTab === TAB_NAMES.CONFIGURATION ||
-      activeTab === TAB_NAMES.BATCH_LOGS ||
-      activeTab === TAB_NAMES.ADMIN ? (
-        <MobileNavigation
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          containersWithUpdates={containersWithUpdates}
-          trackedAppsBehind={trackedAppsBehind}
-          appsWithUpdates={appsWithUpdates}
-          darkMode={darkMode}
-          instanceAdmin={instanceAdmin}
-          onThemeToggle={onTemporaryThemeToggle}
-          onLogout={handleLogoutWithCleanup}
-        />
-      ) : null}
+      {!isSection && <TabNavigation {...navigation} />}
+      <MobileNavigation {...navigation} />
 
       {/* Tab Content */}
-      <div className="tab-content">
+      <main className="tab-content">
         <Suspense fallback={<LoadingSpinner />}>
-          {activeTab === TAB_NAMES.SETTINGS ? (
+          {activeTab === TAB_NAMES.SETTINGS && (
             <SettingsPage
-              key={username || authToken || "settings"}
-              username={username}
+              account={account}
+              accountError={accountError}
+              refreshAccount={refreshAccount}
               avatar={avatar}
-              recentAvatars={recentAvatars || []}
               containers={containers}
               sourceInstances={sourceInstances}
               onUsernameUpdate={handleUsernameUpdate}
@@ -289,33 +229,16 @@ const HomePageContent = ({
               onRecentAvatarsChange={handleRecentAvatarsChange}
               onAvatarUploaded={handleAvatarUploaded}
               onBatchConfigUpdate={handleBatchConfigUpdate}
+              onTriggerBatch={handleBatchPull}
+              onTriggerTrackedAppsBatch={handleBatchTrackedAppsCheck}
               colorScheme={colorScheme}
               onColorSchemeChange={handleColorSchemeChange}
               onClearSourceData={handleClear}
               onClearTrackedAppData={handleClearGitHubCache}
-              activeTab={settingsTab}
-              onTabChange={setSettingsTab}
             />
-          ) : activeTab === TAB_NAMES.CONFIGURATION ? (
-            <BatchPage
-              onBatchConfigUpdate={handleBatchConfigUpdate}
-              colorScheme={colorScheme}
-              onColorSchemeChange={handleColorSchemeChange}
-              onTriggerBatch={handleBatchPull}
-              onTriggerTrackedAppsBatch={handleBatchTrackedAppsCheck}
-              activeTab={configurationTab}
-              onTabChange={setConfigurationTab}
-            />
-          ) : activeTab === TAB_NAMES.BATCH_LOGS ? (
-            <BatchPage
-              onBatchConfigUpdate={handleBatchConfigUpdate}
-              colorScheme={colorScheme}
-              onColorSchemeChange={handleColorSchemeChange}
-              onTriggerBatch={handleBatchPull}
-              onTriggerTrackedAppsBatch={handleBatchTrackedAppsCheck}
-              activeTab="history"
-            />
-          ) : (
+          )}
+          {activeTab === TAB_NAMES.ADMIN && <AdminPage account={account} />}
+          {!isSection && (
             <>
               {/* Only show container-fetch errors on tabs that use container data */}
               {(activeTab === TAB_NAMES.SUMMARY || activeTab === TAB_NAMES.CONTAINERS) && (
@@ -333,22 +256,8 @@ const HomePageContent = ({
               <div style={activeTab !== TAB_NAMES.APPS ? { display: "none" } : undefined}>
                 <AppsPage
                   onAppsUpdatesChange={setAppsWithUpdates}
-                  onNavigateToRunners={() => {
-                    setActiveTab(TAB_NAMES.SETTINGS);
-                    requestAnimationFrame(() => {
-                      requestAnimationFrame(() => {
-                        setTimeout(() => setSettingsTab(SETTINGS_TABS.SOURCES), 200);
-                      });
-                    });
-                  }}
-                  onNavigateToIntents={() => {
-                    setActiveTab(TAB_NAMES.SETTINGS);
-                    requestAnimationFrame(() => {
-                      requestAnimationFrame(() => {
-                        setTimeout(() => setSettingsTab(SETTINGS_TABS.SOURCES), 200);
-                      });
-                    });
-                  }}
+                  onNavigateToRunners={openSources}
+                  onNavigateToIntents={openSources}
                 />
               </div>
               {activeTab === TAB_NAMES.ANALYTICS && (
@@ -380,49 +289,24 @@ const HomePageContent = ({
                   containerUpgradeFromProps={containerUpgrade}
                   fetchContainers={fetchContainers}
                   fetchUnusedImages={fetchUnusedImages}
-                  onNavigateToLogs={() => {
-                    setActiveTab(TAB_NAMES.SETTINGS);
-                    requestAnimationFrame(() => {
-                      requestAnimationFrame(() => {
-                        setTimeout(() => setSettingsTab(SETTINGS_TABS.LOGS), 200);
-                      });
-                    });
-                  }}
-                  onManageSources={() => {
-                    setActiveTab(TAB_NAMES.SETTINGS);
-                    requestAnimationFrame(() => {
-                      requestAnimationFrame(() => {
-                        setTimeout(() => setSettingsTab(SETTINGS_TABS.SOURCES), 200);
-                      });
-                    });
-                  }}
-                  onManageIntents={() => {
-                    setActiveTab(TAB_NAMES.SETTINGS);
-                    requestAnimationFrame(() => {
-                      requestAnimationFrame(() => {
-                        setTimeout(() => setSettingsTab(SETTINGS_TABS.SOURCES), 200);
-                      });
-                    });
-                  }}
+                  onNavigateToLogs={instanceAdmin ? openLogs : undefined}
+                  onManageSources={openSources}
+                  onManageIntents={openSources}
                 />
               )}
               {activeTab === TAB_NAMES.TRACKED_APPS && renderTrackedApps()}
-              {activeTab === TAB_NAMES.ADMIN && <AdminPage />}
             </>
           )}
         </Suspense>
-      </div>
+      </main>
     </div>
   );
 };
 
 HomePageContent.propTypes = {
-  darkMode: PropTypes.bool,
   instanceAdmin: PropTypes.bool,
   activeTab: PropTypes.string.isRequired,
   contentTab: PropTypes.string.isRequired,
-  settingsTab: PropTypes.string.isRequired,
-  configurationTab: PropTypes.string.isRequired,
   containers: PropTypes.array.isRequired,
   containersWithUpdates: PropTypes.array.isRequired,
   trackedAppsBehind: PropTypes.number.isRequired,
@@ -443,16 +327,13 @@ HomePageContent.propTypes = {
   lastPullTime: PropTypes.instanceOf(Date),
   successfullyUpdatedContainersRef: PropTypes.object.isRequired,
   selectedSourceInstances: PropTypes.instanceOf(Set).isRequired,
-  username: PropTypes.string,
-  authToken: PropTypes.string,
+  account: PropTypes.object,
+  accountError: PropTypes.string,
+  refreshAccount: PropTypes.func.isRequired,
   avatar: PropTypes.string,
-  recentAvatars: PropTypes.array,
   colorScheme: PropTypes.string.isRequired,
-  batchConfig: PropTypes.object.isRequired,
   setActiveTab: PropTypes.func.isRequired,
   setContentTab: PropTypes.func.isRequired,
-  setSettingsTab: PropTypes.func.isRequired,
-  setConfigurationTab: PropTypes.func.isRequired,
   setSelectedSourceInstances: PropTypes.func.isRequired,
   setError: PropTypes.func.isRequired,
   setContainers: PropTypes.func.isRequired,
@@ -471,7 +352,6 @@ HomePageContent.propTypes = {
   handleAvatarUploaded: PropTypes.func.isRequired,
   handleBatchConfigUpdate: PropTypes.func.isRequired,
   handleColorSchemeChange: PropTypes.func.isRequired,
-  onTemporaryThemeToggle: PropTypes.func,
   handleClear: PropTypes.func.isRequired,
   handleClearGitHubCache: PropTypes.func.isRequired,
   handleLogoutWithCleanup: PropTypes.func.isRequired,

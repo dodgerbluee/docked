@@ -15,11 +15,12 @@
 //   5  subscription probe (raw graphql-ws through the production proxy)
 //
 // Run: node e2e/live-graph-full.mjs   (from docked/client/)
-// Env: E2E_BASE (default https://docked.example.com)
+// Env: E2E_BASE (default http://localhost:3001)
+//      E2E_ADMIN_PASSWORD, your own password, to include setting a password
 //      E2E_SKIP_DESTRUCTIVE=1 to stop after phase 3
 import { chromium } from "@playwright/test";
 
-const BASE = process.env.E2E_BASE || "https://docked.example.com";
+const BASE = process.env.E2E_BASE || "http://localhost:3001";
 const LOGIN_TIMEOUT_MS = Number(process.env.E2E_LOGIN_TIMEOUT_MS || 900000);
 const SKIP_DESTRUCTIVE = process.env.E2E_SKIP_DESTRUCTIVE === "1";
 const TAG = "e2etmp";
@@ -982,13 +983,20 @@ async function phase4() {
         }), (d) => (d.updateUsername.success ? null : "success=false"));
       }
       await page.evaluate((t) => localStorage.setItem("authToken", t), mainToken);
-      ok("setUserPassword(admin on temp user)", await gql(`mutation Q($id:ID!,$p:String!){ setUserPassword(userId:$id, newPassword:$p) { success } }`, {
-        id: tu.id,
-        p: "e2ePass!456",
-      }), (d) => (d.setUserPassword.success ? null : "success=false"));
-      ok("login(temp user, new password)", await gql(`mutation Q($i:LoginInput!){ login(input:$i) { token } }`, {
-        i: { username: `${TAG}user`, password: "e2ePass!456" },
-      }), (d) => (d.login?.token ? null : "no token"));
+      const setPassword = `mutation Q($id:ID!,$p:String!,$own:String){ setUserPassword(userId:$id, newPassword:$p, currentPassword:$own) { success } }`;
+      expectErr("setUserPassword(without own password) rejected", await gql(setPassword, { id: tu.id, p: "e2ePass!456" }), "own current password");
+      if (process.env.E2E_ADMIN_PASSWORD) {
+        ok("setUserPassword(admin on temp user)", await gql(setPassword, {
+          id: tu.id,
+          p: "e2ePass!456",
+          own: process.env.E2E_ADMIN_PASSWORD,
+        }), (d) => (d.setUserPassword.success ? null : "success=false"));
+        ok("login(temp user, new password)", await gql(`mutation Q($i:LoginInput!){ login(input:$i) { token } }`, {
+          i: { username: `${TAG}user`, password: "e2ePass!456" },
+        }), (d) => (d.login?.token ? null : "no token"));
+      } else {
+        note("setUserPassword with the right password skipped: E2E_ADMIN_PASSWORD is not set");
+      }
       ok("setUserRole(temp -> MEMBER)", await gql(`mutation Q($id:ID!,$r:Role!){ setUserRole(userId:$id, role:$r) { success } }`, {
         id: tu.id,
         r: "MEMBER",

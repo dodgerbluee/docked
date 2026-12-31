@@ -94,7 +94,7 @@ const AnalyticsSidebar = React.memo(function AnalyticsSidebar({
       </div>
 
       <div className={styles.sidebarHeader}>
-        <h3>Data source</h3>
+        <h2>Data source</h2>
       </div>
       <div className={styles.filterContainer}>
         <div className={styles.filterBox}>
@@ -130,7 +130,7 @@ const AnalyticsSidebar = React.memo(function AnalyticsSidebar({
       {showInstanceFilter && (
         <>
           <div className={`${styles.sidebarHeader} ${styles.filterSectionSpacing}`}>
-            <h3>Filter by instance</h3>
+            <h2>Filter by instance</h2>
           </div>
           <div className={styles.filterContainer}>
             <div className={styles.filterBox}>

@@ -4,6 +4,7 @@ import { API_BASE_URL } from "../utils/api";
 import { clearAllCaches, getSessionGeneration, isSessionStale } from "../utils/cacheRegistry";
 import { resetGraphQLClient } from "../graphql/client";
 import { clearAllToasts } from "../utils/toast";
+import { beginSession, endCookieSession, isCookieSession } from "../utils/session";
 
 /**
  * Custom hook for authentication state and operations
@@ -26,7 +27,7 @@ export const useAuth = () => {
     return localStorage.getItem("username") || null;
   });
   const [userRole, setUserRole] = useState(() => {
-    return localStorage.getItem("userRole") || "Administrator";
+    return localStorage.getItem("userRole") || "Member";
   });
   const [instanceAdmin, setInstanceAdmin] = useState(() => {
     const stored = localStorage.getItem("instanceAdmin");
@@ -59,7 +60,7 @@ export const useAuth = () => {
   const resetSessionState = useCallback(() => {
     setAuthToken(null);
     setUsername(null);
-    setUserRole("Administrator");
+    setUserRole("Member");
     setInstanceAdmin(false);
     setIsAuthenticated(false);
     // End any in-flight verification too: if a cross-tab session change lands
@@ -92,7 +93,11 @@ export const useAuth = () => {
     // expired session and re-enter this function.
     const accessToken = localStorage.getItem("authToken");
     const refreshToken = localStorage.getItem("refreshToken");
-    if (accessToken) {
+    if (isCookieSession(accessToken)) {
+      endCookieSession(accessToken).catch(() =>
+        console.warn("sign-out: the server could not be told to end the session")
+      );
+    } else if (accessToken) {
       const revoke = axios.create({
         baseURL: API_BASE_URL,
         headers: {
@@ -159,6 +164,23 @@ export const useAuth = () => {
         if (stale()) return;
 
         if (response.data.success) {
+          // Browsers signed in by an earlier release still hold the token
+          // itself. Swap it for a cookie session; if that fails, the token
+          // keeps working and the next load tries again.
+          if (!isCookieSession(token)) {
+            try {
+              const marker = await beginSession(token);
+              if (stale()) return;
+              activeTokenRef.current = marker;
+              localStorage.setItem("authToken", marker);
+              localStorage.removeItem("refreshToken");
+              axios.defaults.headers.common["Authorization"] = `Bearer ${marker}`;
+              setAuthToken(marker);
+            } catch (error) {
+              if (stale()) return;
+              console.warn("The saved token could not be replaced:", error.message);
+            }
+          }
           // Token is valid - user exists in database
           setIsAuthenticated(true);
           if (response.data.username) {
@@ -225,25 +247,44 @@ export const useAuth = () => {
   }, []);
 
   // Handle username update
-  const handleUsernameUpdate = useCallback((newUsername, newToken = null) => {
+  const handleUsernameUpdate = useCallback(async (newUsername, newToken = null) => {
+    if (newToken) {
+      const generation = getSessionGeneration();
+      const session = await beginSession(newToken);
+      if (isSessionStale(generation)) return;
+      const previous = activeTokenRef.current;
+      activeTokenRef.current = session;
+      setAuthToken(session);
+      localStorage.setItem("authToken", session);
+      axios.defaults.headers.common["Authorization"] = `Bearer ${session}`;
+      if (isCookieSession(previous) && previous !== session) {
+        endCookieSession(previous).catch(() => {});
+      }
+    }
     setUsername(newUsername);
     localStorage.setItem("username", newUsername);
-    if (newToken) {
-      setAuthToken(newToken);
-      localStorage.setItem("authToken", newToken);
-      axios.defaults.headers.common["Authorization"] = `Bearer ${newToken}`;
-    }
     // If no new token provided, keep the existing valid token — do NOT fabricate one
   }, []);
 
-  // Handle password update success: the server bumps this user's token
-  // version on password change, which invalidates EVERY live token —
-  // including the one this session is holding. End the session cleanly so
-  // the user re-authenticates with the new password instead of stumbling
-  // through a wall of 401s.
-  const handlePasswordUpdateSuccess = useCallback(() => {
-    handleLogout();
-  }, [handleLogout]);
+  // A new password ends every session, this one included. Sign in again with it
+  // so that only the other devices are signed out.
+  const handlePasswordUpdateSuccess = useCallback(
+    async (newPassword) => {
+      const generation = getSessionGeneration();
+      const name = localStorage.getItem("username");
+      try {
+        const { data } = await axios.post(`${API_BASE_URL}/api/auth/login`, {
+          username: name,
+          password: newPassword,
+        });
+        if (isSessionStale(generation)) return;
+        await handleUsernameUpdate(name, data.token);
+      } catch {
+        if (!isSessionStale(generation)) handleLogout();
+      }
+    },
+    [handleLogout, handleUsernameUpdate]
+  );
 
   // Keep ref updated with latest logout function
   useEffect(() => {
@@ -281,7 +322,7 @@ export const useAuth = () => {
           !logoutInProgressRef.current &&
           handleLogoutRef.current
         ) {
-          console.warn("Authentication token invalid, logging out...");
+          console.warn("Authentication token invalid, logging out…");
           logoutInProgressRef.current = true;
           handleLogoutRef.current();
           setTimeout(() => {

@@ -20,7 +20,7 @@
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .stackHeader:hover {
+:global(body.dark-mode) .stackHeader:hover {
   border-color: var(--dodger-blue-light);
 }
 
@@ -57,17 +57,17 @@ body.dark-mode .stackHeader:hover {
   font-weight: 500;
 }
 
-body.dark-mode .stackCount {
+:global(body.dark-mode) .stackCount {
   color: var(--text-primary);
 }
 
 .updateCount {
-  color: var(--dodger-red);
+  color: var(--text-danger);
   font-weight: 600;
 }
 
-body.dark-mode .updateCount {
-  color: var(--dodger-red-light);
+:global(body.dark-mode) .updateCount {
+  color: var(--text-danger);
 }
 
 .containersGrid {

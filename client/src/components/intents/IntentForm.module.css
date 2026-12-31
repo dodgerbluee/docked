@@ -15,19 +15,10 @@
   margin-bottom: 0 !important;
 }
 
-.formError {
-  background: rgba(239, 62, 66, 0.1);
-  border: 1px solid rgba(239, 62, 66, 0.3);
-  color: var(--dodger-red);
-  padding: 10px 14px;
-  border-radius: 8px;
-  font-size: 0.875rem;
-}
-
 .formWarning {
   background: rgba(245, 166, 35, 0.1);
   border: 1px solid rgba(245, 166, 35, 0.35);
-  color: var(--warning-orange, #f5a623);
+  color: var(--text-warning);
   padding: 10px 14px;
   border-radius: 8px;
   font-size: 0.875rem;
@@ -98,7 +89,7 @@
   color: var(--dodger-blue);
 }
 
-body.dark-mode .matchTypeActive {
+:global(body.dark-mode) .matchTypeActive {
   background: rgba(30, 136, 229, 0.15);
   color: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
@@ -138,7 +129,7 @@ body.dark-mode .matchTypeActive {
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .tagInput:focus {
+:global(body.dark-mode) .tagInput:focus {
   border-color: var(--dodger-blue-light);
 }
 
@@ -184,7 +175,7 @@ body.dark-mode .tagInput:focus {
   overflow-y: auto;
 }
 
-body.dark-mode .dropdown {
+:global(body.dark-mode) .dropdown {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 
@@ -238,13 +229,13 @@ body.dark-mode .dropdown {
   background: rgba(30, 144, 255, 0.1);
   border: 1px solid var(--dodger-blue);
   border-radius: 6px;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--dodger-blue);
   font-weight: 500;
   width: fit-content;
 }
 
-body.dark-mode .tag {
+:global(body.dark-mode) .tag {
   background: rgba(30, 136, 229, 0.15);
   border-color: var(--dodger-blue-light);
   color: var(--dodger-blue-light);
@@ -271,7 +262,7 @@ body.dark-mode .tag {
   background: var(--bg-tertiary, var(--bg-secondary));
   border: 1px solid var(--border-color);
   border-radius: 5px;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
@@ -294,37 +285,16 @@ body.dark-mode .tag {
 
 .tagRemove:hover {
   background: rgba(239, 62, 66, 0.1);
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
-body.dark-mode .tagRemove {
+:global(body.dark-mode) .tagRemove {
   color: var(--dodger-blue-light);
 }
 
-body.dark-mode .tagRemove:hover {
+:global(body.dark-mode) .tagRemove:hover {
   background: rgba(239, 62, 66, 0.2);
-  color: var(--dodger-red);
-}
-
-/* ── Exclusion Criteria ── */
-
-.exclusionSections {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.exclusionSection {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.exclusionLabel {
-  display: block;
-  font-weight: 500;
-  color: var(--text-primary);
-  font-size: 0.9rem;
+  color: var(--text-danger);
 }
 
 /* ── Schedule type buttons ── */
@@ -363,7 +333,7 @@ body.dark-mode .tagRemove:hover {
   color: var(--dodger-blue);
 }
 
-body.dark-mode .scheduleTypeActive {
+:global(body.dark-mode) .scheduleTypeActive {
   background: rgba(30, 136, 229, 0.15);
   color: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
@@ -395,10 +365,10 @@ body.dark-mode .scheduleTypeActive {
 }
 
 .cronError {
-  color: var(--dodger-red) !important;
+  color: var(--text-danger) !important;
 }
 
-body.dark-mode .cronDescription {
+:global(body.dark-mode) .cronDescription {
   color: var(--dodger-blue-light);
 }
 
@@ -411,7 +381,7 @@ body.dark-mode .cronDescription {
 }
 
 .presetLabel {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   font-weight: 500;
 }
@@ -422,7 +392,7 @@ body.dark-mode .cronDescription {
   border-radius: 6px;
   background: var(--bg-primary);
   color: var(--text-secondary);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -438,12 +408,12 @@ body.dark-mode .cronDescription {
   background: rgba(30, 144, 255, 0.08);
 }
 
-body.dark-mode .presetButton:hover {
+:global(body.dark-mode) .presetButton:hover {
   border-color: var(--dodger-blue-light);
   color: var(--dodger-blue-light);
 }
 
-body.dark-mode .presetButtonActive {
+:global(body.dark-mode) .presetButtonActive {
   border-color: var(--dodger-blue-light);
   color: var(--dodger-blue-light);
   background: rgba(30, 136, 229, 0.12);
@@ -538,7 +508,7 @@ body.dark-mode .presetButtonActive {
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .toggleCheckbox:checked + .toggleTrack {
+:global(body.dark-mode) .toggleCheckbox:checked + .toggleTrack {
   background: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
 }
@@ -551,41 +521,6 @@ body.dark-mode .toggleCheckbox:checked + .toggleTrack {
 .toggleCheckbox:focus-visible + .toggleTrack {
   outline: 2px solid var(--dodger-blue);
   outline-offset: 2px;
-}
-
-/* ── Actions bar ── */
-
-.actions {
-  display: flex;
-  gap: 12px;
-  justify-content: flex-end;
-  margin-top: 8px;
-  padding-top: 24px;
-  border-top: 1px solid var(--border-color);
-}
-
-.submitButton {
-  background: var(--bg-primary) !important;
-  color: var(--dodger-blue) !important;
-  border-color: var(--dodger-blue) !important;
-}
-
-.submitButton:hover:not(:disabled) {
-  background: rgba(30, 144, 255, 0.1) !important;
-  border-color: var(--dodger-blue) !important;
-  color: var(--dodger-blue) !important;
-}
-
-body.dark-mode .submitButton {
-  background: var(--bg-primary) !important;
-  color: var(--dodger-blue-light) !important;
-  border-color: var(--dodger-blue-light) !important;
-}
-
-body.dark-mode .submitButton:hover:not(:disabled) {
-  background: rgba(30, 136, 229, 0.15) !important;
-  border-color: var(--dodger-blue-light) !important;
-  color: var(--dodger-blue-light) !important;
 }
 
 /* ── Mobile optimizations ── */

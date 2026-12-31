@@ -1,12 +1,11 @@
 {
   "name": "Docked - Docker Container Manager",
   "short_name": "Docked",
-  "description": "A modern Docker container maintenance tool with Portainer integration",
+  "description": "See which Docker containers have updates, and update them.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#050d1f",
   "theme_color": "#091733",
-  "orientation": "portrait-primary",
   "scope": "/",
   "icons": [
     {

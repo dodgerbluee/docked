@@ -213,28 +213,15 @@ func (r *intentExecutionContainerResolver) Runner(ctx context.Context, obj *mode
 
 // Login is the resolver for the login field.
 func (r *mutationResolver) Login(ctx context.Context, input model.LoginInput) (*model.AuthPayload, error) {
-	// Same 20/15min per-IP budget Node's authLimiter enforces on
-	// POST /api/auth/login; without it the GraphQL login mutation is an
-	// unthrottled password-guessing oracle.
-	if !allowPublicOp(ctx, "login") {
-		return nil, fmt.Errorf(tooManyRequestsMsg)
+	// oauth_allow_local_login is enforced server-side, not just by hiding the
+	// form. Instance admins are exempt, so an identity provider that is down
+	// cannot lock the owner out.
+	user, err := auth.SignIn(ctx, r.DB, input.Username, input.Password, r.localLoginAllowed(ctx))
+	if errors.Is(err, auth.ErrBadCredentials) {
+		return nil, fmt.Errorf("invalid username or password")
 	}
-	// oauth_allow_local_login is enforced server-side, not just by hiding
-	// the client form: with SSO on and local login off, this mutation is
-	// the password-guessing door the setting exists to close.
-	if !r.localLoginAllowed(ctx) {
-		return nil, fmt.Errorf("Local login is disabled. Please sign in with single sign-on.")
-	}
-	user, err := db.GetUserByUsername(ctx, r.DB, input.Username)
 	if err != nil {
-		return nil, fmt.Errorf("login: %w", err)
-	}
-	if user == nil {
-		return nil, fmt.Errorf("invalid username or password")
-	}
-
-	if !user.PasswordHash.Valid || !auth.CheckPassword(user.PasswordHash.String, input.Password) {
-		return nil, fmt.Errorf("invalid username or password")
+		return nil, err
 	}
 
 	token, refreshToken, err := auth.GenerateTokens(user.ID, user.Username, user.Role, user.TokenVersion)
@@ -266,8 +253,8 @@ func (r *mutationResolver) Register(ctx context.Context, input model.RegisterInp
 	if jsLen(input.Username) < 3 {
 		return nil, fmt.Errorf("Username must be at least 3 characters long")
 	}
-	if jsLen(input.Password) < 8 {
-		return nil, fmt.Errorf("Password must be at least 8 characters long")
+	if jsLen(input.Password) < auth.MinPasswordLength {
+		return nil, errors.New(auth.PasswordTooShort)
 	}
 	email := ""
 	if input.Email != nil {
@@ -302,15 +289,17 @@ func (r *mutationResolver) Register(ctx context.Context, input model.RegisterInp
 			return nil, fmt.Errorf("Invalid registration code")
 		}
 		sharedCode = code
+	} else if open, err := r.registrationAllowed(ctx); err != nil {
+		return nil, fmt.Errorf("check registration: %w", err)
+	} else if !open {
+		return nil, fmt.Errorf("Creating accounts is turned off. Ask an admin to add you.")
 	}
 
 	// Check username uniqueness
-	exists, err := db.UserExists(ctx, r.DB, input.Username)
-	if err != nil {
-		return nil, fmt.Errorf("check user: %w", err)
-	}
-	if exists {
+	if err := r.checkNewUsername(ctx, 0, input.Username); errors.Is(err, errUsernameTaken) {
 		return nil, fmt.Errorf("Username already exists")
+	} else if err != nil {
+		return nil, err
 	}
 
 	// Hash first so a hashing failure cannot leave a half-registered user.
@@ -330,6 +319,9 @@ func (r *mutationResolver) Register(ctx context.Context, input model.RegisterInp
 		id, role, _, err = db.RegisterUserWithCode(ctx, r.DB, input.Username, hash, email, *sharedCode)
 	} else {
 		id, role, _, err = db.RegisterUser(ctx, r.DB, input.Username, hash, email)
+	}
+	if errors.Is(err, errUsernameTaken) {
+		return nil, fmt.Errorf("Username already exists")
 	}
 	if err != nil {
 		return nil, fmt.Errorf("create user: %w", err)
@@ -353,7 +345,7 @@ func (r *mutationResolver) RefreshToken(ctx context.Context, input model.Refresh
 	}
 
 	user, err := db.GetUserByID(ctx, r.DB, claims.UserID)
-	if err != nil || user == nil {
+	if err != nil || user == nil || user.Disabled == 1 {
 		return nil, fmt.Errorf("user not found")
 	}
 	// Password-change session eviction: a refresh token minted before the
@@ -380,7 +372,7 @@ func (r *mutationResolver) RefreshToken(ctx context.Context, input model.Refresh
 		return nil, fmt.Errorf("invalid refresh token")
 	}
 
-	token, refreshToken, err := auth.GenerateTokens(user.ID, user.Username, user.Role, user.TokenVersion)
+	token, refreshToken, err := auth.RefreshTokens(claims, user.Username, user.Role)
 	if err != nil {
 		return nil, fmt.Errorf("generate token: %w", err)
 	}
@@ -430,11 +422,14 @@ func (r *mutationResolver) UpdatePassword(ctx context.Context, input model.Updat
 	if user == nil {
 		return nil, fmt.Errorf("user not found")
 	}
-	if !user.PasswordHash.Valid || !auth.CheckPassword(user.PasswordHash.String, input.CurrentPassword) {
-		return nil, fmt.Errorf("current password is incorrect")
+	if user.PasswordHash.String == "" {
+		return nil, fmt.Errorf("This account has no password, so ask an admin to set one")
+	}
+	if err := auth.ConfirmPassword(ctx, user, input.CurrentPassword); err != nil {
+		return nil, err
 	}
 
-	hash, err := auth.HashPassword(input.NewPassword)
+	hash, err := hashNewPassword(input.NewPassword)
 	if err != nil {
 		return nil, err
 	}
@@ -467,13 +462,21 @@ func (r *mutationResolver) UpdateUsername(ctx context.Context, input model.Updat
 	if err != nil {
 		return nil, err
 	}
-	if user == nil || !user.PasswordHash.Valid || !auth.CheckPassword(user.PasswordHash.String, *input.Password) {
+	if user == nil {
 		return nil, fmt.Errorf("password is incorrect")
 	}
-
-	exists, _ := db.UserExists(ctx, r.DB, newUsername)
-	if exists {
+	if user.PasswordHash.String == "" {
+		return nil, fmt.Errorf("This account has no password, so ask an admin to change its username")
+	}
+	if err := auth.ConfirmPassword(ctx, user, *input.Password); errors.Is(err, auth.ErrTooManyAttempts) || errors.Is(err, auth.ErrBusy) {
+		return nil, err
+	} else if err != nil {
+		return nil, fmt.Errorf("password is incorrect")
+	}
+	if err := r.checkNewUsername(ctx, uid, newUsername); errors.Is(err, errUsernameTaken) {
 		return nil, fmt.Errorf("username already taken")
+	} else if err != nil {
+		return nil, err
 	}
 
 	if err := db.UpdateUsername(ctx, r.DB, uid, newUsername); err != nil {
@@ -519,6 +522,9 @@ func (r *mutationResolver) GenerateInstanceAdminToken(ctx context.Context, usern
 	if !allowPublicOp(ctx, "generateInstanceAdminToken") {
 		return tokenFail(tooManyRequestsMsg), nil
 	}
+	if auth.UsernameTooLong(username) {
+		return tokenFail(fmt.Sprintf("Username must be at most %d characters long", auth.MaxUsernameLength)), nil
+	}
 	return generateInstanceAdminTokenImpl(ctx, r.DB, username), nil
 }
 
@@ -526,6 +532,9 @@ func (r *mutationResolver) GenerateInstanceAdminToken(ctx context.Context, usern
 func (r *mutationResolver) RegenerateInstanceAdminToken(ctx context.Context, username string) (*model.InstanceAdminTokenResult, error) {
 	if !allowPublicOp(ctx, "regenerateInstanceAdminToken") {
 		return tokenFail(tooManyRequestsMsg), nil
+	}
+	if err := r.requireAdminAfterSetup(ctx); err != nil {
+		return nil, err
 	}
 	return regenerateInstanceAdminTokenImpl(ctx, r.DB, username), nil
 }
@@ -538,27 +547,107 @@ func (r *mutationResolver) VerifyInstanceAdminToken(ctx context.Context, usernam
 	return verifyInstanceAdminTokenImpl(ctx, r.DB, username, token), nil
 }
 
-// SetUserPassword is the resolver for the setUserPassword field.
-func (r *mutationResolver) SetUserPassword(ctx context.Context, userID string, newPassword string) (*model.SuccessResult, error) {
-	_, err := requireAdmin(ctx, r.DB)
+// UpdateProfile is the resolver for the updateProfile field.
+func (r *mutationResolver) UpdateProfile(ctx context.Context, input model.UpdateProfileInput) (*model.UpdateUsernameResult, error) {
+	uid, err := requireUser(ctx)
 	if err != nil {
 		return nil, err
 	}
-	uid, _ := strconv.ParseInt(userID, 10, 64)
+	return r.changeProfile(ctx, uid, input)
+}
 
-	hash, err := auth.HashPassword(newPassword)
+// DeleteAccount is the resolver for the deleteAccount field.
+func (r *mutationResolver) DeleteAccount(ctx context.Context, currentPassword string) (*model.SuccessResult, error) {
+	uid, err := requireUser(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := db.UpdateUserPassword(ctx, r.DB, uid, hash); err != nil {
+	user, err := db.GetUserByID(ctx, r.DB, uid)
+	if err != nil {
+		return nil, err
+	}
+	if user == nil {
+		return nil, fmt.Errorf("user not found")
+	}
+	if user.PasswordHash.String == "" {
+		return nil, fmt.Errorf("This account has no password, so ask an admin to delete it")
+	}
+	if err := auth.ConfirmPassword(ctx, user, currentPassword); err != nil {
+		return nil, err
+	}
+	if err := r.removeAccount(ctx, uid); err != nil {
+		return nil, err
+	}
+	return &model.SuccessResult{Success: true}, nil
+}
+
+// DisconnectSso is the resolver for the disconnectSSO field.
+func (r *mutationResolver) DisconnectSso(ctx context.Context) (*model.SuccessResult, error) {
+	uid, err := requireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	done, err := db.UnlinkOAuth(ctx, r.DB, uid)
+	if err != nil {
+		return nil, err
+	}
+	if !done {
+		user, err := db.GetUserByID(ctx, r.DB, uid)
+		if err != nil {
+			return nil, err
+		}
+		if user == nil || user.OAuthProvider.String == "" {
+			return nil, fmt.Errorf("This account is not connected to single sign-on")
+		}
+		return nil, fmt.Errorf("Single sign-on is the only way into this account. Ask an admin to set a password first, then disconnect it.")
+	}
+	return &model.SuccessResult{Success: true}, nil
+}
+
+// CreateUser is the resolver for the createUser field.
+func (r *mutationResolver) CreateUser(ctx context.Context, input model.CreateUserInput) (*model.User, error) {
+	adminID, err := requireAdmin(ctx, r.DB)
+	if err != nil {
+		return nil, err
+	}
+	return r.createAccount(ctx, adminID, input)
+}
+
+// UpdateUser is the resolver for the updateUser field.
+func (r *mutationResolver) UpdateUser(ctx context.Context, id string, input model.UpdateUserInput) (*model.User, error) {
+	adminID, err := requireAdmin(ctx, r.DB)
+	if err != nil {
+		return nil, err
+	}
+	uid, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return nil, fmt.Errorf("invalid user id")
+	}
+	return r.editAccount(ctx, adminID, uid, input)
+}
+
+// SetUserPassword is the resolver for the setUserPassword field.
+func (r *mutationResolver) SetUserPassword(ctx context.Context, userID string, newPassword string, currentPassword *string) (*model.SuccessResult, error) {
+	adminID, err := requireAdmin(ctx, r.DB)
+	if err != nil {
+		return nil, err
+	}
+	uid, err := strconv.ParseInt(userID, 10, 64)
+	if err != nil {
+		return nil, fmt.Errorf("invalid user id")
+	}
+	if newPassword == "" {
+		return nil, errors.New(auth.PasswordTooShort)
+	}
+	if _, err := r.editAccount(ctx, adminID, uid, model.UpdateUserInput{Password: &newPassword, CurrentPassword: currentPassword}); err != nil {
 		return nil, err
 	}
 	return &model.SuccessResult{Success: true}, nil
 }
 
 // SetUserRole is the resolver for the setUserRole field.
-func (r *mutationResolver) SetUserRole(ctx context.Context, userID string, role model.Role, instanceAdmin *bool) (*model.SuccessResult, error) {
-	_, err := requireAdmin(ctx, r.DB)
+func (r *mutationResolver) SetUserRole(ctx context.Context, userID string, role model.Role, instanceAdmin *bool, currentPassword *string) (*model.SuccessResult, error) {
+	adminID, err := requireAdmin(ctx, r.DB)
 	if err != nil {
 		return nil, err
 	}
@@ -589,7 +678,16 @@ func (r *mutationResolver) SetUserRole(ctx context.Context, userID string, role 
 		// "demoted" user keeps every admin capability.
 		newInstanceAdmin = false
 	}
-	if err := db.SetUserRole(ctx, r.DB, uid, dbRole, newInstanceAdmin); err != nil {
+	changes := db.UserChanges{Role: &dbRole}
+	if newInstanceAdmin != (target.InstanceAdmin == 1) {
+		changes.InstanceAdmin = &newInstanceAdmin
+		if newInstanceAdmin {
+			if err := r.confirmAdmin(ctx, adminID, currentPassword); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if err := db.UpdateUser(ctx, r.DB, uid, changes); err != nil {
 		return nil, err
 	}
 	return &model.SuccessResult{Success: true, Message: strPtr("User role updated successfully")}, nil
@@ -615,12 +713,8 @@ func (r *mutationResolver) DeleteUser(ctx context.Context, userID string) (*mode
 	if user == nil {
 		return nil, fmt.Errorf("user not found")
 	}
-	changes, err := db.DeleteUser(ctx, r.DB, target)
-	if err != nil {
+	if err := r.removeAccount(ctx, target); err != nil {
 		return nil, err
-	}
-	if changes == 0 {
-		return nil, fmt.Errorf("user not found")
 	}
 	return &model.SuccessResult{
 		Success: true,
@@ -1233,6 +1327,20 @@ func (r *mutationResolver) UpdateRunner(ctx context.Context, id string, input mo
 	}
 	rid, _ := strconv.ParseInt(id, 10, 64)
 
+	existing, err := db.GetRunnerByID(ctx, r.DB, rid, uid)
+	if err != nil {
+		return nil, err
+	}
+	if existing == nil {
+		return nil, fmt.Errorf("runner not found")
+	}
+	// A new address would receive the saved key, so it has to come with one.
+	if input.URL != nil && *input.URL != existing.URL && (input.APIKey == nil || *input.APIKey == "") {
+		return nil, fmt.Errorf("Enter the API key again to change the address")
+	}
+	if input.APIKey != nil && *input.APIKey == "" {
+		input.APIKey = nil
+	}
 	if err := db.UpdateRunner(ctx, r.DB, rid, uid, input.Name, input.URL, input.APIKey, input.Enabled); err != nil {
 		return nil, err
 	}
@@ -2512,7 +2620,8 @@ func (r *mutationResolver) SetDebugEndpointsEnabled(ctx context.Context, enabled
 
 // CreateSSOProvider is the resolver for the createSSOProvider field.
 func (r *mutationResolver) CreateSSOProvider(ctx context.Context, input model.CreateSSOProviderInput) (*model.SuccessResult, error) {
-	if _, err := requireAdmin(ctx, r.DB); err != nil {
+	adminID, err := requireAdmin(ctx, r.DB)
+	if err != nil {
 		return nil, err
 	}
 	if input.Name == "" || input.DisplayName == "" || input.ProviderType == "" ||
@@ -2556,15 +2665,20 @@ func (r *mutationResolver) CreateSSOProvider(ctx context.Context, input model.Cr
 	if input.Enabled != nil && !*input.Enabled {
 		row.Enabled = 0
 	}
-	if _, err := db.CreateOAuthProvider(ctx, r.DB, &row); err != nil {
+	if err := r.confirmAdmin(ctx, adminID, input.CurrentPassword); err != nil {
 		return nil, err
 	}
+	if err := db.AddOAuthProvider(ctx, r.DB, &row, input.SameProvider, r.envProvider()); err != nil {
+		return nil, providerError(err)
+	}
+	r.OAuth.Invalidate()
 	return &model.SuccessResult{Success: true, Message: strPtr("Provider created")}, nil
 }
 
 // UpdateSSOProvider is the resolver for the updateSSOProvider field.
 func (r *mutationResolver) UpdateSSOProvider(ctx context.Context, id string, input model.UpdateSSOProviderInput) (*model.SuccessResult, error) {
-	if _, err := requireAdmin(ctx, r.DB); err != nil {
+	adminID, err := requireAdmin(ctx, r.DB)
+	if err != nil {
 		return nil, err
 	}
 	pid, err := strconv.ParseInt(id, 10, 64)
@@ -2581,22 +2695,14 @@ func (r *mutationResolver) UpdateSSOProvider(ctx context.Context, id string, inp
 	if input.ProviderType != nil && !validSSOProviderType(*input.ProviderType) {
 		return nil, fmt.Errorf("providerType must be 'authentik' or 'generic_oidc'")
 	}
+	// A new address would receive the saved secret, so it has to come with one.
+	if input.IssuerURL != nil && *input.IssuerURL != existing.IssuerURL &&
+		(input.ClientSecret == nil || *input.ClientSecret == "") {
+		return nil, fmt.Errorf("Enter the client secret again to change the issuer address")
+	}
 	updates := map[string]any{}
 	if input.DisplayName != nil {
 		updates["display_name"] = *input.DisplayName
-	}
-	if input.ProviderType != nil {
-		updates["provider_type"] = *input.ProviderType
-	}
-	if input.ClientID != nil {
-		updates["client_id"] = *input.ClientID
-	}
-	// Only update the secret when a non-empty value is provided (parity with Node).
-	if input.ClientSecret != nil && *input.ClientSecret != "" {
-		updates["client_secret"] = *input.ClientSecret
-	}
-	if input.IssuerURL != nil {
-		updates["issuer_url"] = *input.IssuerURL
 	}
 	if input.Scopes != nil {
 		updates["scopes"] = *input.Scopes
@@ -2608,21 +2714,44 @@ func (r *mutationResolver) UpdateSSOProvider(ctx context.Context, id string, inp
 		}
 		updates["auto_register"] = v
 	}
-	if input.DefaultRole != nil {
-		updates["default_role"] = *input.DefaultRole
-	}
-	if input.Enabled != nil {
-		v := 0
-		if *input.Enabled {
-			v = 1
+	// The rest decides who vouches for people and what they become. The form
+	// sends every field, so only real changes count.
+	guarded := false
+	for column, field := range map[string]struct {
+		to  *string
+		old string
+	}{
+		"provider_type": {input.ProviderType, existing.ProviderType},
+		"client_id":     {input.ClientID, existing.ClientID},
+		"issuer_url":    {input.IssuerURL, existing.IssuerURL},
+		"default_role":  {input.DefaultRole, existing.DefaultRole},
+	} {
+		if field.to != nil && *field.to != field.old {
+			updates[column] = *field.to
+			guarded = true
 		}
-		updates["enabled"] = v
 	}
-	if len(updates) > 0 {
-		if _, err := db.UpdateOAuthProvider(ctx, r.DB, pid, updates); err != nil {
+	// Only update the secret when a non-empty value is provided (parity with Node).
+	if input.ClientSecret != nil && *input.ClientSecret != "" {
+		updates["client_secret"] = *input.ClientSecret
+		guarded = true
+	}
+	if input.Enabled != nil && *input.Enabled != (existing.Enabled == 1) {
+		updates["enabled"] = 0
+		if *input.Enabled {
+			updates["enabled"] = 1
+			guarded = true
+		}
+	}
+	if guarded {
+		if err := r.confirmAdmin(ctx, adminID, input.CurrentPassword); err != nil {
 			return nil, err
 		}
 	}
+	if err := db.ChangeOAuthProvider(ctx, r.DB, existing, updates, input.SameProvider, r.envProvider()); err != nil {
+		return nil, providerError(err)
+	}
+	r.OAuth.Invalidate()
 	return &model.SuccessResult{Success: true, Message: strPtr("Provider updated")}, nil
 }
 
@@ -2635,13 +2764,17 @@ func (r *mutationResolver) DeleteSSOProvider(ctx context.Context, id string) (*m
 	if err != nil {
 		return nil, fmt.Errorf("invalid provider ID")
 	}
-	changes, err := db.DeleteOAuthProvider(ctx, r.DB, pid)
+	existing, err := db.GetOAuthProviderByID(ctx, r.DB, pid)
 	if err != nil {
 		return nil, err
 	}
-	if changes == 0 {
+	if existing == nil {
 		return nil, fmt.Errorf("provider not found")
 	}
+	if err := db.RemoveOAuthProvider(ctx, r.DB, existing, r.envProvider()); err != nil {
+		return nil, err
+	}
+	r.OAuth.Invalidate()
 	return &model.SuccessResult{Success: true, Message: strPtr("Provider deleted")}, nil
 }
 
@@ -2662,6 +2795,17 @@ func (r *mutationResolver) SetSSOSettings(ctx context.Context, allowLocalLogin b
 		return nil, err
 	}
 	if err := db.SetSystemSetting(ctx, r.DB, "oauth_allow_local_login", strconv.FormatBool(allowLocalLogin)); err != nil {
+		return nil, err
+	}
+	return &model.SuccessResult{Success: true}, nil
+}
+
+// SetAllowRegistration is the resolver for the setAllowRegistration field.
+func (r *mutationResolver) SetAllowRegistration(ctx context.Context, allowed bool) (*model.SuccessResult, error) {
+	if _, err := requireAdmin(ctx, r.DB); err != nil {
+		return nil, err
+	}
+	if err := db.SetSystemSetting(ctx, r.DB, registrationSetting, strconv.FormatBool(allowed)); err != nil {
 		return nil, err
 	}
 	return &model.SuccessResult{Success: true}, nil
@@ -2819,6 +2963,21 @@ func (r *queryResolver) RegistrationCodeRequired(ctx context.Context) (bool, err
 	return has, nil
 }
 
+// RegistrationOpen is the resolver for the registrationOpen field.
+func (r *queryResolver) RegistrationOpen(ctx context.Context) (bool, error) {
+	count, err := db.GetUserCount(ctx, r.DB)
+	if err != nil {
+		return false, err
+	}
+	if count == 0 {
+		return true, nil
+	}
+	if !r.localLoginAllowed(ctx) {
+		return false, nil
+	}
+	return r.registrationAllowed(ctx)
+}
+
 // RegistrationCodeStatus is the resolver for the registrationCodeStatus field.
 func (r *queryResolver) RegistrationCodeStatus(ctx context.Context) (*model.RegistrationCodeStatus, error) {
 	count, err := db.GetUserCount(ctx, r.DB)
@@ -2834,8 +2993,10 @@ func (r *queryResolver) RegistrationCodeStatus(ctx context.Context) (*model.Regi
 
 // UserExists is the resolver for the userExists field.
 func (r *queryResolver) UserExists(ctx context.Context, username string) (bool, error) {
-	exists, _ := db.UserExists(ctx, r.DB, username)
-	return exists, nil
+	if err := r.requireAdminAfterSetup(ctx); err != nil {
+		return false, err
+	}
+	return db.UsernameTaken(ctx, r.DB, username, 0)
 }
 
 // SsoProviders is the resolver for the ssoProviders field.
@@ -2863,7 +3024,11 @@ func (r *queryResolver) SsoSettings(ctx context.Context) (*model.SSOSettings, er
 	if err != nil {
 		return nil, err
 	}
-	return &model.SSOSettings{AllowLocalLogin: v == nil || *v != "false"}, nil
+	open, err := r.registrationAllowed(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &model.SSOSettings{AllowLocalLogin: v == nil || *v != "false", AllowRegistration: open}, nil
 }
 
 // Containers is the resolver for the containers field.
@@ -3799,6 +3964,8 @@ func (r *queryResolver) OauthProviders(ctx context.Context) ([]*model.OAuthProvi
 		}
 		return &s
 	}
+	// The sign-in page needs a name for its button; the rest is for admins.
+	_, notAdmin := requireAdmin(ctx, r.DB)
 	out := make([]*model.OAuthProvider, len(rows))
 	for i, row := range rows {
 		name := row.DisplayName
@@ -3815,6 +3982,9 @@ func (r *queryResolver) OauthProviders(ctx context.Context) ([]*model.OAuthProvi
 			Scopes:    opt(row.Scopes),
 			CreatedAt: parseTime(row.CreatedAt),
 			UpdatedAt: parseTime(row.UpdatedAt),
+		}
+		if notAdmin != nil {
+			out[i].IssuerURL, out[i].ClientID, out[i].Scopes = nil, nil, nil
 		}
 	}
 	return out, nil

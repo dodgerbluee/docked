@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -14,16 +15,21 @@ import (
 
 	"github.com/dockedapp/backend/internal/api"
 	"github.com/dockedapp/backend/internal/api/handlers"
+	"github.com/dockedapp/backend/internal/buildinfo"
 	"github.com/dockedapp/backend/internal/config"
 	"github.com/dockedapp/backend/internal/db"
 	"github.com/dockedapp/backend/internal/events"
 	"github.com/dockedapp/backend/internal/imagesync"
+	"github.com/dockedapp/backend/internal/oauth"
 	"github.com/dockedapp/backend/internal/runner"
 	"github.com/dockedapp/backend/internal/scheduler"
 )
 
 func main() {
 	cfg := config.Load()
+	if len(os.Args) > 1 {
+		os.Exit(runCommand(cfg, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+	}
 
 	logLevel := slog.LevelInfo
 	if cfg.Debug {
@@ -37,6 +43,7 @@ func main() {
 	}
 	slog.SetDefault(slog.New(slog.NewJSONHandler(output, &slog.HandlerOptions{Level: logLevel})))
 
+	slog.Info("starting Docked", "version", buildinfo.Version())
 	if logErr != nil {
 		slog.Warn("application log file unavailable", "error", logErr)
 	}
@@ -51,13 +58,15 @@ func main() {
 	}
 	defer database.Close()
 
-	// Own the full schema: Node's ensure block + versioned migrations, ported
-	// to Go (internal/db/migrate.go). Runs before the listener opens, so the
-	// entrypoint can treat "port is up" as "migrations are done" and Node's
-	// legacy migration runner never races us on fresh or old databases.
-	if err := db.Migrate(context.Background(), database); err != nil {
-		slog.Error("failed to migrate database", "path", cfg.DBPath, "error", err)
+	// The schema is brought up to date before the listener opens, so an open
+	// port means the database is ready.
+	if err := prepareDatabase(context.Background(), database, cfg.DBPath); err != nil {
+		slog.Error("failed to prepare the database", "path", cfg.DBPath, "error", err)
 		os.Exit(1)
+	}
+
+	if err := oauth.PrepareLinks(context.Background(), database, cfg.OAuth); err != nil {
+		slog.Error("could not check the accounts connected to single sign-on", "error", err)
 	}
 
 	// Event hub shared by subscription resolvers, the Node bridge, and the
@@ -137,9 +146,16 @@ func main() {
 		IdleTimeout:  60 * time.Second,
 	}
 
+	listener, err := net.Listen("tcp", cfg.Addr)
+	if err != nil {
+		slog.Error("server error", "error", err)
+		os.Exit(1)
+	}
+	slog.Info("server listening", "addr", cfg.Addr)
+	// The upgrade worked, so older copies of the database can go.
+	db.PruneBackups(cfg.DBPath)
 	go func() {
-		slog.Info("server listening", "addr", cfg.Addr)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("server error", "error", err)
 			os.Exit(1)
 		}

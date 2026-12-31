@@ -10,7 +10,7 @@ import styles from "./SearchInput.module.css";
 const SearchInput = React.memo(function SearchInput({
   value,
   onChange,
-  placeholder = "Search...",
+  placeholder = "Search…",
   disabled = false,
   className = "",
   ...props

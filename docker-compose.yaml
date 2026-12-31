@@ -1,3 +1,4 @@
+# Builds this checkout. To install a published version, use the file in README.md.
 services:
   docked:
     build:
@@ -18,14 +19,15 @@ services:
       - DATA_DIR=/data
       - TZ=America/Chicago
       - NODE_ENV=development
-      # Set DOCKED_URL if runners can't reach this server (e.g. localhost won't work for remote LXCs)
-      - DOCKED_URL=http://192.168.1.50:3002
+      # The address other machines use to reach this server. Set it in the shell or
+      # in an .env file next to this one when localhost will not do.
+      - DOCKED_URL=${DOCKED_URL:-}
       # JWT_SECRET: optional. If unset the server generates a strong secret on
       # first boot and persists it to /data/jwt_secret (0600), so sessions
       # survive restarts without any key ever living in this file.
       # - JWT_SECRET=...
-      # TRUSTED_PROXIES: CIDRs whose X-Forwarded-For we honor. Default is
-      # loopback + private ranges, which covers a same-host/LAN reverse proxy.
+      # TRUSTED_PROXIES: addresses or CIDRs of your reverse proxy. Without it,
+      # visitors behind a proxy in a private network share one larger limit.
       # - TRUSTED_PROXIES=127.0.0.1,192.168.1.0/24
       # GitHub PAT for API rate limit (60 -> 5,000 req/hr). Fine-grained token with public repo read access is sufficient.
       # Set it in the shell or in an .env file next to this one, never here.

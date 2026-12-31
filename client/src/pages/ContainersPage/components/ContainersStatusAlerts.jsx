@@ -48,7 +48,7 @@ const ContainersStatusAlerts = ({
               </svg>
             </div>
             <div className={styles.pullStatusText}>
-              <strong>Pulling fresh data from Docker Hub...</strong>
+              <strong>Pulling fresh data from Docker Hub…</strong>
               <span>This may take a few moments</span>
             </div>
           </div>
@@ -72,7 +72,7 @@ const ContainersStatusAlerts = ({
               </svg>
             </div>
             <div className={styles.pullStatusText}>
-              <strong>Updating source data...</strong>
+              <strong>Updating source data…</strong>
               <span>Fetching container information from sources</span>
             </div>
           </div>

@@ -12,6 +12,7 @@
 }
 
 .tab {
+  text-decoration: none;
   padding: 12px 24px;
   background: none;
   border: none;

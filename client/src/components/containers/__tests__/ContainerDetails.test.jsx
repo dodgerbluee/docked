@@ -1,18 +1,22 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useContainerStars } from "../../../pages/ContainersPage/hooks/useContainerStars";
 import { useContainersSearch } from "../../../pages/ContainersPage/hooks/useContainersSearch";
 import SourcesSidebar from "../SourcesSidebar";
 import SourceContainerCard from "../SourceContainerCard";
 import ContainersTab from "../ContainersTab";
-import ContainerDebugModal from "../ContainerDebugModal";
+import { MemoryRouter } from "react-router-dom";
+import ContainerDetails from "../ContainerDetails";
 import TrackedAppCard from "../../TrackedAppCard";
 import { graphqlClient } from "../../../graphql/client";
 
 vi.mock("../../../graphql/client", () => ({
   graphqlClient: { query: vi.fn(), mutation: vi.fn() },
 }));
+const renderDetails = (props) =>
+  render(<ContainerDetails container={container} {...props} />, { wrapper: MemoryRouter });
 const container = {
   id: "docker-id",
   runnerId: 7,
@@ -77,11 +81,10 @@ describe("restored Container Details", () => {
     expect(cardProps.onUpgrade).not.toHaveBeenCalled();
   });
 
-  it("keyboard name activation opens details, while the card body opens upgrade confirmation", () => {
+  it("keyboard name activation opens details, while the card body opens upgrade confirmation", async () => {
     render(<SourceContainerCard {...cardProps} showUpdates />);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Open container details for web" }), {
-      key: "Enter",
-    });
+    screen.getByRole("button", { name: "Open container details for web" }).focus();
+    await userEvent.keyboard("{Enter}");
     expect(cardProps.onOpenDetails).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("article"));
     expect(cardProps.onUpgrade).toHaveBeenCalledWith(container);
@@ -103,14 +106,14 @@ describe("restored Container Details", () => {
         },
       }),
     });
-    render(<ContainerDebugModal container={container} onClose={vi.fn()} />);
+    renderDetails();
     expect(await screen.findByText(`nginx@${oldSha}`)).toBeInTheDocument();
     expect(screen.getByText(newSha)).toBeInTheDocument();
     expect(graphqlClient.query).toHaveBeenCalledWith(expect.any(String), {
       containerId: "docker-id",
       runnerId: "7",
     });
-    expect(screen.getByRole("dialog", { name: "Container Details" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "web" })).toBeInTheDocument();
   });
 
   it("reports failed reads and allows retry instead of showing missing SHA values", async () => {
@@ -122,9 +125,9 @@ describe("restored Container Details", () => {
         data: { containerDetails: { currentDigest: "sha256:recovered", upgradeHistory: [] } },
       }),
     });
-    render(<ContainerDebugModal container={container} onClose={vi.fn()} />);
+    renderDetails();
     expect(await screen.findByRole("alert")).toHaveTextContent("Runner unavailable");
-    fireEvent.click(screen.getByRole("button", { name: "Refresh data" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     expect(await screen.findByText("sha256:recovered")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
@@ -181,7 +184,7 @@ it("stars survive recreation and filter by runner without opening an upgrade", (
   expect(restored.result.current.isStarred(container)).toBe(false);
 });
 
-it("starts in place and offers repull separately in the details header", async () => {
+it("starts in place and offers repull separately on the container page", async () => {
   const details = (state) => ({
     toPromise: async () => ({ data: { containerDetails: { container: { state } } } }),
   });
@@ -191,25 +194,19 @@ it("starts in place and offers repull separately in the details header", async (
   });
   const onRepull = vi.fn(),
     onStarted = vi.fn();
-  render(
-    <ContainerDebugModal
-      container={container}
-      onClose={vi.fn()}
-      onStarted={onStarted}
-      onRepull={onRepull}
-    />
-  );
-  const start = screen.getByRole("button", { name: "Start" });
+  renderDetails({ onStarted, onRepull });
+  const start = await screen.findByRole("button", { name: "Start" });
   await waitFor(() => expect(start).toBeEnabled());
   fireEvent.click(start);
-  await screen.findByRole("button", { name: "Running" });
+  expect(await screen.findByText("Running", { selector: "span" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
   expect(graphqlClient.mutation).toHaveBeenCalledWith(expect.stringContaining("startContainer"), {
     containerId: container.id,
     runnerId: "7",
   });
   expect(onStarted).toHaveBeenCalledOnce();
   expect(onRepull).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Repull & Start" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pull and recreate" }));
   expect(onRepull).toHaveBeenCalledOnce();
 });
 
@@ -240,4 +237,18 @@ it("places Starred after History and lets All clear the filter", () => {
   expect(change).toHaveBeenLastCalledWith("starred");
   fireEvent.click(buttons[1]);
   expect(change).toHaveBeenLastCalledWith("all");
+});
+
+it("shows a failed update of this container where it was started", async () => {
+  const onDismissUpgrade = vi.fn();
+  renderDetails({
+    onRepull: vi.fn(),
+    onDismissUpgrade,
+    upgrades: [
+      { key: "u1", container: { name: "web" }, status: "error", errorMessage: "No space left" },
+    ],
+  });
+  expect(await screen.findByText("No space left")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss web" }));
+  expect(onDismissUpgrade).toHaveBeenCalledWith("u1");
 });

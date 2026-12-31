@@ -5,6 +5,7 @@
 import { useState, useCallback } from "react";
 import { deleteImages } from "../../../graphql/imageOps";
 import { showContainerError } from "../utils/containerErrorHandling";
+import { toast } from "../../../utils/toast";
 import { getSessionGeneration, isSessionStale } from "../../../utils/cacheRegistry";
 
 /** Map an unused-image row to the deleteImages mutation payload contract
@@ -83,12 +84,10 @@ export const useContainerDeletion = ({
     ]
   );
 
+  // Whoever calls this has asked for confirmation already.
   const handleDeleteImages = useCallback(
     async (selectedImages) => {
-      if (selectedImages.size === 0) {
-        alert("Please select at least one image to delete");
-        return;
-      }
+      if (selectedImages.size === 0) return;
 
       const imagesToDelete = Array.from(selectedImages)
         .map((id) => {
@@ -96,14 +95,6 @@ export const useContainerDeletion = ({
           return image;
         })
         .filter(Boolean);
-
-      if (
-        !window.confirm(
-          `Delete ${imagesToDelete.length} selected image(s)? This action cannot be undone.`
-        )
-      ) {
-        return;
-      }
 
       const gen = getSessionGeneration();
       try {
@@ -142,8 +133,8 @@ export const useContainerDeletion = ({
           });
           if (failed.length > 0) {
             console.error("Images that could not be deleted:", failed);
-            alert(
-              `Deleted ${deleted.length} image(s); ${failed.length} could not be deleted: ${failed[0]?.error || "unknown error"}`
+            toast.error(
+              `${failed.length} of ${imagesToDelete.length} images could not be deleted: ${failed[0]?.error || "unknown error"}`
             );
           }
         } else {

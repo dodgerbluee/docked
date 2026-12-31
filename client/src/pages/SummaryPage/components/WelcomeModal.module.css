@@ -163,7 +163,7 @@
   color: var(--dodger-blue);
 }
 
-body.dark-mode .icon {
+:global(body.dark-mode) .icon {
   color: var(--dodger-blue-light);
 }
 
@@ -198,11 +198,11 @@ body.dark-mode .icon {
   text-decoration: underline;
 }
 
-body.dark-mode .docsLink {
+:global(body.dark-mode) .docsLink {
   color: var(--dodger-blue-light);
 }
 
-body.dark-mode .docsLink:hover {
+:global(body.dark-mode) .docsLink:hover {
   color: var(--dodger-blue-light);
   opacity: 0.8;
 }
@@ -241,13 +241,13 @@ body.dark-mode .docsLink:hover {
   color: var(--dodger-blue-light) !important;
 }
 
-body.dark-mode .getStartedButton {
+:global(body.dark-mode) .getStartedButton {
   background: transparent !important;
   color: var(--dodger-blue-light) !important;
   border-color: var(--dodger-blue-light) !important;
 }
 
-body.dark-mode .getStartedButton:hover:not(:disabled) {
+:global(body.dark-mode) .getStartedButton:hover:not(:disabled) {
   background: var(--bg-secondary) !important;
   border-color: var(--dodger-blue-light) !important;
   color: var(--dodger-blue-light) !important;

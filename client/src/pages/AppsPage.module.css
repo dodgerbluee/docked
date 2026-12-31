@@ -78,10 +78,6 @@
   display: none;
 }
 
-.mobileToolbarActions {
-  display: contents;
-}
-
 .mobileSearchOverlay {
   display: none;
 }
@@ -132,31 +128,16 @@
   }
 
   .iconOnlyButton {
-    width: 36px;
+    width: var(--touch-target-min);
     padding-left: 0 !important;
     padding-right: 0 !important;
     justify-content: center;
-  }
-
-  .mobileToolbarActions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 1 1 auto;
-    min-width: 0;
   }
 
   .mobileActionRow :global(button) {
     white-space: nowrap;
     flex: 0 0 auto;
     min-width: 36px;
-  }
-
-  .mobileToolbarActions :global(button) {
-    flex: 1 1 0;
-    min-width: 0;
-    padding-left: 8px;
-    padding-right: 8px;
   }
 
   .mobileSearchOverlay {
@@ -184,15 +165,6 @@
 @media (max-width: 420px) {
   .mobileActionRow {
     gap: 6px;
-  }
-
-  .mobileToolbarActions {
-    gap: 6px;
-  }
-
-  .mobileToolbarActions :global(button) {
-    padding-left: 6px;
-    padding-right: 6px;
   }
 }
 
@@ -259,7 +231,7 @@
   border-color: var(--dodger-blue);
 }
 
-body.dark-mode .stackHeader:hover {
+:global(body.dark-mode) .stackHeader:hover {
   border-color: var(--dodger-blue-light);
 }
 
@@ -296,7 +268,7 @@ body.dark-mode .stackHeader:hover {
 }
 
 .runnerUrl {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -308,7 +280,7 @@ body.dark-mode .stackHeader:hover {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   padding: 1px 6px;
   border-radius: 8px;
   background: var(--bg-primary);
@@ -321,7 +293,7 @@ body.dark-mode .stackHeader:hover {
 
 .runnerVersionOutdated {
   border-color: #f59e0b;
-  color: #f59e0b;
+  color: var(--text-warning);
 }
 
 .updateDot {
@@ -340,14 +312,8 @@ body.dark-mode .stackHeader:hover {
   flex-shrink: 0;
 }
 
-body.dark-mode .stackCount {
+:global(body.dark-mode) .stackCount {
   color: var(--text-primary);
-}
-
-/* ── Empty / error states ────────────────────────────────────────────── */
-
-.emptyState {
-  margin-top: 20px;
 }
 
 .emptyStateMessage {
@@ -386,11 +352,11 @@ body.dark-mode .stackCount {
   color: var(--dodger-blue-light);
 }
 
-body.dark-mode .emptyStateLink {
+:global(body.dark-mode) .emptyStateLink {
   color: var(--dodger-blue-light);
 }
 
-body.dark-mode .emptyStateLink:hover {
+:global(body.dark-mode) .emptyStateLink:hover {
   color: var(--dodger-blue);
 }
 
@@ -422,7 +388,7 @@ body.dark-mode .emptyStateLink:hover {
 }
 
 .updateCardIcon {
-  color: #f59e0b;
+  color: var(--text-warning);
   flex-shrink: 0;
 }
 
@@ -436,18 +402,18 @@ body.dark-mode .emptyStateLink:hover {
 .updateCardTitle {
   font-size: 0.85rem;
   font-weight: 600;
-  color: #f59e0b;
+  color: var(--text-warning);
 }
 
 .updateCardVersions {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   font-family: monospace;
 }
 
 .updateCardArrow {
   font-weight: 700;
-  color: #f59e0b;
+  color: var(--text-warning);
 }
 
 .updateCardBtn {
@@ -455,12 +421,12 @@ body.dark-mode .emptyStateLink:hover {
   align-items: center;
   gap: 5px;
   padding: 6px 14px;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   background: rgba(245, 158, 11, 0.12);
   border: 1px solid rgba(245, 158, 11, 0.4);
   border-radius: 6px;
-  color: #f59e0b;
+  color: var(--text-warning);
   cursor: pointer;
   flex-shrink: 0;
   transition:
@@ -501,76 +467,6 @@ body.dark-mode .emptyStateLink:hover {
   margin: 0 0 12px 0;
 }
 
-/* ── Confirm run modal ───────────────────────────────────────────────── */
-
-.confirmOverlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.55);
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-
-.confirmModal {
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  width: 100%;
-  max-width: 420px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.24);
-  display: flex;
-  flex-direction: column;
-}
-
-.confirmHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.confirmTitle {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.confirmCloseBtn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--text-secondary);
-  padding: 4px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  transition:
-    color 0.15s,
-    background 0.15s;
-}
-
-.confirmCloseBtn:hover {
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-}
-
-.confirmBody {
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.confirmAppName {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
 .confirmAppDesc {
   margin: 0;
   font-size: 0.875rem;
@@ -607,11 +503,11 @@ body.dark-mode .emptyStateLink:hover {
 }
 
 .confirmLastRunOk {
-  color: #22c55e;
+  color: var(--text-success);
 }
 
 .confirmLastRunFail {
-  color: var(--text-error, #ef4444);
+  color: var(--text-danger);
 }
 
 .confirmCommand {
@@ -621,7 +517,7 @@ body.dark-mode .emptyStateLink:hover {
 }
 
 .confirmCommandLabel {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -636,7 +532,7 @@ body.dark-mode .emptyStateLink:hover {
   border-radius: 8px;
   color: var(--text-primary);
   font-family: monospace;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
@@ -647,7 +543,7 @@ body.dark-mode .emptyStateLink:hover {
 
 .confirmCommandMissing {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   font-style: italic;
 }
@@ -655,60 +551,12 @@ body.dark-mode .emptyStateLink:hover {
 .confirmPersistentNote {
   margin: 12px 0 0;
   padding: 8px 10px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
   color: var(--text-secondary);
   background: var(--bg-secondary, rgba(148, 163, 184, 0.08));
   border-left: 3px solid #f59e0b;
   border-radius: 6px;
-}
-
-.confirmFooter {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 14px 20px;
-  border-top: 1px solid var(--border-color);
-}
-
-.confirmCancelBtn {
-  padding: 8px 18px;
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  background: transparent;
-  color: var(--text-primary);
-  font-size: 0.9rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background 0.15s,
-    border-color 0.15s;
-}
-
-.confirmCancelBtn:hover {
-  background: var(--bg-secondary);
-  border-color: var(--text-secondary);
-}
-
-.confirmRunBtn {
-  padding: 8px 20px;
-  border-radius: 8px;
-  border: none;
-  background: var(--dodger-blue);
-  color: #fff;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-
-.confirmRunBtn:hover {
-  opacity: 0.88;
-}
-
-body.dark-mode .confirmRunBtn {
-  background: var(--dodger-blue-light);
 }
 
 .loadError {
@@ -750,7 +598,7 @@ body.dark-mode .confirmRunBtn {
 .bulkBar > span {
   margin-left: auto;
   color: var(--text-secondary);
-  font-size: 0.81rem;
+  font-size: 0.8125rem;
 }
 .bulkBar b {
   color: var(--dodger-blue);
@@ -785,7 +633,7 @@ body.dark-mode .confirmRunBtn {
 }
 .reviewItem details {
   grid-column: 1/-1;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   cursor: pointer;
   color: var(--text-secondary);
 }
@@ -793,9 +641,6 @@ body.dark-mode .confirmRunBtn {
   white-space: pre-wrap;
   padding: 8px;
   background: var(--bg-secondary);
-}
-.bulkReview .confirmFooter {
-  padding: 14px 0 0;
 }
 @media (max-width: 768px) {
   .bulkBar {

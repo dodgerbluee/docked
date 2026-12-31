@@ -45,9 +45,13 @@ CREATE TABLE users (
   instance_admin INTEGER DEFAULT 0,
   verification_token TEXT,
   last_login DATETIME,
-  oauth_provider TEXT, oauth_provider_id TEXT, token_version INTEGER NOT NULL DEFAULT 0,
+  oauth_provider TEXT, oauth_provider_id TEXT, oauth_issuer TEXT, token_version INTEGER NOT NULL DEFAULT 0, name TEXT, disabled INTEGER NOT NULL DEFAULT 0,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE known_addresses (
+  user_id INTEGER NOT NULL, address_hash TEXT NOT NULL,
+  last_used DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (user_id, address_hash)
 );
 CREATE TABLE settings (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -360,6 +364,7 @@ func newTestEnvCfg(t *testing.T, seed bool, oauthCfg config.OAuthConfig) *testEn
 		t.Fatalf("apply fixture ddl: %v", err)
 	}
 	auth.SetSecret(testSecret)
+	auth.ResetLimits()
 
 	env := &testEnv{database: database}
 	ctx := context.Background()
@@ -377,7 +382,7 @@ func newTestEnvCfg(t *testing.T, seed bool, oauthCfg config.OAuthConfig) *testEn
 	}
 
 	cfg := &config.Config{JWTSecret: testSecret, DBPath: dbPath, Addr: ":0",
-		TrustedProxies: config.DefaultTrustedProxies(), OAuth: oauthCfg}
+		LikelyProxies: config.PrivateNetworks(), OAuth: oauthCfg}
 	hub := events.NewHub()
 	env.ts = httptest.NewServer(NewServer(cfg, database, hub, imagesync.NewService(database, hub), nil).Handler)
 	t.Cleanup(func() {
@@ -586,8 +591,9 @@ func TestSetUserDemotionClearsInstanceAdmin(t *testing.T) {
 func TestRegistrationRoleAssignment(t *testing.T) {
 	// Seeded DB already has users, so a new registration must be a Member.
 	env := newTestEnv(t, true)
+	openRegistration(t, env)
 	r := env.gqlAs(t, "10.0.1.1", "", `mutation($in: RegisterInput!){ register(input: $in){ user { username role } } }`,
-		map[string]any{"in": map[string]any{"username": "newbie", "password": "pw123456"}})
+		map[string]any{"in": map[string]any{"username": "newbie", "password": "pw12345678"}})
 	if len(r.Errors) != 0 {
 		t.Fatalf("register errored: %+v", r.Errors)
 	}
@@ -600,7 +606,7 @@ func TestFirstRegistrationBecomesAdministrator(t *testing.T) {
 	// Empty DB must fail closed unless an operator supplied a shared code.
 	env := newTestEnv(t, false)
 	withoutCode := env.gqlAs(t, "10.0.1.2", "", `mutation($in: RegisterInput!){ register(input: $in){ user { username } } }`,
-		map[string]any{"in": map[string]any{"username": "blocked", "password": "pw123456"}})
+		map[string]any{"in": map[string]any{"username": "blocked", "password": "pw12345678"}})
 	if !withoutCode.hasErrorContaining("Registration code is required") {
 		t.Fatalf("first register without shared code must be rejected, got: %+v", withoutCode)
 	}
@@ -610,7 +616,7 @@ func TestFirstRegistrationBecomesAdministrator(t *testing.T) {
 	}
 	r := env.gqlAs(t, "10.0.1.2", "", `mutation($in: RegisterInput!){ register(input: $in){ user { username role } } }`,
 		map[string]any{"in": map[string]any{
-			"username": "root", "password": "pw123456", "registrationCode": "abcdefghijkl",
+			"username": "root", "password": "pw12345678", "registrationCode": "abcdefghijkl",
 		}})
 	if len(r.Errors) != 0 {
 		t.Fatalf("first register errored: %+v", r.Errors)
@@ -637,40 +643,41 @@ func TestFirstRegistrationBecomesAdministrator(t *testing.T) {
 
 func TestRegisterValidationBoundaries(t *testing.T) {
 	env := newTestEnv(t, true) // seeded users exist, so no shared code needed
+	openRegistration(t, env)
 
 	// Lengths count UTF-16 code units, exactly like JS String.length: a
 	// 2-character unicode username must be rejected with the same message
 	// ASCII would produce.
 	r := env.gqlAs(t, "10.0.1.3", "", `mutation($in: RegisterInput!){ register(input: $in){ user { username } } }`,
-		map[string]any{"in": map[string]any{"username": "猫", "password": "pw123456"}})
+		map[string]any{"in": map[string]any{"username": "猫", "password": "pw12345678"}})
 	if !r.hasErrorContaining("at least 3 characters") {
 		t.Fatalf("2-rune unicode username must be rejected, got: %+v", r)
 	}
 	r = env.gqlAs(t, "10.0.1.3", "", `mutation($in: RegisterInput!){ register(input: $in){ user { username } } }`,
-		map[string]any{"in": map[string]any{"username": "猫小大", "password": "pw123456"}})
+		map[string]any{"in": map[string]any{"username": "猫小大", "password": "pw12345678"}})
 	if len(r.Errors) != 0 {
 		t.Fatalf("3-rune unicode username should register, got: %+v", r.Errors)
 	}
 
-	// 7-character password stays rejected (>=8 rule).
+	// 9-character password stays rejected (>=10 rule).
 	r = env.gqlAs(t, "10.0.1.3", "", `mutation($in: RegisterInput!){ register(input: $in){ user { username } } }`,
-		map[string]any{"in": map[string]any{"username": "shortpw", "password": "pw12345"}})
-	if !r.hasErrorContaining("at least 8 characters") {
-		t.Fatalf("7-char password must be rejected, got: %+v", r)
+		map[string]any{"in": map[string]any{"username": "shortpw", "password": "pw1234567"}})
+	if !r.hasErrorContaining("at least 10 characters") {
+		t.Fatalf("9-char password must be rejected, got: %+v", r)
 	}
 
-	// UTF-16 parity: four emoji are 8 UTF-16 units (JS length 8) and must
-	// pass, while three (6 units) must fail — Node would accept the former
+	// UTF-16 parity: five emoji are 10 UTF-16 units (JS length 10) and must
+	// pass, while four (8 units) must fail — Node would accept the former
 	// and a rune count would wrongly reject it.
 	r = env.gqlAs(t, "10.0.1.3", "", `mutation($in: RegisterInput!){ register(input: $in){ user { username } } }`,
-		map[string]any{"in": map[string]any{"username": "emojipass", "password": "😀😁😂🤣"}})
+		map[string]any{"in": map[string]any{"username": "emojipass", "password": "😀😁😂🤣😃"}})
 	if len(r.Errors) != 0 {
-		t.Fatalf("4-emoji password (8 UTF-16 units) should register, got: %+v", r.Errors)
+		t.Fatalf("5-emoji password (10 UTF-16 units) should register, got: %+v", r.Errors)
 	}
 	r = env.gqlAs(t, "10.0.1.3", "", `mutation($in: RegisterInput!){ register(input: $in){ user { username } } }`,
-		map[string]any{"in": map[string]any{"username": "emojifail", "password": "😀😁😂"}})
-	if !r.hasErrorContaining("at least 8 characters") {
-		t.Fatalf("3-emoji password (6 UTF-16 units) must be rejected, got: %+v", r)
+		map[string]any{"in": map[string]any{"username": "emojifail", "password": "😀😁😂🤣"}})
+	if !r.hasErrorContaining("at least 10 characters") {
+		t.Fatalf("4-emoji password (8 UTF-16 units) must be rejected, got: %+v", r)
 	}
 }
 
@@ -683,9 +690,16 @@ func TestFirstRegistrationEmptyCodeGetsRequiredMessage(t *testing.T) {
 		t.Fatalf("seed registration code: %v", err)
 	}
 	r := env.gqlAs(t, "10.0.1.4", "", `mutation($in: RegisterInput!){ register(input: $in){ user { username } } }`,
-		map[string]any{"in": map[string]any{"username": "blocked", "password": "pw123456", "registrationCode": ""}})
+		map[string]any{"in": map[string]any{"username": "blocked", "password": "pw12345678", "registrationCode": ""}})
 	if !r.hasErrorContaining("Registration code is required") {
 		t.Fatalf("empty code must report required, got: %+v", r)
+	}
+}
+
+func openRegistration(t *testing.T, env *testEnv) {
+	t.Helper()
+	if err := db.SetSystemSetting(context.Background(), env.database, "allow_registration", "true"); err != nil {
+		t.Fatalf("open registration: %v", err)
 	}
 }
 
@@ -941,12 +955,19 @@ func TestLocalLoginDisabledRejectsAuthMutations(t *testing.T) {
 		ClientID: "cid", ClientSecret: "sec", AllowLocalLogin: false,
 	})
 
-	r := env.gqlAs(t, "10.9.2.1", "", `mutation { login(input: { username: "admin", password: "adminpass" }) { token } }`, nil)
+	r := env.gqlAs(t, "10.9.2.1", "", `mutation { login(input: { username: "member", password: "memberpass" }) { token } }`, nil)
 	if len(r.Errors) == 0 || !strings.Contains(r.Errors[0].Message, "Local login is disabled") {
 		t.Fatalf("login error = %+v", r.Errors)
 	}
 
-	r = env.gqlAs(t, "10.9.2.1", "", `mutation { register(input: { username: "newbie", password: "Passw0rd!" }) { token } }`, nil)
+	// An instance admin still gets in, so a provider that is down cannot lock
+	// the owner out.
+	r = env.gqlAs(t, "10.9.2.1", "", `mutation { login(input: { username: "admin", password: "adminpass" }) { token } }`, nil)
+	if len(r.Errors) != 0 {
+		t.Fatalf("instance admin login = %+v", r.Errors)
+	}
+
+	r = env.gqlAs(t, "10.9.2.1", "", `mutation { register(input: { username: "newbie", password: "Passw0rd!!" }) { token } }`, nil)
 	if len(r.Errors) == 0 || !strings.Contains(r.Errors[0].Message, "Local registration is disabled") {
 		t.Fatalf("register error = %+v", r.Errors)
 	}

@@ -172,6 +172,7 @@ func newOAuthRouter(database *sql.DB, cfg config.OAuthConfig) http.Handler {
 	r.Get("/auth/oauth/login", OAuthLogin(registry, cfg, database))
 	r.Get("/auth/oauth/callback", OAuthCallback(registry, cfg, database, authTestSecret))
 	r.Post("/auth/oauth/link", OAuthLink(database, authTestSecret))
+	r.With(auth.StrictMiddleware(authTestSecret, database)).Post("/auth/oauth/connect", OAuthConnect(registry, database))
 	return r
 }
 
@@ -372,7 +373,7 @@ func TestOAuthCallbackAutoRegisterFirstUser(t *testing.T) {
 	for _, c := range resp.Cookies() {
 		cookies[c.Name] = c
 	}
-	for _, name := range []string{"authToken", "refreshToken", "username", "userRole", "instanceAdmin"} {
+	for _, name := range []string{"authToken", "username", "userRole", "instanceAdmin"} {
 		if cookies[name] == nil {
 			t.Fatalf("missing cookie %q", name)
 		}
@@ -386,7 +387,16 @@ func TestOAuthCallbackAutoRegisterFirstUser(t *testing.T) {
 	}
 
 	// Token payload must match the docked scheme.
-	claims := decodeJWTClaims(t, cookies["authToken"].Value)
+	// The token itself is only in the HttpOnly cookie the marker names.
+	id, isMarker := strings.CutPrefix(cookies["authToken"].Value, "session.")
+	session := cookies["docked_session_"+id]
+	if !isMarker || session == nil || !session.HttpOnly {
+		t.Fatalf("session cookie for %q = %+v", cookies["authToken"].Value, session)
+	}
+	if cookies["refreshToken"] != nil {
+		t.Fatal("no refresh token may reach the page")
+	}
+	claims := decodeJWTClaims(t, session.Value)
 	if claims["username"] != "ssouser" || claims["iss"] != "docked" {
 		t.Fatalf("claims = %v", claims)
 	}
@@ -526,6 +536,32 @@ func TestOAuthCallbackLinkRequiredThenLink(t *testing.T) {
 	if status != http.StatusUnauthorized || body["error"] != "Incorrect password" {
 		t.Fatalf("wrong password: %d %v", status, body)
 	}
+	// Another identity that claims the account has tries of its own, so it
+	// cannot keep the owner from connecting theirs.
+	other, err := signOAuthLinkToken(authTestSecret, "myidp", idp.srv.URL, &oauth.NormalizedUser{ID: "someone-else"},
+		&oauthResolvedUser{existingUserID: 1, existingUsername: "localuser"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 21 {
+		status, body = doJSON(t, h, http.MethodPost, "/auth/oauth/link", map[string]any{"linkToken": other, "password": "wrong"}, "")
+		if want := map[bool]int{true: http.StatusUnauthorized, false: http.StatusTooManyRequests}[i < 20]; status != want {
+			t.Fatalf("try %d of the other identity: %d %v", i+1, status, body)
+		}
+	}
+	// Not once the password changed after the redirect.
+	bump := func(by int) {
+		if _, err := database.Exec("UPDATE users SET token_version = token_version + ? WHERE username = 'localuser'", by); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bump(1)
+	status, _ = doJSON(t, h, http.MethodPost, "/auth/oauth/link",
+		map[string]any{"linkToken": linkToken, "password": "Str0ngPass!"}, "")
+	if status != http.StatusBadRequest {
+		t.Fatalf("link from before a password change: %d", status)
+	}
+	bump(-1)
 	// Correct password → link + tokens.
 	status, body = doJSON(t, h, http.MethodPost, "/auth/oauth/link",
 		map[string]any{"linkToken": linkToken, "password": "Str0ngPass!"}, "")
@@ -789,6 +825,63 @@ func TestOAuthLinkExpiredToken(t *testing.T) {
 	}
 }
 
+// A session alone cannot add or replace an identity that signs in.
+func TestOAuthConnectAsksForThePassword(t *testing.T) {
+	database := newOAuthTestDB(t)
+	idp := newFakeIdP(t)
+	insertOAuthProvider(t, database, "myidp", idp.srv.URL, 0)
+	contacted := 0
+	inner := idp.srv.Config.Handler
+	idp.srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		contacted++
+		inner.ServeHTTP(w, r)
+	})
+	h := newOAuthRouter(database, config.OAuthConfig{})
+	auth.SetSecret(authTestSecret)
+	auth.ResetLimits()
+	t.Cleanup(auth.ResetLimits)
+	alice := seedUser(t, database, "alice", "password123", 1)
+	token, _, err := auth.GenerateTokens(alice, "alice", "Administrator", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	connect := func(password string, want int, message string) {
+		t.Helper()
+		status, body := doJSON(t, h, http.MethodPost, "/auth/oauth/connect", map[string]any{"provider": "myidp", "currentPassword": password}, token)
+		if got, _ := body["error"].(string); status != want || !strings.Contains(got, message) {
+			t.Fatalf("connect with %q = %d %v", password, status, body)
+		}
+	}
+	exec := func(q string) {
+		t.Helper()
+		if _, err := database.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	untouched := func() {
+		t.Helper()
+		var pending int
+		if err := database.QueryRow("SELECT COUNT(*) FROM oauth_states").Scan(&pending); err != nil || pending != 0 || contacted != 0 {
+			t.Fatalf("%d redirects pending, provider contacted %d times, %v", pending, contacted, err)
+		}
+	}
+
+	connect("", http.StatusBadRequest, "Enter your current password")
+	connect("wrong", http.StatusForbidden, "incorrect")
+	// Replacing a connection asks too.
+	exec("UPDATE users SET oauth_provider = 'myidp', oauth_provider_id = 'old' WHERE username = 'alice'")
+	for range 19 {
+		connect("wrong", http.StatusForbidden, "incorrect")
+	}
+	connect("password123", http.StatusTooManyRequests, "Too many tries")
+	untouched()
+
+	auth.ResetLimits()
+	exec("UPDATE users SET password_hash = NULL")
+	connect("password123", http.StatusForbidden, "Ask an admin")
+	untouched()
+}
+
 // decodeJWTClaims parses a docked access token without signature checks
 // (payload inspection only).
 func decodeJWTClaims(t *testing.T, raw string) jwt.MapClaims {
@@ -799,4 +892,122 @@ func decodeJWTClaims(t *testing.T, raw string) jwt.MapClaims {
 		t.Fatalf("parse: %v", err)
 	}
 	return tok.Claims.(jwt.MapClaims)
+}
+
+// A signed-in user connects their account: the identity is linked to them, not
+// matched by name or email, and an identity that someone else uses is refused.
+func TestOAuthConnectWhileSignedIn(t *testing.T) {
+	database := newOAuthTestDB(t)
+	idp := newFakeIdP(t)
+	insertOAuthProvider(t, database, "myidp", idp.srv.URL, 0)
+	h := newOAuthRouter(database, config.OAuthConfig{})
+	auth.SetSecret(authTestSecret)
+	alice := seedUser(t, database, "alice", "password123", 1)
+	bob := seedUser(t, database, "bob", "password123", 0)
+
+	// session gives the browser the cookie a signed-in browser has.
+	session := func(token string) string {
+		rec := httptest.NewRecorder()
+		if _, _, ok := auth.StartCookieSession(rec, httptest.NewRequest(http.MethodPost, "/", nil), token); !ok {
+			t.Fatal("no session")
+		}
+		for _, c := range rec.Result().Cookies() {
+			if strings.HasPrefix(c.Name, "docked_session_") {
+				return "; " + c.Name + "=" + c.Value
+			}
+		}
+		t.Fatal("no session cookie")
+		return ""
+	}
+	// start begins connecting and returns how to come back from the provider.
+	start := func(userID int64, username string, with func(token string) string) func() *url.URL {
+		t.Helper()
+		token, _, err := auth.GenerateTokens(userID, username, "Administrator", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodPost, "/auth/oauth/connect", strings.NewReader(`{"provider":"myidp","currentPassword":"password123"}`))
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("connect: %d %s", rec.Code, rec.Body)
+		}
+		var body struct{ URL string }
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		to, _ := url.Parse(body.URL)
+		cookies := strings.Split(rec.Header().Get("Set-Cookie"), ";")[0] + with(token)
+		return func() *url.URL {
+			idp.nonce = to.Query().Get("nonce")
+			resp := doOAuthGet(t, h, "/auth/oauth/callback?code=c&state="+to.Query().Get("state"), map[string]string{"Cookie": cookies})
+			loc, _ := url.Parse(resp.Header.Get("Location"))
+			return loc
+		}
+	}
+	connect := func(userID int64, username string) *url.URL { return start(userID, username, session)() }
+
+	// An ended session cannot finish what it started.
+	refused := func(why string, loc *url.URL) {
+		t.Helper()
+		if loc.Query().Get("sso") == "connected" {
+			t.Fatalf("%s: connected", why)
+		}
+		var linked int
+		if err := database.QueryRow("SELECT COUNT(*) FROM users WHERE oauth_provider_id IS NOT NULL").Scan(&linked); err != nil || linked != 0 {
+			t.Fatalf("%s: %d linked, %v", why, linked, err)
+		}
+	}
+	refused("no session in this browser", start(alice, "alice", func(string) string { return "" })())
+	bobs, _, _ := auth.GenerateTokens(bob, "bob", "Administrator", 0)
+	refused("the session of somebody else", start(alice, "alice", func(string) string { return session(bobs) })())
+	refused("after signing out", start(alice, "alice", func(token string) string {
+		if err := db.RevokeToken(t.Context(), database, token, alice, time.Now().Add(time.Hour).Unix()); err != nil {
+			t.Fatal(err)
+		}
+		return session(token)
+	})())
+	finish := start(alice, "alice", session)
+	if _, err := database.Exec("UPDATE users SET token_version = 1 WHERE id = ?", alice); err != nil {
+		t.Fatal(err)
+	}
+	refused("after the sessions ended", finish())
+	if _, err := database.Exec("UPDATE users SET token_version = 0 WHERE id = ?", alice); err != nil {
+		t.Fatal(err)
+	}
+	finish = start(alice, "alice", session)
+	if _, err := database.Exec("UPDATE users SET disabled = 1 WHERE id = ?", alice); err != nil {
+		t.Fatal(err)
+	}
+	refused("while disabled", finish())
+	if _, err := database.Exec("UPDATE users SET disabled = 0 WHERE id = ?", alice); err != nil {
+		t.Fatal(err)
+	}
+
+	if loc := connect(alice, "alice"); loc.Path != "/settings/account" || loc.Query().Get("sso") != "connected" {
+		t.Fatalf("connect ended at %v", loc)
+	}
+	user, err := db.GetUserByOAuthID(t.Context(), database, "myidp", idp.srv.URL, "oidc-sub-1")
+	if err != nil || user == nil || user.ID != alice {
+		t.Fatalf("linked user = %+v, %v", user, err)
+	}
+	if loc := connect(bob, "bob"); loc.Query().Get("ssoError") != "That identity already belongs to another account." {
+		t.Fatalf("a taken identity ended at %v", loc)
+	}
+	if status, _ := doJSON(t, h, http.MethodPost, "/auth/oauth/connect", map[string]any{"provider": "myidp"}, ""); status != http.StatusUnauthorized {
+		t.Fatalf("connect without a session = %d", status)
+	}
+
+	// A disabled account cannot come back in through SSO.
+	if _, err := database.Exec("UPDATE users SET disabled = 1 WHERE id = ?", alice); err != nil {
+		t.Fatal(err)
+	}
+	state, nonce, _, cookie := startFlow(t, h, database, "myidp")
+	idp.nonce = nonce
+	resp := doOAuthGet(t, h, "/auth/oauth/callback?code=c&state="+state, map[string]string{"Cookie": cookie})
+	loc, _ := url.Parse(resp.Header.Get("Location"))
+	if loc.Query().Get("error") != errAccountDisabled.Error() {
+		t.Fatalf("disabled account ended at %v", loc)
+	}
 }

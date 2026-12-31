@@ -53,11 +53,11 @@
   border-color: var(--border-color);
 }
 
-body.dark-mode .updateAvailable {
+:global(body.dark-mode) .updateAvailable {
   border-left: 2px solid #f59e0b !important;
 }
 
-body.dark-mode .updateAvailable:hover {
+:global(body.dark-mode) .updateAvailable:hover {
   border-left: 2px solid #f59e0b !important;
 }
 
@@ -70,11 +70,11 @@ body.dark-mode .updateAvailable:hover {
   border-color: var(--border-color);
 }
 
-body.dark-mode .noUpdate {
+:global(body.dark-mode) .noUpdate {
   border-left: 2px solid #10b981 !important;
 }
 
-body.dark-mode .noUpdate:hover {
+:global(body.dark-mode) .noUpdate:hover {
   border-left: 2px solid #10b981 !important;
 }
 
@@ -87,11 +87,11 @@ body.dark-mode .noUpdate:hover {
   border-color: var(--border-color);
 }
 
-body.dark-mode .noCurrentVersion {
+:global(body.dark-mode) .noCurrentVersion {
   border-left: 2px solid var(--dodger-red) !important;
 }
 
-body.dark-mode .noCurrentVersion:hover {
+:global(body.dark-mode) .noCurrentVersion:hover {
   border-left: 2px solid var(--dodger-red) !important;
 }
 
@@ -126,18 +126,6 @@ body.dark-mode .noCurrentVersion:hover {
   flex-shrink: 0;
 }
 
-/* Keep the original press-and-hold appearance, with an edit control revealed
-   when a keyboard user tabs to it. */
-.editButton:not(:focus-visible) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .name {
   font-size: 0.95rem;
   white-space: nowrap;
@@ -167,11 +155,11 @@ body.dark-mode .noCurrentVersion:hover {
 }
 
 .repoInfoWithUpdates {
-  border-bottom-color: #ffffff;
+  border-bottom-color: var(--border-color);
 }
 
-body.dark-mode .repoInfoWithUpdates {
-  border-bottom-color: #ffffff;
+:global(body.dark-mode) .repoInfoWithUpdates {
+  border-bottom-color: var(--border-color);
 }
 
 .repoInfoWithUpdates .repoName {
@@ -185,11 +173,11 @@ body.dark-mode .repoInfoWithUpdates {
   opacity: 0.8;
 }
 
-body.dark-mode .repoInfoWithUpdates .repoName {
+:global(body.dark-mode) .repoInfoWithUpdates .repoName {
   color: #ffffff;
 }
 
-body.dark-mode .repoInfoWithUpdates .repoName:hover {
+:global(body.dark-mode) .repoInfoWithUpdates .repoName:hover {
   color: #ffffff;
   opacity: 0.8;
 }
@@ -214,7 +202,7 @@ body.dark-mode .repoInfoWithUpdates .repoName:hover {
   text-decoration: underline;
 }
 
-body.dark-mode .repoName:hover {
+:global(body.dark-mode) .repoName:hover {
   color: var(--dodger-blue-light);
 }
 
@@ -226,7 +214,7 @@ body.dark-mode .repoName:hover {
 
 .metaItem {
   margin: 0 0 1px 0;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   line-height: 1.35;
   overflow: hidden;
@@ -261,7 +249,7 @@ body.dark-mode .repoName:hover {
   text-decoration: underline;
 }
 
-body.dark-mode .versionLink:hover {
+:global(body.dark-mode) .versionLink:hover {
   color: var(--dodger-blue-light);
 }
 

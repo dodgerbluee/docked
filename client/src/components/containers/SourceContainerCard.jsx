@@ -99,23 +99,16 @@ const SourceContainerCard = React.memo(function SourceContainerCard({
     >
       <div className={styles.cardHeader} title={isPortainer ? blockedMessage : undefined}>
         <div className={styles.headerLeft}>
-          <h3
-            className={styles.containerName}
-            title={container.name}
-            onClick={handleContainerNameClick}
-            // Container details remain independent of the card upgrade action.
-            role="button"
-            tabIndex={0}
-            aria-label={`Open container details for ${container.name}`}
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget) return;
-              if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
-                e.preventDefault();
-                handleContainerNameClick(e);
-              }
-            }}
-          >
-            {container.name}
+          <h3 className={styles.containerName} title={container.name}>
+            {/* Container details remain independent of the card upgrade action. */}
+            <button
+              type="button"
+              className="card-name"
+              aria-label={`Open container details for ${container.name}`}
+              onClick={handleContainerNameClick}
+            >
+              {container.name}
+            </button>
           </h3>
           {onToggleStar && (
             <button
@@ -155,21 +148,15 @@ const SourceContainerCard = React.memo(function SourceContainerCard({
             <h4
               className={`${styles.imageHeader} ${showUpdates ? styles.imageHeaderWithUpdates : ""}`}
               title={imageNameWithoutVersion}
-              onClick={handleImageClick}
-              // The image name is the only way to open the upstream repository,
-              // so it has to be reachable and operable without a pointer.
-              role="button"
-              tabIndex={0}
-              aria-label={`Open the upstream page for ${imageNameWithoutVersion}`}
-              onKeyDown={(e) => {
-                if (e.target !== e.currentTarget) return;
-                if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
-                  e.preventDefault();
-                  handleImageClick(e);
-                }
-              }}
             >
-              {imageNameWithoutVersion}
+              <button
+                type="button"
+                className="card-name"
+                aria-label={`Open the upstream page for ${imageNameWithoutVersion}`}
+                onClick={handleImageClick}
+              >
+                {imageNameWithoutVersion}
+              </button>
             </h4>
           </div>
           {!showUpdates && !isPortainer && developerModeEnabled && (
@@ -180,14 +167,14 @@ const SourceContainerCard = React.memo(function SourceContainerCard({
                   isPortainer
                     ? blockedMessage
                     : upgrading
-                      ? "Rebuilding..."
+                      ? "Rebuilding…"
                       : "Rebuild container with latest image"
                 }
                 aria-label={
                   isPortainer
                     ? blockedMessage
                     : upgrading
-                      ? "Rebuilding..."
+                      ? "Rebuilding…"
                       : "Rebuild container with latest image"
                 }
                 onClick={(e) => {
@@ -212,7 +199,7 @@ const SourceContainerCard = React.memo(function SourceContainerCard({
                 }}
               >
                 {upgrading ? (
-                  <span className={styles.upgradingText}>Rebuilding...</span>
+                  <span className={styles.upgradingText}>Rebuilding…</span>
                 ) : (
                   <span className={styles.rebuildText}>Rebuild</span>
                 )}
@@ -240,7 +227,7 @@ const SourceContainerCard = React.memo(function SourceContainerCard({
               title="Container was checked but no digest was returned from the registry"
             >
               <AlertCircle size={14} />
-              <span>No Digest</span>
+              <span>No digest</span>
             </div>
           )
         )}

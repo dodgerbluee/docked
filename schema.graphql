@@ -168,8 +168,15 @@ type User {
   id: ID!
   username: String!
   role: Role!
+  # Display name; null when only the username is known.
+  name: String
   passwordChanged: Boolean!
   instanceAdmin: Boolean!
+  # A disabled account cannot sign in. Its data stays.
+  disabled: Boolean!
+  hasPassword: Boolean!
+  # Slug of the connected SSO provider, if any.
+  ssoProvider: String
   email: String
   lastLogin: DateTime
   createdAt: DateTime!
@@ -633,6 +640,7 @@ type SSOProvider {
   displayName: String!
   providerType: String!
   clientId: String!
+  # Never the secret itself: a fixed mask.
   clientSecret: String!
   issuerUrl: String!
   scopes: String!
@@ -645,6 +653,8 @@ type SSOProvider {
 
 type SSOSettings {
   allowLocalLogin: Boolean!
+  # Whether visitors may create their own account. Off unless turned on.
+  allowRegistration: Boolean!
 }
 
 type OIDCDiscoveryEndpoints {
@@ -673,10 +683,15 @@ input CreateSSOProviderInput {
   clientId: String!
   clientSecret: String!
   issuerUrl: String!
+  # Needed when accounts are still connected under this name to another address,
+  # with the same meaning as below. The error then has the code SAME_PROVIDER.
+  sameProvider: Boolean
   scopes: String
   autoRegister: Boolean
   defaultRole: String
   enabled: Boolean
+  # The caller's own password, required.
+  currentPassword: String
 }
 
 input UpdateSSOProviderInput {
@@ -685,10 +700,17 @@ input UpdateSSOProviderInput {
   clientId: String
   clientSecret: String
   issuerUrl: String
+  # Needed with a new issuerUrl once accounts are connected. true: the same
+  # provider has a new address and they stay connected. false: it is a different
+  # provider and they have to connect again.
+  sameProvider: Boolean
   scopes: String
   autoRegister: Boolean
   defaultRole: String
   enabled: Boolean
+  # The caller's own password, required to change the type, address, client or
+  # role, to send a secret and to turn the provider on.
+  currentPassword: String
 }
 
 # -----------------------------------------------------------------------------
@@ -865,6 +887,40 @@ input RefreshTokenInput {
 input UpdatePasswordInput {
   currentPassword: String!
   newPassword: String!
+}
+
+input UpdateProfileInput {
+  username: String
+  # An empty value clears the field.
+  name: String
+  email: String
+  currentPassword: String
+}
+
+input CreateUserInput {
+  username: String!
+  name: String
+  email: String
+  password: String!
+  role: Role
+  instanceAdmin: Boolean
+  # The caller's own password, required to create an instance admin.
+  currentPassword: String
+}
+
+# Fields left out stay as they are.
+input UpdateUserInput {
+  username: String
+  name: String
+  email: String
+  # Setting a password signs the user out everywhere.
+  password: String
+  role: Role
+  instanceAdmin: Boolean
+  disabled: Boolean
+  # The caller's own password, required to set a password or to make someone an
+  # instance admin.
+  currentPassword: String
 }
 
 input UpdateUsernameInput {
@@ -1080,6 +1136,8 @@ type Query {
   users: [User!]!                          # admin only
   user(id: ID!): User                      # admin only
   registrationCodeRequired: Boolean!
+  # True when a visitor may create an account (the first one, or open sign-up).
+  registrationOpen: Boolean!
   registrationCodeStatus: RegistrationCodeStatus!
   userExists(username: String!): Boolean!
 
@@ -1247,9 +1305,23 @@ type Mutation {
   regenerateInstanceAdminToken(username: String!): InstanceAdminTokenResult!
   verifyInstanceAdminToken(username: String!, token: String!): BootstrapResult!
 
+  # Own account. A new username or email needs the current password.
+  updateProfile(input: UpdateProfileInput!): UpdateUsernameResult!
+  deleteAccount(currentPassword: String!): SuccessResult!
+  disconnectSSO: SuccessResult!
+
   # Admin user management
-  setUserPassword(userId: ID!, newPassword: String!): SuccessResult!
-  setUserRole(userId: ID!, role: Role!, instanceAdmin: Boolean): SuccessResult!
+  createUser(input: CreateUserInput!): User!
+  updateUser(id: ID!, input: UpdateUserInput!): User!
+  # currentPassword is the caller's own. Setting a password always needs it, a
+  # role only when it makes someone an instance admin.
+  setUserPassword(userId: ID!, newPassword: String!, currentPassword: String): SuccessResult!
+  setUserRole(
+    userId: ID!
+    role: Role!
+    instanceAdmin: Boolean
+    currentPassword: String
+  ): SuccessResult!
   deleteUser(userId: ID!): SuccessResult!
 
   # ── Containers ────────────────────────────────────────────────────────────
@@ -1333,6 +1405,7 @@ type Mutation {
   deleteSSOProvider(id: ID!): SuccessResult!
   testSSOProvider(issuerUrl: String!): SSOProviderTestResult!
   setSSOSettings(allowLocalLogin: Boolean!): SuccessResult!
+  setAllowRegistration(allowed: Boolean!): SuccessResult!
 
   # ── Avatars ───────────────────────────────────────────────────────────────
   uploadAvatar(file: Upload!): SuccessResult!

@@ -8,10 +8,9 @@ import PropTypes from "prop-types";
 import { Plus } from "lucide-react";
 import Select from "react-select";
 import { useRepositoryAccessTokens } from "../../../hooks/useRepositoryAccessTokens";
-import AddRepositoryAccessTokenModal from "../../AddRepositoryAccessTokenModal";
+import RegistryTokenModal from "../../settings/integrations/RegistryTokenModal";
 import { getProviderIcon, getProviderLabel } from "../../../utils/providerHelpers";
 import Button from "../../ui/Button";
-import { SETTINGS_TABS } from "../../../constants/settings";
 import { selectStyles } from "../utils/selectStyles";
 import styles from "./RepositoryTokenSelector.module.css";
 
@@ -27,7 +26,7 @@ const RepositoryTokenSelector = React.memo(function RepositoryTokenSelector({
     loading: tokensLoading,
     createOrUpdateToken,
     fetchTokens,
-  } = useRepositoryAccessTokens({ activeSection: SETTINGS_TABS.SOURCES });
+  } = useRepositoryAccessTokens();
 
   // Filter tokens by provider
   const providerTokens = useMemo(
@@ -45,14 +44,9 @@ const RepositoryTokenSelector = React.memo(function RepositoryTokenSelector({
   const handleAddToken = useCallback(
     async (tokenProvider, accessToken) => {
       const result = await createOrUpdateToken(tokenProvider, accessToken);
-      if (result && result.success) {
-        await fetchTokens();
-        // Auto-select the newly created token by ID
-        if (result.id) {
-          onTokenChange(result.id);
-        }
-      }
-      return result;
+      if (!result?.success) throw new Error(result?.error || "The token could not be saved.");
+      await fetchTokens();
+      if (result.id) onTokenChange(result.id);
     },
     [createOrUpdateToken, fetchTokens, onTokenChange]
   );
@@ -62,7 +56,7 @@ const RepositoryTokenSelector = React.memo(function RepositoryTokenSelector({
     const options = [
       {
         value: null,
-        label: "None (Optional)",
+        label: "None",
         isDisabled: false,
       },
     ];
@@ -71,7 +65,7 @@ const RepositoryTokenSelector = React.memo(function RepositoryTokenSelector({
       const IconComponent = getProviderIcon(token.provider);
       options.push({
         value: token.id,
-        label: token.name || `${getProviderLabel(token.provider)} Token`,
+        label: token.name || `${getProviderLabel(token.provider)} token`,
         icon: IconComponent,
         hasToken: token.has_token,
       });
@@ -117,14 +111,14 @@ const RepositoryTokenSelector = React.memo(function RepositoryTokenSelector({
 
   return (
     <div className={styles.tokenSelector}>
-      <label className={styles.label}>{getProviderLabel(provider)} Access Token (Optional)</label>
+      <label className={styles.label}>{getProviderLabel(provider)} access token (optional)</label>
       <div className={styles.tokenSelectWrapper}>
         <Select
           value={selectedOption}
           onChange={handleTokenChange}
           options={tokenOptions}
           formatOptionLabel={formatOptionLabel}
-          placeholder="Select a token..."
+          placeholder="Choose a token…"
           isSearchable={false}
           isDisabled={loading || tokensLoading}
           styles={selectStyles}
@@ -139,20 +133,19 @@ const RepositoryTokenSelector = React.memo(function RepositoryTokenSelector({
           icon={Plus}
           className={styles.addTokenButton}
         >
-          Add Token
+          {providerTokens.length > 0 ? "Replace token" : "Add token"}
         </Button>
       </div>
-      <small className={styles.helperText}>
-        Select an existing token or add a new one. Required for private repositories.
-      </small>
+      <small className={styles.helperText}>Needed for private repositories.</small>
 
-      <AddRepositoryAccessTokenModal
-        isOpen={showAddModal}
-        onClose={handleModalClose}
-        onSuccess={handleAddToken}
-        existingToken={null}
-        loading={tokensLoading}
-      />
+      {showAddModal && (
+        <RegistryTokenModal
+          available={[provider]}
+          existing={providerTokens[0]}
+          onSave={handleAddToken}
+          onClose={handleModalClose}
+        />
+      )}
     </div>
   );
 });

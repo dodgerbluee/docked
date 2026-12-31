@@ -20,7 +20,7 @@ const LoadingSkeleton = React.memo(function LoadingSkeleton({
         height: height || "20px",
         borderRadius,
       }}
-      aria-label="Loading..."
+      aria-label="Loading…"
     />
   );
 });

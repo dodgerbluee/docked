@@ -19,7 +19,7 @@ CREATE TABLE users (
   instance_admin INTEGER DEFAULT 0,
   verification_token TEXT,
   last_login TEXT,
-  oauth_provider TEXT, oauth_provider_id TEXT, token_version INTEGER NOT NULL DEFAULT 0,
+  oauth_provider TEXT, oauth_provider_id TEXT, token_version INTEGER NOT NULL DEFAULT 0, name TEXT, disabled INTEGER NOT NULL DEFAULT 0,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -37,7 +37,9 @@ func newUsersDB(t *testing.T) *sql.DB {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if _, err := database.Exec(usersDDL); err != nil {
+	if _, err := database.Exec(usersDDL + `;
+		CREATE TABLE runner_enrollment_tokens (user_id INTEGER, token TEXT, expires_at TEXT, used INTEGER);
+		CREATE TABLE known_addresses (user_id INTEGER, address_hash TEXT)`); err != nil {
 		t.Fatalf("ddl: %v", err)
 	}
 	t.Cleanup(func() { database.Close() })

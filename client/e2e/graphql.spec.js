@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
-const AUTH_TOKEN =
-  "invented.token.value";
+// Invented: the app only has to find one.
+const AUTH_TOKEN = "invented.token.value";
 
 /**
  * Injects the auth token into localStorage so the app treats us as logged-in.

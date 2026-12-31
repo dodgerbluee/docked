@@ -13,7 +13,7 @@
   margin: 0 auto;
   border-radius: 50%;
   background: rgba(239, 68, 68, 0.1);
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 .errorIcon svg {
@@ -78,7 +78,7 @@
   display: inline-block;
   margin-right: 8px;
   transition: transform 0.2s;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .errorDetails[open] .detailsSummary::before {
@@ -99,28 +99,16 @@
   border-top: 1px solid var(--border-color);
 }
 
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border-color);
-}
-
-.closeButton {
-  min-width: 100px;
-}
-
 /* Dark mode adjustments */
-body.dark-mode .errorIcon {
+:global(body.dark-mode) .errorIcon {
   background: rgba(239, 68, 68, 0.15);
 }
 
-body.dark-mode .errorMessage {
+:global(body.dark-mode) .errorMessage {
   background: rgba(239, 68, 68, 0.08);
   border-color: rgba(239, 68, 68, 0.3);
 }
 
-body.dark-mode .detailsContent {
+:global(body.dark-mode) .detailsContent {
   background: var(--bg-secondary);
 }

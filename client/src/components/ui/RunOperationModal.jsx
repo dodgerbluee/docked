@@ -2,14 +2,15 @@
  * RunOperationModal
  *
  * Streams live output from a dockhand operation via SSE (POST).
- * Opened from the Operations panel on a runner card in RunnerTab.
+ * Opened from the Operations panel on a runner card in Settings.
  */
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { X, CheckCircle, AlertCircle } from "lucide-react";
+import { CheckCircle, AlertCircle } from "lucide-react";
 import { API_BASE_URL } from "../../constants/api";
 import { STATUS, processRawLog } from "../../utils/operationLog";
-import { useDialogSemantics } from "../../hooks/useDialogSemantics";
+import Modal from "./Modal";
+import ModalActions from "./ModalActions";
 import styles from "./RunOperationModal.module.css";
 
 export default function RunOperationModal({ isOpen, runnerId, appName, operationName, onClose }) {
@@ -20,7 +21,6 @@ export default function RunOperationModal({ isOpen, runnerId, appName, operation
   const outputRef = useRef(null);
   const abortRef = useRef(null);
   const startedRef = useRef(false);
-  const dialogRef = useRef(null);
 
   const appendLog = useCallback((raw) => {
     const { shouldClear, lines: newLines } = processRawLog(raw);
@@ -128,7 +128,7 @@ export default function RunOperationModal({ isOpen, runnerId, appName, operation
         // Stream ended without an explicit done/error event. That is NOT
         // evidence of success: a proxy timeout or server restart closes the
         // stream while the operation may still be running or may have failed.
-        // Report it as an unresolved outcome instead of "Completed (exit 0)".
+        // Report it as an unresolved outcome instead of "Finished".
         if (!sawTerminalEvent) {
           setErrorMsg(
             "Connection ended before the operation reported completion. " +
@@ -165,83 +165,55 @@ export default function RunOperationModal({ isOpen, runnerId, appName, operation
   }, [isOpen]);
 
   const isDone = status === STATUS.DONE || status === STATUS.ERROR;
-  // Escape must not dismiss a run the user cannot interrupt: the close button
-  // stays disabled until the stream ends, and neither key nor click may get
-  // around that.
-  useDialogSemantics(dialogRef, { isOpen, onClose, escapeEnabled: isDone });
-
-  if (!isOpen) return null;
 
   return (
-    <div
-      ref={dialogRef}
-      className={styles.overlay}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Run ${operationName || "operation"}`}
-      tabIndex={-1}
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={operationName || "Operation"}
+      // A run cannot be interrupted, so it cannot be dismissed either.
+      isBusy={!isDone}
     >
-      <div className={styles.modal}>
-        <div className={styles.header}>
-          <div className={styles.headerLeft}>
-            <span className={styles.badge}>Operation</span>
-            <span className={styles.opName}>{operationName}</span>
-          </div>
-          <button
-            className={styles.closeBtn}
-            onClick={onClose}
-            disabled={!isDone}
-            title={isDone ? "Close" : "Operation in progress…"}
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <div
-          className={`${styles.statusBar} ${
-            status === STATUS.RUNNING
-              ? styles.statusRunning
-              : status === STATUS.DONE
-                ? styles.statusDone
-                : status === STATUS.ERROR
-                  ? styles.statusError
-                  : ""
-          }`}
-        >
-          {status === STATUS.RUNNING && (
-            <>
-              <span className={styles.spinner} /> Running…
-            </>
-          )}
-          {status === STATUS.DONE && (
-            <>
-              <CheckCircle size={15} /> Completed (exit 0)
-            </>
-          )}
-          {status === STATUS.ERROR && (
-            <>
-              <AlertCircle size={15} /> {errorMsg || `Failed (exit ${exitCode ?? 1})`}
-            </>
-          )}
-        </div>
-
-        <div className={styles.output} ref={outputRef}>
-          {lines.length === 0 && status === STATUS.RUNNING && (
-            <span className={styles.waiting}>Connecting to runner…</span>
-          )}
-          {lines.map((line, i) => (
-            <div key={i} className={styles.line}>
-              {line}
-            </div>
-          ))}
-        </div>
-
-        <div className={styles.footer}>
-          <button className={styles.closeFooterBtn} onClick={onClose} disabled={!isDone}>
-            {isDone ? "Close" : "Running…"}
-          </button>
-        </div>
+      <div
+        className={`${styles.statusBar} ${
+          status === STATUS.RUNNING
+            ? styles.statusRunning
+            : status === STATUS.DONE
+              ? styles.statusDone
+              : status === STATUS.ERROR
+                ? styles.statusError
+                : ""
+        }`}
+      >
+        {status === STATUS.RUNNING && (
+          <>
+            <span className={styles.spinner} /> Running…
+          </>
+        )}
+        {status === STATUS.DONE && (
+          <>
+            <CheckCircle size={15} /> Finished
+          </>
+        )}
+        {status === STATUS.ERROR && (
+          <>
+            <AlertCircle size={15} /> {errorMsg || `Failed (exit ${exitCode ?? 1})`}
+          </>
+        )}
       </div>
-    </div>
+
+      <div className={styles.output} ref={outputRef}>
+        {lines.length === 0 && status === STATUS.RUNNING && (
+          <span className={styles.waiting}>Connecting to the source…</span>
+        )}
+        {lines.map((line, i) => (
+          <div key={i} className={styles.line}>
+            {line}
+          </div>
+        ))}
+      </div>
+
+      <ModalActions cancelLabel={isDone ? "Close" : "Running…"} />
+    </Modal>
   );
 }

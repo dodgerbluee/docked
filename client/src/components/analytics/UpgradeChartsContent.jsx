@@ -166,7 +166,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
       <div className={styles.content}>
         <div className={styles.emptyMessage}>
           <BarChart3 size={64} className={styles.emptyIcon} aria-hidden="true" />
-          <h3>No data yet</h3>
+          <h2>No data yet</h2>
           <p>Upgrade containers or tracked repos to see analytics here.</p>
         </div>
       </div>
@@ -235,7 +235,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
       {activeViewTab === ANALYTICS_VIEW_TABS.OVERVIEW && (
         <div className={styles.chartsGrid}>
           <div className={styles.chartCard}>
-            <h3 className={styles.chartTitle}>Upgrades over time</h3>
+            <h2 className={styles.chartTitle}>Upgrades over time</h2>
             <ResponsiveContainer width="100%" height={300}>
               <AreaChart data={overviewChartData.upgradesOverTime}>
                 <defs>
@@ -275,7 +275,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
             </ResponsiveContainer>
           </div>
           <div className={styles.chartCard}>
-            <h3 className={styles.chartTitle}>Weekly activity trend</h3>
+            <h2 className={styles.chartTitle}>Weekly activity trend</h2>
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={overviewChartData.weeklyComparison}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
@@ -289,7 +289,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
             </ResponsiveContainer>
           </div>
           <div className={styles.chartCard}>
-            <h3 className={styles.chartTitle}>Success rate trend</h3>
+            <h2 className={styles.chartTitle}>Success rate trend</h2>
             <ResponsiveContainer width="100%" height={300}>
               <LineChart data={overviewChartData.successRateOverTime}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
@@ -310,7 +310,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
           </div>
           {overviewChartData.upgradesByInstance.length > 1 && (
             <div className={styles.chartCard}>
-              <h3 className={styles.chartTitle}>Upgrades by Source Instance</h3>
+              <h2 className={styles.chartTitle}>Upgrades by Source Instance</h2>
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={overviewChartData.upgradesByInstance}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
@@ -335,7 +335,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
       {activeViewTab === ANALYTICS_VIEW_TABS.INSIGHTS && (
         <div className={styles.chartsGrid}>
           <div className={styles.funFactsCard}>
-            <h3 className={styles.chartTitle}>Insights &amp; records</h3>
+            <h2 className={styles.chartTitle}>Insights &amp; records</h2>
             <div className={styles.funFacts}>
               <div className={styles.funFact}>
                 <span className={styles.funFactLabel}>Most upgraded:</span>
@@ -385,7 +385,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
           {hasContainerData ? (
             <>
               <div className={styles.chartCard}>
-                <h3 className={styles.chartTitle}>Top 10 most upgraded containers</h3>
+                <h2 className={styles.chartTitle}>Top 10 most upgraded containers</h2>
                 <ResponsiveContainer width="100%" height={280}>
                   <BarChart data={chartData.topContainers} layout="vertical">
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
@@ -402,7 +402,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 </ResponsiveContainer>
               </div>
               <div className={styles.chartCard}>
-                <h3 className={styles.chartTitle}>Success rate by container (top 10)</h3>
+                <h2 className={styles.chartTitle}>Success rate by container (top 10)</h2>
                 <ResponsiveContainer width="100%" height={280}>
                   <BarChart data={chartData.successRateByContainer}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
@@ -424,7 +424,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
             <div className={styles.chartCardWide}>
               <div className={styles.emptyMessage}>
                 <BarChart3 size={64} className={styles.emptyIcon} aria-hidden="true" />
-                <h3>No container data</h3>
+                <h2>No container data</h2>
                 <p>Include container upgrades in the sidebar to see charts here.</p>
               </div>
             </div>
@@ -437,7 +437,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
           {hasTrackedAppData ? (
             <>
               <div className={styles.chartCard}>
-                <h3 className={styles.chartTitle}>Top 10 most upgraded tracked repos</h3>
+                <h2 className={styles.chartTitle}>Top 10 most upgraded tracked repos</h2>
                 <ResponsiveContainer width="100%" height={280}>
                   <BarChart data={trackedAppChartData.topContainers} layout="vertical">
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
@@ -454,7 +454,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 </ResponsiveContainer>
               </div>
               <div className={styles.chartCard}>
-                <h3 className={styles.chartTitle}>Success rate by tracked repo (top 10)</h3>
+                <h2 className={styles.chartTitle}>Success rate by tracked repo (top 10)</h2>
                 <ResponsiveContainer width="100%" height={280}>
                   <BarChart data={trackedAppChartData.successRateByContainer}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
@@ -472,7 +472,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 </ResponsiveContainer>
               </div>
               <div className={styles.chartCard}>
-                <h3 className={styles.chartTitle}>Tracked repo upgrades over time</h3>
+                <h2 className={styles.chartTitle}>Tracked repo upgrades over time</h2>
                 <ResponsiveContainer width="100%" height={300}>
                   <AreaChart data={trackedAppChartData.upgradesOverTime}>
                     <defs>
@@ -512,7 +512,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 </ResponsiveContainer>
               </div>
               <div className={styles.chartCard}>
-                <h3 className={styles.chartTitle}>Weekly activity trend</h3>
+                <h2 className={styles.chartTitle}>Weekly activity trend</h2>
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={trackedAppChartData.weeklyComparison}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
@@ -530,7 +530,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
             <div className={styles.chartCardWide}>
               <div className={styles.emptyMessage}>
                 <Package size={64} className={styles.emptyIcon} aria-hidden="true" />
-                <h3>No tracked repo data</h3>
+                <h2>No tracked repo data</h2>
                 <p>Include tracked repo upgrades in the sidebar to see charts here.</p>
               </div>
             </div>
@@ -548,7 +548,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
           {hasAppsData ? (
             <>
               <div className={styles.chartCard}>
-                <h3 className={styles.chartTitle}>App update status</h3>
+                <h2 className={styles.chartTitle}>App update status</h2>
                 <ResponsiveContainer width="100%" height={280}>
                   <PieChart>
                     <Pie
@@ -570,7 +570,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
               </div>
               {appsChartData.appsByRunner.length > 0 && (
                 <div className={styles.chartCard}>
-                  <h3 className={styles.chartTitle}>Apps by runner</h3>
+                  <h2 className={styles.chartTitle}>Apps by runner</h2>
                   <ResponsiveContainer width="100%" height={280}>
                     <BarChart data={appsChartData.appsByRunner}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
@@ -590,7 +590,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 </div>
               )}
               <div className={styles.chartCard}>
-                <h3 className={styles.chartTitle}>Operation results</h3>
+                <h2 className={styles.chartTitle}>Operation results</h2>
                 <ResponsiveContainer width="100%" height={280}>
                   <PieChart>
                     <Pie
@@ -623,7 +623,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
               </div>
               {appsChartData.opsOverTime.length > 1 && (
                 <div className={styles.chartCard}>
-                  <h3 className={styles.chartTitle}>Operations over time</h3>
+                  <h2 className={styles.chartTitle}>Operations over time</h2>
                   <ResponsiveContainer width="100%" height={300}>
                     <AreaChart data={appsChartData.opsOverTime}>
                       <defs>
@@ -665,7 +665,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
               )}
               {appsChartData.topOps.length > 0 && (
                 <div className={styles.chartCard}>
-                  <h3 className={styles.chartTitle}>Most run operations</h3>
+                  <h2 className={styles.chartTitle}>Most run operations</h2>
                   <ResponsiveContainer width="100%" height={280}>
                     <BarChart data={appsChartData.topOps} layout="vertical">
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
@@ -675,7 +675,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                         dataKey="name"
                         width={150}
                         stroke="rgba(255,255,255,0.5)"
-                        tick={{ fontSize: 12 }}
+                        tick={{ fontSize: 13 }}
                       />
                       <Tooltip content={<CustomTooltip />} />
                       <Bar dataKey="count" fill={COLORS.cyan} name="Runs">
@@ -691,7 +691,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 </div>
               )}
               <div className={styles.chartCard}>
-                <h3 className={styles.chartTitle}>System updates</h3>
+                <h2 className={styles.chartTitle}>System updates</h2>
                 <ResponsiveContainer width="100%" height={280}>
                   <PieChart>
                     <Pie
@@ -716,7 +716,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
             <div className={styles.chartCardWide}>
               <div className={styles.emptyMessage}>
                 <Cpu size={64} className={styles.emptyIcon} aria-hidden="true" />
-                <h3>No apps data</h3>
+                <h2>No apps data</h2>
                 <p>Configure runners with apps in their dockhand config to see analytics here.</p>
               </div>
             </div>
@@ -729,7 +729,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
           {hasContainerData ? (
             <>
               <div className={styles.chartCard}>
-                <h3 className={styles.chartTitle}>Average upgrade duration over time</h3>
+                <h2 className={styles.chartTitle}>Average upgrade duration over time</h2>
                 <ResponsiveContainer width="100%" height={300}>
                   <LineChart data={chartData.avgDurationOverTime}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
@@ -749,7 +749,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 </ResponsiveContainer>
               </div>
               <div className={styles.chartCard}>
-                <h3 className={styles.chartTitle}>Upgrade duration distribution</h3>
+                <h2 className={styles.chartTitle}>Upgrade duration distribution</h2>
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={chartData.durationDistribution}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
@@ -765,7 +765,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
             <div className={styles.chartCardWide}>
               <div className={styles.emptyMessage}>
                 <Zap size={64} className={styles.emptyIcon} aria-hidden="true" />
-                <h3>No container data</h3>
+                <h2>No container data</h2>
                 <p>Performance charts use container upgrade history.</p>
               </div>
             </div>
@@ -778,7 +778,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
           {hasContainerData ? (
             <>
               <div className={styles.chartCard}>
-                <h3 className={styles.chartTitle}>Upgrades by day of week</h3>
+                <h2 className={styles.chartTitle}>Upgrades by day of week</h2>
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={chartData.upgradesByDayOfWeek}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
@@ -790,7 +790,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 </ResponsiveContainer>
               </div>
               <div className={styles.chartCard}>
-                <h3 className={styles.chartTitle}>Upgrades by hour of day</h3>
+                <h2 className={styles.chartTitle}>Upgrades by hour of day</h2>
                 <ResponsiveContainer width="100%" height={300}>
                   <LineChart data={chartData.upgradesByHour}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
@@ -809,7 +809,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 </ResponsiveContainer>
               </div>
               <div className={styles.chartCardWide}>
-                <h3 className={styles.chartTitle}>Activity heatmap (day × hour)</h3>
+                <h2 className={styles.chartTitle}>Activity heatmap (day × hour)</h2>
                 <div className={styles.heatmap}>
                   <div className={styles.heatmapGrid}>
                     {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
@@ -854,7 +854,7 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
             <div className={styles.chartCardWide}>
               <div className={styles.emptyMessage}>
                 <BarChart3 size={64} className={styles.emptyIcon} aria-hidden="true" />
-                <h3>No container data</h3>
+                <h2>No container data</h2>
                 <p>Pattern charts use container upgrade history.</p>
               </div>
             </div>

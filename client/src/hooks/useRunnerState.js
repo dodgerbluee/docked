@@ -1,6 +1,6 @@
 /**
  * useRunnerState Hook
- * Extracted from RunnerTab — manages runner data, health status, and CRUD operations.
+ * Manages runner data, health status, and CRUD operations.
  */
 
 import { useState, useCallback, useRef, useEffect } from "react";
@@ -120,14 +120,14 @@ export function useRunnerState() {
   }, [fetchRunners, pingRunnerHealth]);
 
   const handleEdit = useCallback(
-    async ({ name, url, enabled }) => {
+    async (input) => {
       if (!editRunner) return { success: false, error: "No runner selected" };
       setSaving(true);
       try {
         const result = await graphqlClient
           .mutation(UPDATE_RUNNER_MUTATION, {
             id: editRunner.id,
-            input: { name, url, enabled },
+            input,
           })
           .toPromise();
         // urql reports GraphQL/network failures as result.error instead of

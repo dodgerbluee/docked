@@ -42,13 +42,13 @@
   color: var(--text-primary) !important;
 }
 
-body.dark-mode .configureButton {
+:global(body.dark-mode) .configureButton {
   background: transparent !important;
   color: var(--text-primary) !important;
   border-color: var(--border-color) !important;
 }
 
-body.dark-mode .configureButton:hover:not(:disabled) {
+:global(body.dark-mode) .configureButton:hover:not(:disabled) {
   background: var(--bg-secondary) !important;
   border-color: var(--border-color) !important;
   color: var(--text-primary) !important;
@@ -66,13 +66,13 @@ body.dark-mode .configureButton:hover:not(:disabled) {
   color: var(--text-primary) !important;
 }
 
-body.dark-mode .dismissButton {
+:global(body.dark-mode) .dismissButton {
   background: transparent !important;
   color: var(--text-primary) !important;
   border-color: var(--border-color) !important;
 }
 
-body.dark-mode .dismissButton:hover:not(:disabled) {
+:global(body.dark-mode) .dismissButton:hover:not(:disabled) {
   background: var(--bg-secondary) !important;
   border-color: var(--border-color) !important;
   color: var(--text-primary) !important;

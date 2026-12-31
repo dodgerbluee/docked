@@ -34,9 +34,19 @@ import (
 // map (express.json leaves req.body = {}); a malformed body gets a generic
 // 400 envelope.
 func decodeJSONObject(w http.ResponseWriter, r *http.Request) (map[string]any, bool) {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	return decodeJSONUpTo(w, r, 1<<20)
+}
+
+// signInBodyBytes is plenty for a username and a password.
+const signInBodyBytes = 16 << 10
+
+func decodeJSONUpTo(w http.ResponseWriter, r *http.Request, limit int64) (map[string]any, bool) {
+	limited := http.MaxBytesReader(w, r.Body, limit)
 	body := map[string]any{}
-	if err := dec.Decode(&body); err != nil {
+	err := json.NewDecoder(limited).Decode(&body)
+	// The server only notices that a client left once the body is read to its end.
+	_, _ = io.Copy(io.Discard, limited)
+	if err != nil {
 		if errors.Is(err, io.EOF) {
 			return body, true
 		}
@@ -113,8 +123,14 @@ func internalFail(w http.ResponseWriter) {
 // Login handles POST /auth/login (Node's login).
 func Login(database *sql.DB, registry *oauth.Registry) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		body, ok := decodeJSONUpTo(w, r, signInBodyBytes)
+		if !ok {
+			return
+		}
+
 		// oauth_allow_local_login is a server-side door, not just a client
-		// form hint: refuse password login here too when SSO-only mode is on.
+		// form hint. Instance admins are exempt (see auth.SignIn).
+		passwordAllowed := true
 		if registry != nil {
 			registry.EnsureFresh(r.Context())
 			// Fail closed while the provider set is unknown: a storage failure
@@ -127,21 +143,11 @@ func Login(database *sql.DB, registry *oauth.Registry) http.HandlerFunc {
 				return
 			}
 			if registry.Enabled() {
-				allow := registry.AllowLocalLoginDefault()
+				passwordAllowed = registry.AllowLocalLoginDefault()
 				if v, err := db.GetSystemSetting(r.Context(), database, "oauth_allow_local_login"); err == nil && v != nil {
-					allow = *v != "false"
-				}
-				if !allow {
-					runnerFail(w, http.StatusForbidden,
-						"Local login is disabled. Please sign in with single sign-on.")
-					return
+					passwordAllowed = *v != "false"
 				}
 			}
-		}
-
-		body, ok := decodeJSONObject(w, r)
-		if !ok {
-			return
 		}
 
 		var missing []string
@@ -162,25 +168,20 @@ func Login(database *sql.DB, registry *oauth.Registry) http.HandlerFunc {
 		username := asString(body["username"])
 		password := asString(body["password"])
 
-		user, err := db.GetUserByUsername(r.Context(), database, username)
-		if err != nil {
+		user, err := auth.SignIn(r.Context(), database, username, password, passwordAllowed)
+		switch {
+		case errors.Is(err, auth.ErrBadCredentials):
+			runnerFail(w, http.StatusUnauthorized, err.Error())
+			return
+		case errors.Is(err, auth.ErrPasswordSignInOff):
+			runnerFail(w, http.StatusForbidden, err.Error())
+			return
+		case errors.Is(err, auth.ErrTooManyAttempts), errors.Is(err, auth.ErrBusy):
+			runnerFail(w, http.StatusTooManyRequests, err.Error())
+			return
+		case err != nil:
+			slog.Error("login failed", "error", err.Error())
 			internalFail(w)
-			return
-		}
-		if user == nil {
-			runnerFail(w, http.StatusUnauthorized, "Invalid username or password")
-			return
-		}
-
-		// OAuth-only accounts (no password set) get a helpful SSO message.
-		if !nullStrTruthy(user.PasswordHash) && nullStrTruthy(user.OAuthProvider) {
-			runnerFail(w, http.StatusUnauthorized,
-				"This account uses SSO. Please sign in with "+user.OAuthProvider.String+".")
-			return
-		}
-
-		if !auth.CheckPassword(user.PasswordHash.String, password) {
-			runnerFail(w, http.StatusUnauthorized, "Invalid username or password")
 			return
 		}
 
@@ -190,11 +191,7 @@ func Login(database *sql.DB, registry *oauth.Registry) http.HandlerFunc {
 			internalFail(w)
 			return
 		}
-
-		// Non-blocking: a last_login failure must not fail the login.
-		if err := db.UpdateLastLogin(r.Context(), database, username); err != nil {
-			slog.Warn("login: last_login update failed", "error", err.Error())
-		}
+		auth.RememberDevice(w, r, token)
 
 		runnerOK(w, http.StatusOK, map[string]any{
 			"token":         token,
@@ -252,10 +249,20 @@ func VerifyToken(database *sql.DB, secret string) http.HandlerFunc {
 			return
 		}
 
+		// A browser with a session from before this was recorded counts as known
+		// from now on.
+		auth.RenewCookieSession(w, r)
+		auth.RememberDevice(w, r, token)
+
+		var expiresAt any
+		if t, ok := auth.TokenExpiry(token); ok {
+			expiresAt = t.UTC()
+		}
 		runnerOK(w, http.StatusOK, map[string]any{
 			"username":      user.Username,
 			"role":          user.Role,
 			"instanceAdmin": user.InstanceAdmin == 1,
+			"expiresAt":     expiresAt,
 		})
 	}
 }
@@ -301,41 +308,108 @@ func Logout(database *sql.DB, secret string) http.HandlerFunc {
 // to an instance-admin user. Node verified signatures only, but the Go
 // stack enforces revocation + token versioning everywhere else; the import
 // endpoint creates users, so a stolen-but-revoked (or password-evicted)
-// admin token must not keep authorizing it.
-func resolveInstanceAdminCaller(ctx context.Context, database *sql.DB, secret string, r *http.Request) *db.UserRow {
+// admin token must not keep authorizing it. The context it returns carries the
+// token, so password checks count per session.
+func resolveInstanceAdminCaller(ctx context.Context, database *sql.DB, secret string, r *http.Request) (*db.UserRow, context.Context) {
 	header := r.Header.Get("Authorization")
 	var token string
 	if strings.HasPrefix(header, "Bearer ") {
 		token = header[len("Bearer "):]
 	}
 	if token == "" {
-		return nil
+		return nil, ctx
 	}
 	userID, tokenVersion, _, err := auth.ValidateTokenWithVersion(token, secret)
 	if err != nil {
-		return nil
+		return nil, ctx
 	}
 	if revoked, err := db.IsTokenRevoked(ctx, database, token); err != nil || revoked {
-		return nil
+		return nil, ctx
 	}
 	user, err := db.GetUserByID(ctx, database, userID)
 	if err != nil || user == nil {
-		return nil
+		return nil, ctx
 	}
 	if user.InstanceAdmin != 1 || tokenVersion != user.TokenVersion {
-		return nil
+		return nil, ctx
 	}
-	return user
+	return user, auth.ContextWithRawToken(ctx, token)
 }
+
+// confirmedAdmin checks the acting admin's own password and answers when it is
+// refused. Never with 401, which would tell the web app that the session ended.
+func confirmedAdmin(w http.ResponseWriter, ctx context.Context, admin *db.UserRow, password string) bool {
+	err := auth.ConfirmAdmin(ctx, admin, password)
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, auth.ErrPasswordNeeded):
+		runnerFail(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, auth.ErrNoOwnPassword):
+		runnerFail(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, auth.ErrTooManyAttempts):
+		runnerFail(w, http.StatusTooManyRequests, "Too many tries. Try again in a few minutes.")
+	case errors.Is(err, auth.ErrBusy):
+		runnerFail(w, http.StatusTooManyRequests, err.Error())
+	default:
+		runnerFail(w, http.StatusForbidden, "The current password is incorrect.")
+	}
+	return false
+}
+
+const errImportNeedsAdmin = "Creating users requires an authenticated instance admin"
 
 // CreateUserWithConfig handles POST /auth/create-user-with-config
 // (Node's createUserWithConfig): the public bootstrap/import endpoint that
 // creates one user plus their configuration in a single call.
 func CreateUserWithConfig(database *sql.DB, secret string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// Once there is an account, only an instance admin may add more. This
+		// comes first, so nobody else learns which names exist. Accounts
+		// without any instance admin among them are the exception: an instance
+		// admin can still be added with the code from the server log.
+		needsCode := false
+		caller, callerCtx := resolveInstanceAdminCaller(r.Context(), database, secret, r)
+		if caller == nil {
+			users, err := db.GetUserCount(r.Context(), database)
+			if err != nil {
+				internalFail(w)
+				return
+			}
+			if users > 0 {
+				exists, err := db.InstanceAdminExists(r.Context(), database)
+				if err != nil {
+					internalFail(w)
+					return
+				}
+				if exists {
+					runnerFail(w, http.StatusForbidden, errImportNeedsAdmin)
+					return
+				}
+				needsCode = true
+			}
+		}
+
 		body, ok := decodeJSONObject(w, r)
 		if !ok {
 			return
+		}
+		if needsCode {
+			user, _ := body["userData"].(map[string]any)
+			code := asString(body["verificationToken"])
+			matches := false
+			if jsTruthy(user["instanceAdmin"]) && code != "" {
+				var err error
+				matches, err = db.PendingTokenMatches(r.Context(), database, "instance_admin", asString(user["username"]), code)
+				if err != nil {
+					internalFail(w)
+					return
+				}
+			}
+			if !matches {
+				runnerFail(w, http.StatusForbidden, errImportNeedsAdmin)
+				return
+			}
 		}
 
 		userData, _ := body["userData"].(map[string]any)
@@ -354,8 +428,12 @@ func CreateUserWithConfig(database *sql.DB, secret string) http.HandlerFunc {
 			runnerFail(w, http.StatusBadRequest, `Username "`+username+`" must be at least 3 characters long`)
 			return
 		}
-		if jsLen(password) < 8 {
-			runnerFail(w, http.StatusBadRequest, `Password for "`+username+`" must be at least 8 characters long`)
+		if auth.UsernameTooLong(username) {
+			runnerFail(w, http.StatusBadRequest, fmt.Sprintf("Usernames must be at most %d characters long", auth.MaxUsernameLength))
+			return
+		}
+		if jsLen(password) < auth.MinPasswordLength {
+			runnerFail(w, http.StatusBadRequest, fmt.Sprintf(`Password for "%s" must be at least %d characters long`, username, auth.MinPasswordLength))
 			return
 		}
 		if strings.TrimSpace(email) != "" && !isValidEmail(strings.TrimSpace(email)) {
@@ -363,35 +441,20 @@ func CreateUserWithConfig(database *sql.DB, secret string) http.HandlerFunc {
 			return
 		}
 
-		existing, err := db.GetUserByUsername(r.Context(), database, username)
+		taken, err := db.UsernameTaken(r.Context(), database, username, 0)
 		if err != nil {
 			internalFail(w)
 			return
 		}
-		if existing != nil {
+		exists := func() {
 			runnerOK(w, http.StatusOK, map[string]any{
 				"skipped": true,
 				"message": `User "` + username + `" already exists`,
 			})
-			return
 		}
-
-		// Account-creation gate: once an instance admin exists, member
-		// creation requires an authenticated instance-admin caller; while
-		// none exists the bootstrap window is open.
-		if !instanceAdmin {
-			caller := resolveInstanceAdminCaller(r.Context(), database, secret, r)
-			if caller == nil {
-				exists, err := db.InstanceAdminExists(r.Context(), database)
-				if err != nil {
-					internalFail(w)
-					return
-				}
-				if exists {
-					runnerFail(w, http.StatusForbidden, "Creating users requires an authenticated instance admin")
-					return
-				}
-			}
+		if taken {
+			exists()
+			return
 		}
 
 		// Privilege-grant gate: instance-admin creation is only honored with
@@ -417,7 +480,17 @@ func CreateUserWithConfig(database *sql.DB, secret string) http.HandlerFunc {
 			}
 		}
 
+		// Also with a code: admins can read it in the server log, so a stolen
+		// session could too. Without a caller this is the first-time setup.
+		if caller != nil && !confirmedAdmin(w, callerCtx, caller, asString(body["currentPassword"])) {
+			return
+		}
+
 		hash, err := auth.HashPassword(password)
+		if errors.Is(err, auth.ErrBusy) {
+			runnerFail(w, http.StatusTooManyRequests, err.Error())
+			return
+		}
 		if err != nil {
 			slog.Error("create-user-with-config: password hash failed", "error", err.Error())
 			internalFail(w)
@@ -435,7 +508,10 @@ func CreateUserWithConfig(database *sql.DB, secret string) http.HandlerFunc {
 		if instanceAdmin {
 			ia = 1
 		}
-		if _, err := db.CreateUserFull(r.Context(), database, username, hash, emailArg, roleArg, ia); err != nil {
+		if _, err := db.CreateUserFull(r.Context(), database, username, hash, emailArg, roleArg, ia); errors.Is(err, db.ErrUsernameTaken) {
+			exists() // another request was faster
+			return
+		} else if err != nil {
 			slog.Error("create-user-with-config: user insert failed", "error", err.Error())
 			internalFail(w)
 			return

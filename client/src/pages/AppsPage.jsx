@@ -1,7 +1,7 @@
 /**
  * AppsPage
  * Runner-centric applications page. Shows dockhand apps (each with multiple
- * named operations as inline buttons). Features a "All Apps" / "Updates" sub-tab,
+ * named operations as inline buttons). Features a "All apps" / "Updates" sub-tab,
  * a nav badge callback, and a sidebar for view/filter control.
  */
 
@@ -28,7 +28,7 @@ import SearchInput from "../components/ui/SearchInput";
 import OperationTasksModal from "../components/ui/OperationTasksModal";
 import OperationTasksDock from "../components/ui/OperationTasksDock";
 import { useOperationTasks } from "../hooks/useOperationTasks";
-import { useDialogSemantics } from "../hooks/useDialogSemantics";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
 import { STATUS } from "../utils/operationLog";
 import BulkAppGrid from "../components/apps/BulkAppGrid";
 import AppCard from "../components/apps/AppCard";
@@ -83,7 +83,7 @@ const RunnerUpdateCard = memo(function RunnerUpdateCard({ runner, onUpdate, upda
         title={`Update dockhand on ${runner.name} to ${runner.latest_version}`}
       >
         {updating ? <Loader size={12} className={styles.spinIcon} /> : <ArrowUpCircle size={12} />}
-        {updating ? "Updating..." : "Update"}
+        {updating ? "Updating…" : "Update"}
       </button>
     </div>
   );
@@ -118,12 +118,11 @@ const RunnerSectionHeader = memo(function RunnerSectionHeader({
       role="button"
       tabIndex={0}
       aria-expanded={!isCollapsed}
-      aria-label={`${runner.name} — ${isCollapsed ? "Expand" : "Collapse"}`}
     >
       <div className={styles.stackHeaderLeft}>
-        <button className={styles.stackToggle} aria-hidden="true" tabIndex={-1}>
+        <span className={styles.stackToggle} aria-hidden="true">
           {isCollapsed ? "▶" : "▼"}
-        </button>
+        </span>
         <h3 className={styles.stackName}>{runner.name}</h3>
         <span className={styles.runnerUrl}>{runner.url}</span>
         {runner.version && (
@@ -188,7 +187,7 @@ const AppsHeader = memo(function AppsHeader({
             <SearchInput
               value={searchQuery}
               onChange={onSearchChange}
-              placeholder="Search apps..."
+              placeholder="Search apps…"
               className={styles.searchInput}
             />
           </div>
@@ -201,12 +200,12 @@ const AppsHeader = memo(function AppsHeader({
               <Button
                 onClick={onRefresh}
                 disabled={refreshing}
-                title={refreshing ? "Refreshing..." : "Refresh apps"}
+                title={refreshing ? "Refreshing…" : "Refresh apps"}
                 variant="outline"
                 icon={RefreshCw}
                 size="sm"
               >
-                {refreshing ? "Refreshing..." : "Refresh"}
+                {refreshing ? "Refreshing…" : "Refresh"}
               </Button>
             </div>
           </div>
@@ -242,7 +241,7 @@ const AppsHeader = memo(function AppsHeader({
             <Button
               onClick={onRefresh}
               disabled={refreshing}
-              title={refreshing ? "Refreshing..." : "Refresh"}
+              title={refreshing ? "Refreshing…" : "Refresh"}
               aria-label="Refresh apps"
               variant="outline"
               icon={RefreshCw}
@@ -260,7 +259,7 @@ const AppsHeader = memo(function AppsHeader({
           <SearchInput
             value={searchQuery}
             onChange={onSearchChange}
-            placeholder="Search apps..."
+            placeholder="Search apps…"
             className={styles.mobileSearchInput}
             autoFocus
           />
@@ -295,92 +294,64 @@ function formatAge(ts) {
 const ConfirmRunModal = memo(function ConfirmRunModal({ pending, onConfirm, onCancel }) {
   const { runner, app, op } = pending;
   const lastRun = op.lastRun;
-  const dialogRef = useRef(null);
-
-  // Mounted only while a run is pending, so this owns Escape and the Tab trap
-  // until it is answered.
-  useDialogSemantics(dialogRef, { isOpen: true, onClose: onCancel });
+  const name = op.label || op.name;
 
   return (
-    <div
-      ref={dialogRef}
-      className={styles.confirmOverlay}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="confirm-run-title"
-      tabIndex={-1}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onCancel();
-      }}
+    <ConfirmDialog
+      isOpen
+      onClose={onCancel}
+      onConfirm={onConfirm}
+      closeOnConfirm={false}
+      title={`Run ${name} on ${app.name}?`}
+      message={`It starts right away on ${runner.name}.`}
+      confirmText={`Run ${name}`}
+      variant="primary"
     >
-      <div className={styles.confirmModal}>
-        <div className={styles.confirmHeader}>
-          <span id="confirm-run-title" className={styles.confirmTitle}>
-            Run Operation?
-          </span>
-          <button className={styles.confirmCloseBtn} onClick={onCancel} aria-label="Cancel">
-            <X size={18} />
-          </button>
+      {app.description && <p className={styles.confirmAppDesc}>{app.description}</p>}
+
+      <div className={styles.confirmMeta}>
+        <div className={styles.confirmMetaRow}>
+          <span className={styles.confirmMetaLabel}>Operation</span>
+          <span className={styles.confirmMetaValue}>{op.label || op.name}</span>
         </div>
-
-        <div className={styles.confirmBody}>
-          <div className={styles.confirmAppName}>{app.name}</div>
-          {app.description && <p className={styles.confirmAppDesc}>{app.description}</p>}
-
-          <div className={styles.confirmMeta}>
-            <div className={styles.confirmMetaRow}>
-              <span className={styles.confirmMetaLabel}>Operation</span>
-              <span className={styles.confirmMetaValue}>{op.label || op.name}</span>
-            </div>
-            <div className={styles.confirmMetaRow}>
-              <span className={styles.confirmMetaLabel}>Runner</span>
-              <span className={styles.confirmMetaValue}>{runner.name}</span>
-            </div>
-            {lastRun && (
-              <div className={styles.confirmMetaRow}>
-                <span className={styles.confirmMetaLabel}>Last run</span>
-                <span
-                  className={`${styles.confirmMetaValue} ${
-                    lastRun.exitCode === 0 ? styles.confirmLastRunOk : styles.confirmLastRunFail
-                  }`}
-                >
-                  {formatAge(lastRun.startedAt)} · exit {lastRun.exitCode}
-                </span>
-              </div>
-            )}
+        <div className={styles.confirmMetaRow}>
+          <span className={styles.confirmMetaLabel}>Source</span>
+          <span className={styles.confirmMetaValue}>{runner.name}</span>
+        </div>
+        {lastRun && (
+          <div className={styles.confirmMetaRow}>
+            <span className={styles.confirmMetaLabel}>Last run</span>
+            <span
+              className={`${styles.confirmMetaValue} ${
+                lastRun.exitCode === 0 ? styles.confirmLastRunOk : styles.confirmLastRunFail
+              }`}
+            >
+              {formatAge(lastRun.startedAt)} · exit {lastRun.exitCode}
+            </span>
           </div>
-
-          {op.command ? (
-            <div className={styles.confirmCommand}>
-              <span className={styles.confirmCommandLabel}>
-                Command{op.command.includes("\n") ? "s" : ""}
-              </span>
-              <pre className={styles.confirmCommandBlock}>{op.command}</pre>
-            </div>
-          ) : (
-            <p className={styles.confirmCommandMissing}>
-              Command not available. Update the runner to view the commands this operation runs.
-            </p>
-          )}
-
-          {op.persistent && (
-            <p className={styles.confirmPersistentNote}>
-              This operation runs detached on the runner. It keeps going even if this page or docked
-              restarts mid-run, and its real result is reconciled once the connection returns.
-            </p>
-          )}
-        </div>
-
-        <div className={styles.confirmFooter}>
-          <button className={styles.confirmCancelBtn} onClick={onCancel}>
-            Cancel
-          </button>
-          <button className={styles.confirmRunBtn} onClick={onConfirm} autoFocus>
-            Run {op.label || op.name}
-          </button>
-        </div>
+        )}
       </div>
-    </div>
+
+      {op.command ? (
+        <div className={styles.confirmCommand}>
+          <span className={styles.confirmCommandLabel}>
+            Command{op.command.includes("\n") ? "s" : ""}
+          </span>
+          <pre className={styles.confirmCommandBlock}>{op.command}</pre>
+        </div>
+      ) : (
+        <p className={styles.confirmCommandMissing}>
+          The command is not known. Update dockhand on this source to see it.
+        </p>
+      )}
+
+      {op.persistent && (
+        <p className={styles.confirmPersistentNote}>
+          It runs on the source by itself, and keeps going if this page is closed or Docked
+          restarts.
+        </p>
+      )}
+    </ConfirmDialog>
   );
 });
 

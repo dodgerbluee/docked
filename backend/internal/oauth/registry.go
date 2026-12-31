@@ -222,6 +222,46 @@ func splitScopes(raw string) []string {
 	return out
 }
 
+// Invalidate makes the next EnsureFresh read the providers again, so an admin's
+// change counts at once.
+func (r *Registry) Invalidate() {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.lastLoaded = time.Time{}
+}
+
+// PrepareLinks records the issuer of the provider set in the environment for
+// the accounts connected to it. previous is its earlier address, when it moved.
+func PrepareLinks(ctx context.Context, database *sql.DB, cfg config.OAuthConfig) error {
+	if !cfg.Enabled || !validAbsoluteURL(cfg.IssuerURL) {
+		return nil
+	}
+	if saved, err := db.GetOAuthProviderByName(ctx, database, cfg.Provider); err != nil || saved != nil {
+		return err // the saved provider is the one in use
+	}
+	if err := db.SetMissingIssuers(ctx, database, cfg.Provider, cfg.IssuerURL); err != nil {
+		return err
+	}
+	if cfg.PreviousIssuerURL != "" {
+		n, err := db.MoveIssuer(ctx, database, cfg.Provider, cfg.PreviousIssuerURL, cfg.IssuerURL)
+		if err != nil {
+			return err
+		}
+		if n > 0 {
+			slog.Info("moved connected accounts to the new issuer address", "count", n)
+		}
+	}
+	others, err := db.CountOtherIssuers(ctx, database, cfg.Provider, cfg.IssuerURL)
+	if err == nil && others > 0 {
+		slog.Warn("OAUTH_ISSUER_URL has changed, so some accounts cannot use single sign-on; if it is the same provider "+
+			"at a new address, set OAUTH_PREVIOUS_ISSUER_URL to the old address and restart", "accounts", others)
+	}
+	return err
+}
+
 // GetProvider returns a registered provider or nil.
 func (r *Registry) GetProvider(name string) *Provider {
 	r.mu.Lock()

@@ -1,7 +1,6 @@
 /**
- * Toast notification utility
- * Simple toast system using browser notifications or console fallback
- * In production, consider using a library like react-toastify or sonner
+ * Toasts: short messages that a thing worked or did not. They leave after six
+ * seconds. A success waits for the screen reader to finish; an error does not.
  */
 
 let toastContainer = null;
@@ -26,10 +25,10 @@ export function initToastContainer() {
  * Show a toast notification
  * @param {string} message - Toast message
  * @param {string} type - Toast type (info, success, error, warning)
- * @param {number} duration - Duration in milliseconds (default: 3000)
+ * @param {number} duration - Duration in milliseconds (default: 6000)
  * @param {Function} onClick - Optional click handler
  */
-export function showToast(message, type = "info", duration = 3000, onClick = null) {
+export function showToast(message, type = "info", duration = 6000, onClick = null) {
   if (typeof document === "undefined") {
     console.log(`[${type.toUpperCase()}] ${message}`);
     return;
@@ -39,7 +38,7 @@ export function showToast(message, type = "info", duration = 3000, onClick = nul
 
   const toast = document.createElement("div");
   toast.className = `toast toast-${type}`;
-  toast.setAttribute("role", "alert");
+  if (type === "error") toast.setAttribute("role", "alert");
   toast.textContent = message;
 
   if (onClick) {
@@ -54,8 +53,10 @@ export function showToast(message, type = "info", duration = 3000, onClick = nul
     style.textContent = `
       #toast-container {
         position: fixed;
-        top: 110px;
-        right: 20px;
+        right: 16px;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        left: 16px;
+        align-items: flex-end;
         z-index: var(--z-toast, 5000);
         display: flex;
         flex-direction: column;
@@ -69,9 +70,9 @@ export function showToast(message, type = "info", duration = 3000, onClick = nul
         padding: 12px 16px;
         box-shadow: 0 4px 12px var(--shadow);
         color: var(--text-primary);
-        font-size: 0.9rem;
-        min-width: 250px;
-        max-width: 400px;
+        font-size: 0.9375rem;
+        max-width: min(400px, 100%);
+        overflow-wrap: anywhere;
         pointer-events: auto;
         animation: toastSlideIn 0.3s ease-out;
       }
@@ -86,6 +87,9 @@ export function showToast(message, type = "info", duration = 3000, onClick = nul
       }
       .toast-info {
         border-left: 4px solid var(--dodger-blue);
+      }
+      @media (max-width: 768px) {
+        #toast-container { bottom: calc(72px + env(safe-area-inset-bottom)); }
       }
       @keyframes toastSlideIn {
         from {

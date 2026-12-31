@@ -57,7 +57,7 @@ const HistoryTab = React.memo(function HistoryTab({ onTriggerBatch, onTriggerTra
     });
   };
 
-  // Count enabled jobs for Batch Jobs
+  // Count enabled jobs for Next runs
   const enabledJobsCount = [
     batchConfigs[BATCH_JOB_TYPES.DOCKER_HUB_PULL]?.enabled,
     batchConfigs[BATCH_JOB_TYPES.TRACKED_APPS_CHECK]?.enabled,
@@ -94,7 +94,7 @@ const HistoryTab = React.memo(function HistoryTab({ onTriggerBatch, onTriggerTra
         </Alert>
       )}
 
-      {/* Batch Jobs */}
+      {/* Next runs */}
       <div className={styles.section}>
         <div
           className={styles.stackHeader}
@@ -116,21 +116,13 @@ const HistoryTab = React.memo(function HistoryTab({ onTriggerBatch, onTriggerTra
           role="button"
           tabIndex={0}
           aria-expanded={!collapsedSections.has("next-scheduled-runs")}
-          aria-label={`Batch Jobs - ${collapsedSections.has("next-scheduled-runs") ? "Expand" : "Collapse"}`}
         >
           <div className={styles.stackHeaderLeft}>
-            <button
-              className={styles.stackToggle}
-              aria-label={
-                collapsedSections.has("next-scheduled-runs") ? "Expand section" : "Collapse section"
-              }
-              aria-hidden="true"
-              tabIndex={-1}
-            >
+            <span className={styles.stackToggle} aria-hidden="true">
               {collapsedSections.has("next-scheduled-runs") ? "▶" : "▼"}
-            </button>
+            </span>
             <Clock size={18} className={styles.stackIcon} />
-            <h3 className={styles.stackName}>Batch Jobs</h3>
+            <h3 className={styles.stackName}>Next runs</h3>
           </div>
           {hasEnabledJobs && (
             <span className={styles.stackCount}>
@@ -201,7 +193,7 @@ const HistoryTab = React.memo(function HistoryTab({ onTriggerBatch, onTriggerTra
               </Alert>
             ) : (
               <EmptyState
-                message="No batch jobs are currently scheduled. Enable batch processing in Settings to schedule automatic runs."
+                message="No schedule is on. Turn one on above."
                 icon={Clock}
                 className={styles.emptyState}
               />
@@ -210,7 +202,7 @@ const HistoryTab = React.memo(function HistoryTab({ onTriggerBatch, onTriggerTra
         )}
       </div>
 
-      {/* Unified Run History and Logs */}
+      {/* Unified Run history and Logs */}
       <div className={styles.section}>
         <div
           className={styles.stackHeader}
@@ -231,21 +223,13 @@ const HistoryTab = React.memo(function HistoryTab({ onTriggerBatch, onTriggerTra
           role="button"
           tabIndex={0}
           aria-expanded={!collapsedSections.has("run-history")}
-          aria-label={`Run History - ${collapsedSections.has("run-history") ? "Expand" : "Collapse"}`}
         >
           <div className={styles.stackHeaderLeft}>
-            <button
-              className={styles.stackToggle}
-              aria-label={
-                collapsedSections.has("run-history") ? "Expand section" : "Collapse section"
-              }
-              aria-hidden="true"
-              tabIndex={-1}
-            >
+            <span className={styles.stackToggle} aria-hidden="true">
               {collapsedSections.has("run-history") ? "▶" : "▼"}
-            </button>
+            </span>
             <HistoryIcon size={18} className={styles.stackIcon} />
-            <h3 className={styles.stackName}>Run History</h3>
+            <h3 className={styles.stackName}>Run history</h3>
           </div>
           <span className={styles.stackCount}>
             {recentRuns.length} run{recentRuns.length !== 1 ? "s" : ""}
@@ -258,7 +242,7 @@ const HistoryTab = React.memo(function HistoryTab({ onTriggerBatch, onTriggerTra
               <LogViewer selectedRun={selectedRun} />
             </div>
 
-            {/* Run History Grid - Below logs, 4 cards per row */}
+            {/* Run history Grid - Below logs, 4 cards per row */}
             <div className={styles.runHistorySection}>
               <div className={styles.runHistoryHeader}>
                 <HistoryIcon size={18} className={styles.runHistoryIcon} />

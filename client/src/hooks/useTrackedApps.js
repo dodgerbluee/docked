@@ -105,7 +105,7 @@ export function useTrackedApps(isAuthenticated, authToken) {
       }
       const gen = getSessionGeneration();
       try {
-        // Only show loading state if explicitly requested (e.g., user clicks "Check for Updates")
+        // Only show loading state if explicitly requested (e.g., user clicks "Check for updates")
         // Don't show loading on initial mount - just populate data when it arrives
         if (showLoading) {
           setIsLoading(true);
@@ -293,14 +293,16 @@ export function useTrackedApps(isAuthenticated, authToken) {
 
         setConfirmDialog({
           isOpen: true,
-          title: "Delete Tracked App",
-          message: "Are you sure you want to remove this tracked app?",
+          title: `Delete ${trackedApps.find((app) => app.id === id)?.name || "this repo"}?`,
+          message:
+            "Docked stops watching it and forgets its versions and history. The project itself is not touched.",
+          confirmText: "Delete repo",
           onConfirm: handleConfirm,
           onClose: handleCancel,
         });
       });
     },
-    [fetchTrackedApps]
+    [fetchTrackedApps, trackedApps]
   );
 
   const handleUpgradeTrackedApp = useCallback(
@@ -373,11 +375,12 @@ export function useTrackedApps(isAuthenticated, authToken) {
         const displayName = appName || "this tracked app";
         setConfirmDialog({
           isOpen: true,
-          title: "Mark as Upgraded?",
-          message: `Are you sure you want to mark ${displayName} as upgraded to version ${latestVersion}?`,
+          title: `Mark ${displayName} as upgraded?`,
+          message: `Docked records ${latestVersion} as the version you run. It does not upgrade anything.`,
+          confirmText: "Mark as upgraded",
           onConfirm: handleConfirm,
           onClose: handleCancel,
-          variant: "success", // Use green success variant like upgrade modal
+          variant: "primary",
         });
       });
     },
@@ -441,7 +444,7 @@ export function useTrackedApps(isAuthenticated, authToken) {
 
     try {
       // Create batch run record
-      log("Starting tracked apps batch check process...");
+      log("Starting tracked apps batch check process…");
       const runResult = await graphqlClient
         .mutation(CREATE_BATCH_RUN_MUTATION, { jobType: "TRACKED_APPS_CHECK" })
         .toPromise();
@@ -453,10 +456,10 @@ export function useTrackedApps(isAuthenticated, authToken) {
       log(`Batch run ${runId} created`);
 
       setCheckingUpdates(true);
-      log("🔄 Checking for tracked app updates...");
+      log("🔄 Checking for tracked app updates…");
 
       // Start the check operation
-      log("Initiating tracked apps update check...");
+      log("Initiating tracked apps update check…");
       const result = await graphqlClient.mutation(CHECK_TRACKED_APP_UPDATES_MUTATION).toPromise();
       if (isSessionStale(gen)) return;
 
@@ -548,9 +551,10 @@ export function useTrackedApps(isAuthenticated, authToken) {
   const handleClearGitHubCache = useCallback(() => {
     setConfirmDialog({
       isOpen: true,
-      title: "Clear Latest Version Data",
+      title: "Clear the newest versions?",
+      confirmText: "Clear versions",
       message:
-        "Are you sure you want to clear the latest version data for all tracked apps? This will reset the 'Latest' version information and force fresh data to be fetched on the next check.",
+        "The newest version of every repo is forgotten and asked for again at the next check. Your repos and their history stay.",
       onConfirm: async () => {
         try {
           setClearingGitHubCache(true);
