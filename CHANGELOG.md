@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Saved tokens, webhook addresses and runner keys are encrypted with `encryption_key` in the data folder.
 - The image runs as user 10001 and answers `/healthz` as well as `/health`.
 - Only an admin can add accounts, unless open sign-up is turned on.
+- The header shows your username and role beside your picture.
 - The account menu shows the released version. `APP_VERSION` and `PACKAGE_JSON` no longer change it.
 - A session ends after 12 hours without use, and 7 days after signing in at the latest. Existing sessions and API tokens keep working.
 - Failed sign-ins are limited per account and address. Many of them slow sign-in down before they block it, and they never keep out a browser or address that signed in since the last password change.

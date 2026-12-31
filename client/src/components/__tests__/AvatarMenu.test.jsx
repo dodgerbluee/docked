@@ -28,6 +28,14 @@ describe("AvatarMenu", () => {
     expect(link.parentElement.lastElementChild).toBe(link);
   });
 
+  it("shows the username and role beside the avatar", () => {
+    open({ name: "Robin Example", userRole: "Administrator" });
+    const button = screen.getByRole("button", { name: "Account menu" });
+    expect(button.textContent).toContain("robin");
+    expect(button.textContent).toContain("Administrator");
+    expect(button.textContent).not.toContain("Robin Example");
+  });
+
   it("offers Admin to instance admins only", () => {
     open();
     expect(screen.getByRole("link", { name: "Settings" })).toBeTruthy();
