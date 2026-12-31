@@ -645,6 +645,12 @@ func spaHandler(dir string) http.HandlerFunc {
 				}
 			}
 		}
+		// A missing build file is a real 404. Answering with index.html would
+		// hand HTML to a stale page asking for a script from an older build.
+		if strings.HasPrefix(r.URL.Path, "/assets/") || strings.HasPrefix(r.URL.Path, "/static/") {
+			notFoundJSON(w, r)
+			return
+		}
 		// SPA fallback (Node sends index.html for any unmatched route).
 		index := filepath.Join(dir, "index.html")
 		if _, err := os.Stat(index); err != nil {
