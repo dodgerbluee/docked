@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New usernames may not differ from another in upper and lower case alone, and have at most 100 characters.
 - Saved credentials are also wiped from the unused parts of the database file.
 - The upgrade dialog names the other containers that restart.
+- Bulk upgrades and app intents can select apps that have both an `update` and an `upgrade` operation. They run only `upgrade`.
 
 ### Upgrade note
 

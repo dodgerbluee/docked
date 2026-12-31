@@ -68,13 +68,43 @@ func Action(app string, op map[string]any) string {
 	return result
 }
 
+// Actions resolves all of an app's operations together, by index. Package hosts
+// commonly pair "update" (refresh the index) with "upgrade" (install), so a bare
+// "update" is only the upgrade action when the app has no actual upgrade.
+func Actions(app string, ops []any) []string {
+	result := make([]string, len(ops))
+	refresh := make([]bool, len(ops))
+	hasUpgrade := false
+	for i, raw := range ops {
+		op, _ := raw.(map[string]any)
+		result[i] = Action(app, op)
+		if result[i] != "upgrade" {
+			continue
+		}
+		if _, explicit := op["bulkAction"]; !explicit {
+			name, _ := op["name"].(string)
+			value := actionWords(name)
+			refresh[i] = value == "update" || value == "system update"
+		}
+		hasUpgrade = hasUpgrade || !refresh[i]
+	}
+	for i := range result {
+		if hasUpgrade && refresh[i] {
+			result[i] = ""
+		}
+	}
+	return result
+}
+
 func Annotate(apps []any) {
 	for _, raw := range apps {
 		app, _ := raw.(map[string]any)
 		name, _ := app["name"].(string)
-		for _, item := range runnerList(app, "operations") {
+		ops := runnerList(app, "operations")
+		actions := Actions(name, ops)
+		for i, item := range ops {
 			if op, ok := item.(map[string]any); ok && op != nil {
-				op["bulkAction"] = Action(name, op)
+				op["bulkAction"] = actions[i]
 			}
 		}
 	}
@@ -92,12 +122,14 @@ func matchesAppAction(apps []any, target Target, action string) bool {
 			return false
 		}
 		found = app
-		for _, item := range runnerList(app, "operations") {
+		ops := runnerList(app, "operations")
+		actions := Actions(target.App, ops)
+		for i, item := range ops {
 			op, _ := item.(map[string]any)
 			if op["active"] == true {
 				return false
 			}
-			if Action(target.App, op) != action {
+			if actions[i] != action {
 				if op["name"] == target.Operation {
 					return false
 				}
