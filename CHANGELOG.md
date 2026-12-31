@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The header shows your username and role beside your picture.
 - The header is as wide as the page, with more room between its edges and the logo and account button.
 - The account menu shows the released version. `APP_VERSION` and `PACKAGE_JSON` no longer change it.
+- The account menu ends with links to GitHub and the release notes, and names you by username only.
 - A session ends after 12 hours without use, and 7 days after signing in at the latest. Existing sessions and API tokens keep working.
 - Failed sign-ins are limited per account and address. Many of them slow sign-in down before they block it, and they never keep out a browser or address that signed in since the last password change.
 - Changing a password or role, or disabling an account, also ends what it had pending: connecting single sign-on and unused runner codes.

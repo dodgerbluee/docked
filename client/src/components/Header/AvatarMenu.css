@@ -81,13 +81,6 @@
   text-overflow: ellipsis;
 }
 
-.avatar-menu-role {
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-  text-overflow: ellipsis;
-}
-
 .avatar-menu-item {
   display: flex;
   align-items: center;
@@ -106,7 +99,8 @@
   cursor: pointer;
 }
 
-.avatar-menu-item:hover {
+.avatar-menu-item:hover,
+.avatar-menu-item:focus-visible {
   background: var(--bg-tertiary);
 }
 
@@ -122,17 +116,20 @@
 
 .avatar-menu-version {
   display: flex;
-  align-items: center;
-  min-height: 40px;
-  padding: 4px 12px;
-  border-radius: 6px;
-  color: var(--text-tertiary);
-  font-size: 0.8125rem;
-  text-decoration: none;
+  justify-content: space-between;
 }
 
-.avatar-menu-version:hover {
-  text-decoration: underline;
+.avatar-menu-version .avatar-menu-item {
+  width: auto;
+}
+
+.avatar-menu-release {
+  gap: 6px;
+  font-size: 0.8125rem;
+}
+
+.avatar-menu-release:not(:hover, :focus-visible) {
+  color: var(--text-tertiary);
 }
 
 @media (max-width: 768px) {
@@ -142,9 +139,5 @@
 
   .avatar-button .avatar-identity {
     display: none;
-  }
-
-  .avatar-menu-version {
-    min-height: var(--touch-target-min);
   }
 }

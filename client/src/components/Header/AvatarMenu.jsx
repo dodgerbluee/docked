@@ -8,10 +8,32 @@ import { PAGE_PATHS } from "../../constants/routes";
 import UserAvatar from "../ui/UserAvatar";
 import "./AvatarMenu.css";
 
+/** Lucide has no GitHub icon any more, so this row draws both of its own. */
+const OutlineIcon = ({ size, children }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {children}
+  </svg>
+);
+
+OutlineIcon.propTypes = {
+  size: PropTypes.number.isRequired,
+  children: PropTypes.node.isRequired,
+};
+
 /**
  * AvatarMenu component
- * The account menu: who is signed in, theme, Settings, Admin, sign out and the
- * running version.
+ * The account menu: who is signed in, theme, Settings, Admin, sign out, the
+ * repository and the running version.
  */
 const AvatarMenu = ({
   username,
@@ -69,8 +91,6 @@ const AvatarMenu = ({
         <div className="avatar-menu" id={menuId}>
           <div className="avatar-menu-identity">
             <div className="avatar-menu-username">{username}</div>
-            {name && name !== username && <div className="avatar-menu-role">{name}</div>}
-            {userRole && <div className="avatar-menu-role">{userRole}</div>}
           </div>
           <button type="button" className="avatar-menu-item" onClick={onThemeToggle}>
             {darkMode ? <Sun size={16} /> : <Moon size={16} />}
@@ -98,16 +118,37 @@ const AvatarMenu = ({
             <LogOut size={16} />
             Sign out
           </button>
-          {version && (
+          <div className="avatar-menu-version">
             <a
-              className="avatar-menu-version"
-              href={`${GITHUB_REPO}/releases`}
+              className="avatar-menu-item"
+              href={GITHUB_REPO}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label="Docked on GitHub"
             >
-              Version {version}
+              <OutlineIcon size={16}>
+                <path
+                  transform="translate(1 1) scale(.92)"
+                  d="M15 22v-4a3.5 3.5 0 0 0-1-2.7c3.3-.4 6.7-1.6 6.7-7.3a5.7 5.7 0 0 0-1.5-4c.1-.4.7-1.8-.2-3.7 0 0-1.3-.4-4.2 1.5a14.6 14.6 0 0 0-7.6 0C4.3-.1 3 .3 3 .3 2.1 2.2 2.7 3.6 2.8 4a5.7 5.7 0 0 0-1.5 4c0 5.7 3.4 6.9 6.7 7.3A3.5 3.5 0 0 0 7 18v4m0-3c-3 .9-4-1.5-5-2"
+                />
+              </OutlineIcon>
+              GitHub
             </a>
-          )}
+            {version && (
+              <a
+                className="avatar-menu-item avatar-menu-release"
+                href={`${GITHUB_REPO}/releases`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Version ${version}, release notes`}
+              >
+                {version}
+                <OutlineIcon size={14}>
+                  <path d="M20 13 13 20a2 2 0 0 1-2.8 0L3 12.8V4a1 1 0 0 1 1-1h8.8L20 10.2a2 2 0 0 1 0 2.8ZM7.5 7.5h.01" />
+                </OutlineIcon>
+              </a>
+            )}
+          </div>
         </div>
       )}
     </div>
