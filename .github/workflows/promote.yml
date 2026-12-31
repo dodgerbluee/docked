@@ -1,0 +1,20 @@
+name: Promote to latest
+
+# Releases the current dev image. Its number was set when it was built.
+on:
+  workflow_dispatch:
+    inputs:
+      rollback-to:
+        description: Leave empty to release. To go back, enter an earlier version such as 1.2.3.
+        type: string
+
+permissions: {}
+
+jobs:
+  promote:
+    permissions:
+      contents: write
+      packages: write
+    uses: dodgerbluee/workflows/.github/workflows/promote.yml@v1
+    with:
+      rollback-to: ${{ inputs.rollback-to }}
