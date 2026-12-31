@@ -13,9 +13,9 @@ import {
   Search,
   Filter,
   ArrowUpDown,
-  Github,
-  Gitlab,
 } from "lucide-react";
+import GitHubIcon from "../icons/GitHubIcon";
+import GitLabIcon from "../icons/GitLabIcon";
 import { useTrackedAppUpgradeHistory } from "../../hooks/useTrackedAppUpgradeHistory";
 import EmptyState from "../ui/EmptyState";
 import LoadingSpinner from "../ui/LoadingSpinner";
@@ -269,7 +269,11 @@ function TrackedAppUpgradeHistoryTab() {
               <div className={styles.cardHeader}>
                 <div className={styles.cardTitle}>
                   <div className={styles.providerIcon}>
-                    {upgrade.provider === "github" ? <Github size={18} /> : <Gitlab size={18} />}
+                    {upgrade.provider === "github" ? (
+                      <GitHubIcon size={18} />
+                    ) : (
+                      <GitLabIcon size={18} />
+                    )}
                   </div>
                   <h3 className={styles.appName}>{upgrade.app_name}</h3>
                   <div className={styles.statusBadge}>

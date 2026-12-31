@@ -172,20 +172,22 @@ function ContainersPage({
   // Handle batch delete for unused images
   const [batchDeleteConfirm, setBatchDeleteConfirm] = useState(false);
 
+  const { handleDeleteImages, executeDeleteImages } = containersPage;
+
   const handleBatchDeleteClick = useCallback(() => {
-    const deleteData = containersPage.handleDeleteImages();
+    const deleteData = handleDeleteImages();
     if (deleteData) {
       setBatchDeleteConfirm(true);
     }
-  }, [containersPage]);
+  }, [handleDeleteImages, setBatchDeleteConfirm]);
 
   const handleBatchDeleteConfirm = useCallback(async () => {
-    const deleteData = containersPage.handleDeleteImages();
+    const deleteData = handleDeleteImages();
     if (deleteData?.images) {
-      await containersPage.executeDeleteImages(deleteData.images);
+      await executeDeleteImages(deleteData.images);
       setBatchDeleteConfirm(false);
     }
-  }, [containersPage]);
+  }, [handleDeleteImages, executeDeleteImages, setBatchDeleteConfirm]);
 
   const toolbarActions = (
     <ContainersToolbarActions
