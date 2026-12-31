@@ -18,15 +18,27 @@ type OAuthStateRow struct {
 	Nonce        string
 	RedirectURI  sql.NullString
 	ProviderName sql.NullString
+	// LinkUserID is set when a signed-in user is connecting their account.
+	LinkUserID sql.NullInt64
 }
 
 // CreateOAuthState stores the state + PKCE verifier + nonce for a pending
 // SSO login (single-use; consumed by ConsumeOAuthState).
 func CreateOAuthState(ctx context.Context, database *sql.DB, state, codeVerifier, nonce string, redirectURI, providerName *string) error {
+	return createOAuthState(ctx, database, state, codeVerifier, nonce, redirectURI, providerName, nil)
+}
+
+// CreateOAuthLinkState stores a pending redirect for a signed-in user who is
+// connecting their account to a provider.
+func CreateOAuthLinkState(ctx context.Context, database *sql.DB, state, codeVerifier, nonce string, redirectURI, providerName *string, userID int64) error {
+	return createOAuthState(ctx, database, state, codeVerifier, nonce, redirectURI, providerName, &userID)
+}
+
+func createOAuthState(ctx context.Context, database *sql.DB, state, codeVerifier, nonce string, redirectURI, providerName *string, linkUserID *int64) error {
 	_, err := database.ExecContext(ctx,
-		`INSERT INTO oauth_states (state, code_verifier, nonce, redirect_uri, provider_name)
-		 VALUES (?, ?, ?, ?, ?)`,
-		state, codeVerifier, nonce, redirectURI, providerName)
+		`INSERT INTO oauth_states (state, code_verifier, nonce, redirect_uri, provider_name, link_user_id)
+		 VALUES (?, ?, ?, ?, ?, ?)`,
+		state, codeVerifier, nonce, redirectURI, providerName, linkUserID)
 	if err != nil {
 		return fmt.Errorf("create oauth state: %w", err)
 	}
@@ -44,8 +56,8 @@ func ConsumeOAuthState(ctx context.Context, database *sql.DB, state string) (*OA
 	var createdAt string
 	err := database.QueryRowContext(ctx,
 		`DELETE FROM oauth_states WHERE state = ?
-		 RETURNING code_verifier, nonce, redirect_uri, provider_name, created_at`, state).
-		Scan(&r.CodeVerifier, &r.Nonce, &r.RedirectURI, &r.ProviderName, &createdAt)
+		 RETURNING code_verifier, nonce, redirect_uri, provider_name, link_user_id, created_at`, state).
+		Scan(&r.CodeVerifier, &r.Nonce, &r.RedirectURI, &r.ProviderName, &r.LinkUserID, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -76,7 +88,7 @@ func scanUserRow(scan func(dest ...any) error) (*UserRow, error) {
 	var u UserRow
 	err := scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role,
 		&u.PasswordChanged, &u.InstanceAdmin, &u.Email, &u.LastLogin, &u.CreatedAt, &u.UpdatedAt,
-		&u.OAuthProvider, &u.OAuthProviderID, &u.TokenVersion)
+		&u.OAuthProvider, &u.OAuthProviderID, &u.TokenVersion, &u.Name, &u.Disabled)
 	if err != nil {
 		return nil, err
 	}
@@ -161,4 +173,17 @@ func LinkOAuthToUser(ctx context.Context, database *sql.DB, userID int64, provid
 		return errors.New("User not found")
 	}
 	return nil
+}
+
+// UnlinkOAuth removes the provider identity from a user who can still sign in
+// with a password. It reports false when there was nothing to remove.
+func UnlinkOAuth(ctx context.Context, database *sql.DB, userID int64) (bool, error) {
+	res, err := database.ExecContext(ctx,
+		`UPDATE users SET oauth_provider = NULL, oauth_provider_id = NULL, updated_at = CURRENT_TIMESTAMP
+		 WHERE id = ? AND COALESCE(oauth_provider, '') != '' AND COALESCE(password_hash, '') != ''`, userID)
+	if err != nil {
+		return false, fmt.Errorf("unlink oauth: %w", err)
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
 }

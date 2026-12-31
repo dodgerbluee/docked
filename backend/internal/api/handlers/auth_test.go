@@ -46,7 +46,7 @@ func newAuthTestDB(t *testing.T) *sql.DB {
 			instance_admin INTEGER DEFAULT 0,
 			verification_token TEXT,
 			last_login TEXT,
-			oauth_provider TEXT, oauth_provider_id TEXT, token_version INTEGER NOT NULL DEFAULT 0,
+			oauth_provider TEXT, oauth_provider_id TEXT, token_version INTEGER NOT NULL DEFAULT 0, name TEXT, disabled INTEGER NOT NULL DEFAULT 0,
 			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 			updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 		)`,
@@ -217,11 +217,11 @@ func TestLoginAndVerify(t *testing.T) {
 		}
 	}
 
-	// OAuth-only account gets the SSO hint.
+	// An SSO-only account answers like any other wrong password.
 	code, body = doJSON(t, h, http.MethodPost, "/api/auth/login",
 		map[string]any{"username": "ssouser", "password": "whatever1"}, "")
 	if code != http.StatusUnauthorized ||
-		body["error"] != "This account uses SSO. Please sign in with authentik." {
+		body["error"] != "Invalid username or password" {
 		t.Fatalf("sso user: code=%d body=%v", code, body)
 	}
 
@@ -348,7 +348,7 @@ func TestCreateUserWithConfigGates(t *testing.T) {
 	}
 	code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
 		map[string]any{"userData": map[string]any{"username": "bob", "password": "short"}}, "")
-	if code != http.StatusBadRequest || body["error"] != `Password for "bob" must be at least 8 characters long` {
+	if code != http.StatusBadRequest || body["error"] != `Password for "bob" must be at least 10 characters long` {
 		t.Fatalf("short password: code=%d body=%v", code, body)
 	}
 	code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
@@ -1030,10 +1030,10 @@ func TestExportUsers(t *testing.T) {
 		t.Fatalf("webhook enabled: %v", wh["enabled"])
 	}
 
-	// gitlab_token leaks in the all-users export (Node parity).
+	// No export contains a secret.
 	apps, _ := memberEntry["trackedApps"].([]any)
 	app, _ := apps[0].(map[string]any)
-	if app["gitlab_token"] != "glpat-secret" || app["has_update"] != true {
+	if _, leaked := app["gitlab_token"]; leaked || app["has_update"] != true {
 		t.Fatalf("app row: %v", app)
 	}
 

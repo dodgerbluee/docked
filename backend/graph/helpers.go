@@ -426,6 +426,10 @@ func userRowToModel(u *db.UserRow) *model.User {
 		Role:            model.Role(enumConst(u.Role)),
 		PasswordChanged: u.PasswordChanged == 1,
 		InstanceAdmin:   u.InstanceAdmin == 1,
+		Name:            nullStrPtr(u.Name),
+		Disabled:        u.Disabled == 1,
+		HasPassword:     u.PasswordHash.String != "",
+		SsoProvider:     nullStrPtr(u.OAuthProvider),
 		Email:           nullStrPtr(u.Email),
 		LastLogin:       nullTimePtr(u.LastLogin),
 		CreatedAt:       parseTime(u.CreatedAt),
@@ -1393,20 +1397,18 @@ func derefStr(s *string) string {
 	}
 	return *s
 }
+
+// maskedSecret stands in for a saved secret. It shows no part of it.
+const maskedSecret = "********"
+
 func repoTokenToModel(t *db.RepositoryTokenRow) *model.RepositoryAccessToken {
 	if t == nil {
 		return nil
 	}
-	masked := t.AccessToken
-	if len(masked) > 8 {
-		masked = masked[:4] + "..." + masked[len(masked)-4:]
-	} else {
-		masked = "***"
-	}
 	return &model.RepositoryAccessToken{
 		ID:          strconv.FormatInt(t.ID, 10),
 		Provider:    t.Provider,
-		MaskedToken: masked,
+		MaskedToken: maskedSecret,
 		CreatedAt:   parseTime(t.CreatedAt),
 		UpdatedAt:   parseTime(t.UpdatedAt),
 	}

@@ -570,6 +570,7 @@ var migrations = []migration{
 	{17, "Deduplicate tracked_apps and add null-safe identity index", migrateTrackedAppsNullSafeUnique},
 	{18, "Add app intent policies and results", migrateAppIntents},
 	{19, "Require registry verification after an image change", migrateRegistryPending},
+	{20, "Add account names and disabled accounts", migrateAccounts},
 }
 
 // runMigrations ports db/migrations/index.js: create the tracking table,

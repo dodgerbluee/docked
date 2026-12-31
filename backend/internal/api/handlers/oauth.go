@@ -8,6 +8,7 @@ package handlers
 // must match Node exactly.
 
 import (
+	"context"
 	"crypto/subtle"
 	"database/sql"
 	"errors"
@@ -132,43 +133,7 @@ func OAuthLogin(registry *oauth.Registry, cfg config.OAuthConfig, database *sql.
 			return
 		}
 
-		codeVerifier, codeChallenge, err := oauth.GeneratePKCE()
-		if err != nil {
-			oauthInternalError(w)
-			return
-		}
-		state, err := oauth.GenerateHexRandom()
-		if err != nil {
-			oauthInternalError(w)
-			return
-		}
-		nonce, err := oauth.GenerateHexRandom()
-		if err != nil {
-			oauthInternalError(w)
-			return
-		}
-
-		callbackURL := fmt.Sprintf("%s://%s/api/auth/oauth/callback", requestProtocol(r), requestHost(r))
-
-		if err := db.CreateOAuthState(r.Context(), database, state, codeVerifier, nonce, &callbackURL, &providerName); err != nil {
-			slog.Error("Failed to store OAuth state", "error", err.Error())
-			oauthInternalError(w)
-			return
-		}
-
-		// Browser binding for the callback (login-CSRF guard): only the
-		// browser that started this flow presents the matching cookie.
-		http.SetCookie(w, &http.Cookie{
-			Name:     oauthStateCookieName,
-			Value:    state,
-			Path:     "/api/auth/oauth",
-			MaxAge:   600,
-			HttpOnly: true,
-			Secure:   requestProtocol(r) == "https",
-			SameSite: http.SameSiteLaxMode,
-		})
-
-		authorizationURL, err := provider.AuthorizationURL(r.Context(), state, codeChallenge, nonce, callbackURL)
+		authorizationURL, err := startOAuthFlow(w, r, database, provider, 0)
 		if err != nil {
 			slog.Error("Failed to initiate OAuth login", "error", err.Error())
 			oauthInternalError(w)
@@ -178,6 +143,96 @@ func OAuthLogin(registry *oauth.Registry, cfg config.OAuthConfig, database *sql.
 		slog.Info("OAuth login initiated")
 		http.Redirect(w, r, authorizationURL, http.StatusFound)
 	}
+}
+
+// startOAuthFlow stores the state, PKCE verifier and nonce of a new redirect,
+// ties it to this browser with a cookie and returns the provider's address.
+// linkUserID is set when a signed-in user is connecting their account.
+func startOAuthFlow(w http.ResponseWriter, r *http.Request, database *sql.DB, provider *oauth.Provider, linkUserID int64) (string, error) {
+	codeVerifier, codeChallenge, err := oauth.GeneratePKCE()
+	if err != nil {
+		return "", err
+	}
+	state, err := oauth.GenerateHexRandom()
+	if err != nil {
+		return "", err
+	}
+	nonce, err := oauth.GenerateHexRandom()
+	if err != nil {
+		return "", err
+	}
+	callbackURL := fmt.Sprintf("%s://%s/api/auth/oauth/callback", requestProtocol(r), requestHost(r))
+	if linkUserID != 0 {
+		err = db.CreateOAuthLinkState(r.Context(), database, state, codeVerifier, nonce, &callbackURL, &provider.Name, linkUserID)
+	} else {
+		err = db.CreateOAuthState(r.Context(), database, state, codeVerifier, nonce, &callbackURL, &provider.Name)
+	}
+	if err != nil {
+		return "", fmt.Errorf("store OAuth state: %w", err)
+	}
+
+	// Browser binding for the callback (login-CSRF guard): only the browser
+	// that started this flow presents the matching cookie.
+	http.SetCookie(w, &http.Cookie{
+		Name:     oauthStateCookieName,
+		Value:    state,
+		Path:     "/api/auth/oauth",
+		MaxAge:   600,
+		HttpOnly: true,
+		Secure:   requestProtocol(r) == "https",
+		SameSite: http.SameSiteLaxMode,
+	})
+	return provider.AuthorizationURL(r.Context(), state, codeChallenge, nonce, callbackURL)
+}
+
+// OAuthConnect handles POST /auth/oauth/connect: a signed-in user starts
+// connecting their account and gets the address to open.
+func OAuthConnect(registry *oauth.Registry, database *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, ok := auth.UserID(r.Context())
+		if !ok {
+			runnerFail(w, http.StatusUnauthorized, "Authentication required")
+			return
+		}
+		body, ok := decodeJSONObject(w, r)
+		if !ok {
+			return
+		}
+		registry.EnsureFresh(r.Context())
+		provider := registry.GetProvider(asString(body["provider"]))
+		if provider == nil {
+			runnerFail(w, http.StatusBadRequest, "That sign-in provider is not set up")
+			return
+		}
+		address, err := startOAuthFlow(w, r, database, provider, userID)
+		if err != nil {
+			slog.Error("could not start connecting an account", "error", err.Error())
+			runnerFail(w, http.StatusBadGateway, "The sign-in provider could not be reached")
+			return
+		}
+		runnerOK(w, http.StatusOK, map[string]any{"url": address})
+	}
+}
+
+// oauthAccountPage is where a finished Connect returns to.
+const oauthAccountPage = "/settings/account"
+
+// finishConnect links the identity to the user who started the redirect and
+// returns the message to show when it cannot.
+func finishConnect(ctx context.Context, database *sql.DB, userID int64, provider, subject string) string {
+	taken, err := db.GetUserByOAuthID(ctx, database, provider, subject)
+	if err != nil {
+		slog.Error("could not connect an account", "error", err.Error())
+		return "Your account could not be connected. Try again."
+	}
+	if taken != nil && taken.ID != userID {
+		return "That identity already belongs to another account."
+	}
+	if err := db.LinkOAuthToUser(ctx, database, userID, provider, subject); err != nil {
+		slog.Error("could not connect an account", "error", err.Error())
+		return "Your account could not be connected. Try again."
+	}
+	return ""
 }
 
 // OAuthCallback handles the IdP redirect-back: state consumption, code
@@ -287,6 +342,15 @@ func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *s
 		}
 		slog.Info("OAuth user info normalized", "username", normalizedUser.Username, "id", normalizedUser.ID)
 
+		if storedState.LinkUserID.Valid {
+			target := frontendBase + oauthAccountPage + "?sso=connected"
+			if msg := finishConnect(r.Context(), database, storedState.LinkUserID.Int64, providerName, normalizedUser.ID); msg != "" {
+				target = frontendBase + oauthAccountPage + "?ssoError=" + url.QueryEscape(msg)
+			}
+			http.Redirect(w, r, target, http.StatusFound)
+			return
+		}
+
 		result, err := resolveOAuthUser(r, registry, database, providerName, normalizedUser)
 		if err != nil {
 			redirectErr(catchAllRedirectMessage(err))
@@ -308,7 +372,7 @@ func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *s
 			return
 		}
 
-		token, refreshToken, terr := auth.GenerateTokens(result.ID, result.Username, result.Role, result.TokenVersion)
+		token, _, terr := auth.GenerateTokens(result.ID, result.Username, result.Role, result.TokenVersion)
 		if terr != nil {
 			slog.Error("OAuth callback failed", "error", terr.Error())
 			redirectErr("Authentication failed. Please try again or contact your administrator.")
@@ -319,11 +383,15 @@ func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *s
 			slog.Warn("Failed to update last login for OAuth user", "error", luerr.Error())
 		}
 
-		// SECURITY: cookies are a short-lived transport for the redirect flow
-		// (client reads them on the landing page, moves to localStorage, and
-		// clears them). httpOnly:false is required for js-cookie; maxAge 60s +
-		// SameSite=Lax + Secure limit the exposure window. Node parity.
+		// The token goes into an HttpOnly cookie. The cookies below hold nothing
+		// secret: the landing page reads them to learn who signed in and which
+		// session cookie to use, then clears them.
 		secure := requestProtocol(r) == "https"
+		marker, _, ok := auth.StartCookieSession(w, token, secure)
+		if !ok {
+			redirectErr("Authentication failed. Please try again or contact your administrator.")
+			return
+		}
 		cookieOpts := &http.Cookie{
 			Path:     "/",
 			HttpOnly: false,
@@ -332,8 +400,7 @@ func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *s
 			MaxAge:   60,
 		}
 		for _, c := range []struct{ name, value string }{
-			{"authToken", token},
-			{"refreshToken", refreshToken},
+			{"authToken", marker},
 			{"username", result.Username},
 			{"userRole", result.Role},
 			{"instanceAdmin", fmt.Sprintf("%t", result.InstanceAdmin)},
@@ -402,8 +469,16 @@ func OAuthLink(database *sql.DB, secret string) http.HandlerFunc {
 			return
 		}
 
-		if !auth.CheckPassword(user.PasswordHash.String, password) {
-			runnerFail(w, http.StatusUnauthorized, "Incorrect password")
+		if user.Disabled == 1 {
+			runnerFail(w, http.StatusForbidden, errAccountDisabled.Error())
+			return
+		}
+		if err := auth.ConfirmPassword(user, password); err != nil {
+			msg := "Incorrect password"
+			if errors.Is(err, auth.ErrTooManyAttempts) {
+				msg = err.Error()
+			}
+			runnerFail(w, http.StatusUnauthorized, msg)
 			return
 		}
 
@@ -439,6 +514,9 @@ func OAuthLink(database *sql.DB, secret string) http.HandlerFunc {
 	}
 }
 
+// errAccountDisabled refuses SSO for an account an admin has disabled.
+var errAccountDisabled = errors.New("This account is disabled. Ask an admin for help.")
+
 // oauthResolvedUser is the outcome of account resolution: either a resolved
 // local account or a "link required" marker with the colliding user.
 type oauthResolvedUser struct {
@@ -464,6 +542,9 @@ func resolveOAuthUser(r *http.Request, registry *oauth.Registry, database *sql.D
 		return nil, err
 	}
 	if existing != nil {
+		if existing.Disabled == 1 {
+			return nil, errAccountDisabled
+		}
 		return &oauthResolvedUser{
 			ID: existing.ID, Username: existing.Username, Role: existing.Role,
 			InstanceAdmin: existing.InstanceAdmin == 1, TokenVersion: existing.TokenVersion,
@@ -585,6 +666,8 @@ func oauthProviderErrorMessage(oauthError string) string {
 func catchAllRedirectMessage(err error) string {
 	msg := err.Error()
 	switch {
+	case errors.Is(err, errAccountDisabled):
+		return msg
 	case strings.Contains(msg, "Token exchange failed"):
 		return "Unable to complete sign-in. The sign-in service may be experiencing issues. Please try again."
 	case strings.Contains(msg, "ID token validation failed"):

@@ -71,7 +71,7 @@ func TestRegistryVerificationFollowsDeployment(t *testing.T) {
 	upsert("sha256:c", "sha256:d")
 	check(false, true)
 	// Old releases could have stamped a stale digest as freshly checked.
-	execOK(t, database, "DELETE FROM schema_migrations WHERE version=19")
+	execOK(t, database, "DELETE FROM schema_migrations WHERE version>=19")
 	migrate(t, database)
 	check(true, false)
 	upsert("sha256:c", "sha256:d")

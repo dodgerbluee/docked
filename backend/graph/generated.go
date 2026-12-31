@@ -372,6 +372,8 @@ type ComplexityRoot struct {
 		CreateRunner                 func(childComplexity int, input model.CreateRunnerInput) int
 		CreateSSOProvider            func(childComplexity int, input model.CreateSSOProviderInput) int
 		CreateTrackedApp             func(childComplexity int, input model.CreateTrackedAppInput) int
+		CreateUser                   func(childComplexity int, input model.CreateUserInput) int
+		DeleteAccount                func(childComplexity int, currentPassword string) int
 		DeleteAvatar                 func(childComplexity int) int
 		DeleteDiscordWebhook         func(childComplexity int, id string) int
 		DeleteImages                 func(childComplexity int, images []*model.DeleteImageInput) int
@@ -382,6 +384,7 @@ type ComplexityRoot struct {
 		DeleteSSOProvider            func(childComplexity int, id string) int
 		DeleteTrackedApp             func(childComplexity int, id string) int
 		DeleteUser                   func(childComplexity int, userID string) int
+		DisconnectSso                func(childComplexity int) int
 		DryRunIntent                 func(childComplexity int, id string) int
 		GenerateEnrollmentToken      func(childComplexity int) int
 		GenerateInstanceAdminToken   func(childComplexity int, username string) int
@@ -395,6 +398,7 @@ type ComplexityRoot struct {
 		RestartRunner                func(childComplexity int, runnerID string) int
 		RunnerHealthCheck            func(childComplexity int, runnerID string) int
 		SaveRepositoryToken          func(childComplexity int, input model.CreateRepositoryTokenInput) int
+		SetAllowRegistration         func(childComplexity int, allowed bool) int
 		SetBatchLogLevel             func(childComplexity int, logLevel model.LogLevel) int
 		SetDebugEndpointsEnabled     func(childComplexity int, enabled bool) int
 		SetDisallowedContainers      func(childComplexity int, containers []string) int
@@ -413,11 +417,13 @@ type ComplexityRoot struct {
 		UpdateDiscordWebhook         func(childComplexity int, id string, input model.UpdateDiscordWebhookInput) int
 		UpdateIntent                 func(childComplexity int, id string, input model.UpdateIntentInput) int
 		UpdatePassword               func(childComplexity int, input model.UpdatePasswordInput) int
+		UpdateProfile                func(childComplexity int, input model.UpdateProfileInput) int
 		UpdateRegistryCredentials    func(childComplexity int, input model.UpdateRegistryCredentialsInput) int
 		UpdateRunner                 func(childComplexity int, id string, input model.UpdateRunnerInput) int
 		UpdateRunnerBinary           func(childComplexity int, runnerID string, version *string) int
 		UpdateSSOProvider            func(childComplexity int, id string, input model.UpdateSSOProviderInput) int
 		UpdateTrackedApp             func(childComplexity int, id string, input model.UpdateTrackedAppInput) int
+		UpdateUser                   func(childComplexity int, id string, input model.UpdateUserInput) int
 		UpdateUserPreferences        func(childComplexity int, input model.UpdateUserPreferencesInput) int
 		UpdateUsername               func(childComplexity int, input model.UpdateUsernameInput) int
 		UpgradeContainer             func(childComplexity int, input model.UpgradeContainerInput) int
@@ -501,6 +507,7 @@ type ComplexityRoot struct {
 		PreviewIntent                 func(childComplexity int, id string) int
 		RegistrationCodeRequired      func(childComplexity int) int
 		RegistrationCodeStatus        func(childComplexity int) int
+		RegistrationOpen              func(childComplexity int) int
 		RepositoryToken               func(childComplexity int, provider string) int
 		RepositoryTokens              func(childComplexity int) int
 		Runner                        func(childComplexity int, id string) int
@@ -634,7 +641,8 @@ type ComplexityRoot struct {
 	}
 
 	SSOSettings struct {
-		AllowLocalLogin func(childComplexity int) int
+		AllowLocalLogin   func(childComplexity int) int
+		AllowRegistration func(childComplexity int) int
 	}
 
 	StackGroup struct {
@@ -807,16 +815,20 @@ type ComplexityRoot struct {
 		ContainerCount   func(childComplexity int) int
 		Containers       func(childComplexity int, first *int, after *string) int
 		CreatedAt        func(childComplexity int) int
+		Disabled         func(childComplexity int) int
 		DiscordWebhooks  func(childComplexity int) int
 		Email            func(childComplexity int) int
+		HasPassword      func(childComplexity int) int
 		ID               func(childComplexity int) int
 		InstanceAdmin    func(childComplexity int) int
 		Intents          func(childComplexity int) int
 		LastLogin        func(childComplexity int) int
+		Name             func(childComplexity int) int
 		PasswordChanged  func(childComplexity int) int
 		Preferences      func(childComplexity int) int
 		RepositoryTokens func(childComplexity int) int
 		Role             func(childComplexity int) int
+		SsoProvider      func(childComplexity int) int
 		TrackedAppCount  func(childComplexity int) int
 		TrackedApps      func(childComplexity int) int
 		UpdatedAt        func(childComplexity int) int
@@ -873,6 +885,11 @@ type MutationResolver interface {
 	GenerateInstanceAdminToken(ctx context.Context, username string) (*model.InstanceAdminTokenResult, error)
 	RegenerateInstanceAdminToken(ctx context.Context, username string) (*model.InstanceAdminTokenResult, error)
 	VerifyInstanceAdminToken(ctx context.Context, username string, token string) (*model.BootstrapResult, error)
+	UpdateProfile(ctx context.Context, input model.UpdateProfileInput) (*model.UpdateUsernameResult, error)
+	DeleteAccount(ctx context.Context, currentPassword string) (*model.SuccessResult, error)
+	DisconnectSso(ctx context.Context) (*model.SuccessResult, error)
+	CreateUser(ctx context.Context, input model.CreateUserInput) (*model.User, error)
+	UpdateUser(ctx context.Context, id string, input model.UpdateUserInput) (*model.User, error)
 	SetUserPassword(ctx context.Context, userID string, newPassword string) (*model.SuccessResult, error)
 	SetUserRole(ctx context.Context, userID string, role model.Role, instanceAdmin *bool) (*model.SuccessResult, error)
 	DeleteUser(ctx context.Context, userID string) (*model.SuccessResult, error)
@@ -925,6 +942,7 @@ type MutationResolver interface {
 	DeleteSSOProvider(ctx context.Context, id string) (*model.SuccessResult, error)
 	TestSSOProvider(ctx context.Context, issuerURL string) (*model.SSOProviderTestResult, error)
 	SetSSOSettings(ctx context.Context, allowLocalLogin bool) (*model.SuccessResult, error)
+	SetAllowRegistration(ctx context.Context, allowed bool) (*model.SuccessResult, error)
 	UploadAvatar(ctx context.Context, file model.Upload) (*model.SuccessResult, error)
 	DeleteAvatar(ctx context.Context) (*model.SuccessResult, error)
 }
@@ -936,6 +954,7 @@ type QueryResolver interface {
 	Users(ctx context.Context) ([]*model.User, error)
 	User(ctx context.Context, id string) (*model.User, error)
 	RegistrationCodeRequired(ctx context.Context) (bool, error)
+	RegistrationOpen(ctx context.Context) (bool, error)
 	RegistrationCodeStatus(ctx context.Context) (*model.RegistrationCodeStatus, error)
 	UserExists(ctx context.Context, username string) (bool, error)
 	SsoProviders(ctx context.Context) ([]*model.SSOProvider, error)
@@ -2490,6 +2509,28 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.CreateTrackedApp(childComplexity, args["input"].(model.CreateTrackedAppInput)), true
+	case "Mutation.createUser":
+		if e.ComplexityRoot.Mutation.CreateUser == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_createUser_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.CreateUser(childComplexity, args["input"].(model.CreateUserInput)), true
+	case "Mutation.deleteAccount":
+		if e.ComplexityRoot.Mutation.DeleteAccount == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_deleteAccount_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.DeleteAccount(childComplexity, args["currentPassword"].(string)), true
 	case "Mutation.deleteAvatar":
 		if e.ComplexityRoot.Mutation.DeleteAvatar == nil {
 			break
@@ -2595,6 +2636,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.DeleteUser(childComplexity, args["userId"].(string)), true
+	case "Mutation.disconnectSSO":
+		if e.ComplexityRoot.Mutation.DisconnectSso == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Mutation.DisconnectSso(childComplexity), true
 	case "Mutation.dryRunIntent":
 		if e.ComplexityRoot.Mutation.DryRunIntent == nil {
 			break
@@ -2728,6 +2775,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.SaveRepositoryToken(childComplexity, args["input"].(model.CreateRepositoryTokenInput)), true
+	case "Mutation.setAllowRegistration":
+		if e.ComplexityRoot.Mutation.SetAllowRegistration == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_setAllowRegistration_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SetAllowRegistration(childComplexity, args["allowed"].(bool)), true
 	case "Mutation.setBatchLogLevel":
 		if e.ComplexityRoot.Mutation.SetBatchLogLevel == nil {
 			break
@@ -2926,6 +2984,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.UpdatePassword(childComplexity, args["input"].(model.UpdatePasswordInput)), true
+	case "Mutation.updateProfile":
+		if e.ComplexityRoot.Mutation.UpdateProfile == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_updateProfile_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.UpdateProfile(childComplexity, args["input"].(model.UpdateProfileInput)), true
 	case "Mutation.updateRegistryCredentials":
 		if e.ComplexityRoot.Mutation.UpdateRegistryCredentials == nil {
 			break
@@ -2981,6 +3050,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.UpdateTrackedApp(childComplexity, args["id"].(string), args["input"].(model.UpdateTrackedAppInput)), true
+	case "Mutation.updateUser":
+		if e.ComplexityRoot.Mutation.UpdateUser == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_updateUser_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.UpdateUser(childComplexity, args["id"].(string), args["input"].(model.UpdateUserInput)), true
 	case "Mutation.updateUserPreferences":
 		if e.ComplexityRoot.Mutation.UpdateUserPreferences == nil {
 			break
@@ -3483,6 +3563,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.RegistrationCodeStatus(childComplexity), true
+	case "Query.registrationOpen":
+		if e.ComplexityRoot.Query.RegistrationOpen == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.RegistrationOpen(childComplexity), true
 	case "Query.repositoryToken":
 		if e.ComplexityRoot.Query.RepositoryToken == nil {
 			break
@@ -4121,6 +4207,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SSOSettings.AllowLocalLogin(childComplexity), true
+	case "SSOSettings.allowRegistration":
+		if e.ComplexityRoot.SSOSettings.AllowRegistration == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SSOSettings.AllowRegistration(childComplexity), true
 
 	case "StackGroup.containers":
 		if e.ComplexityRoot.StackGroup.Containers == nil {
@@ -4896,6 +4988,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.User.CreatedAt(childComplexity), true
+	case "User.disabled":
+		if e.ComplexityRoot.User.Disabled == nil {
+			break
+		}
+
+		return e.ComplexityRoot.User.Disabled(childComplexity), true
 	case "User.discordWebhooks":
 		if e.ComplexityRoot.User.DiscordWebhooks == nil {
 			break
@@ -4908,6 +5006,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.User.Email(childComplexity), true
+	case "User.hasPassword":
+		if e.ComplexityRoot.User.HasPassword == nil {
+			break
+		}
+
+		return e.ComplexityRoot.User.HasPassword(childComplexity), true
 	case "User.id":
 		if e.ComplexityRoot.User.ID == nil {
 			break
@@ -4932,6 +5036,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.User.LastLogin(childComplexity), true
+	case "User.name":
+		if e.ComplexityRoot.User.Name == nil {
+			break
+		}
+
+		return e.ComplexityRoot.User.Name(childComplexity), true
 	case "User.passwordChanged":
 		if e.ComplexityRoot.User.PasswordChanged == nil {
 			break
@@ -4956,6 +5066,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.User.Role(childComplexity), true
+	case "User.ssoProvider":
+		if e.ComplexityRoot.User.SsoProvider == nil {
+			break
+		}
+
+		return e.ComplexityRoot.User.SsoProvider(childComplexity), true
 	case "User.trackedAppCount":
 		if e.ComplexityRoot.User.TrackedAppCount == nil {
 			break
@@ -5036,6 +5152,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputCreateRunnerInput,
 		ec.unmarshalInputCreateSSOProviderInput,
 		ec.unmarshalInputCreateTrackedAppInput,
+		ec.unmarshalInputCreateUserInput,
 		ec.unmarshalInputDeleteImageInput,
 		ec.unmarshalInputLoginInput,
 		ec.unmarshalInputRefreshTokenInput,
@@ -5045,10 +5162,12 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputUpdateDiscordWebhookInput,
 		ec.unmarshalInputUpdateIntentInput,
 		ec.unmarshalInputUpdatePasswordInput,
+		ec.unmarshalInputUpdateProfileInput,
 		ec.unmarshalInputUpdateRegistryCredentialsInput,
 		ec.unmarshalInputUpdateRunnerInput,
 		ec.unmarshalInputUpdateSSOProviderInput,
 		ec.unmarshalInputUpdateTrackedAppInput,
+		ec.unmarshalInputUpdateUserInput,
 		ec.unmarshalInputUpdateUserPreferencesInput,
 		ec.unmarshalInputUpdateUsernameInput,
 		ec.unmarshalInputUpgradeContainerInput,
@@ -5316,8 +5435,15 @@ type User {
   id: ID!
   username: String!
   role: Role!
+  # Display name; null when only the username is known.
+  name: String
   passwordChanged: Boolean!
   instanceAdmin: Boolean!
+  # A disabled account cannot sign in. Its data stays.
+  disabled: Boolean!
+  hasPassword: Boolean!
+  # Slug of the connected SSO provider, if any.
+  ssoProvider: String
   email: String
   lastLogin: DateTime
   createdAt: DateTime!
@@ -5781,6 +5907,7 @@ type SSOProvider {
   displayName: String!
   providerType: String!
   clientId: String!
+  # Never the secret itself: a fixed mask.
   clientSecret: String!
   issuerUrl: String!
   scopes: String!
@@ -5793,6 +5920,8 @@ type SSOProvider {
 
 type SSOSettings {
   allowLocalLogin: Boolean!
+  # Whether visitors may create their own account. Off unless turned on.
+  allowRegistration: Boolean!
 }
 
 type OIDCDiscoveryEndpoints {
@@ -6015,6 +6144,35 @@ input UpdatePasswordInput {
   newPassword: String!
 }
 
+input UpdateProfileInput {
+  username: String
+  # An empty value clears the field.
+  name: String
+  email: String
+  currentPassword: String
+}
+
+input CreateUserInput {
+  username: String!
+  name: String
+  email: String
+  password: String!
+  role: Role
+  instanceAdmin: Boolean
+}
+
+# Fields left out stay as they are.
+input UpdateUserInput {
+  username: String
+  name: String
+  email: String
+  # Setting a password signs the user out everywhere.
+  password: String
+  role: Role
+  instanceAdmin: Boolean
+  disabled: Boolean
+}
+
 input UpdateUsernameInput {
   newUsername: String!
   # Required at runtime: matches the REST contract, which verifies the
@@ -6228,6 +6386,8 @@ type Query {
   users: [User!]!                          # admin only
   user(id: ID!): User                      # admin only
   registrationCodeRequired: Boolean!
+  # True when a visitor may create an account (the first one, or open sign-up).
+  registrationOpen: Boolean!
   registrationCodeStatus: RegistrationCodeStatus!
   userExists(username: String!): Boolean!
 
@@ -6395,7 +6555,14 @@ type Mutation {
   regenerateInstanceAdminToken(username: String!): InstanceAdminTokenResult!
   verifyInstanceAdminToken(username: String!, token: String!): BootstrapResult!
 
+  # Own account. A new username or email needs the current password.
+  updateProfile(input: UpdateProfileInput!): UpdateUsernameResult!
+  deleteAccount(currentPassword: String!): SuccessResult!
+  disconnectSSO: SuccessResult!
+
   # Admin user management
+  createUser(input: CreateUserInput!): User!
+  updateUser(id: ID!, input: UpdateUserInput!): User!
   setUserPassword(userId: ID!, newPassword: String!): SuccessResult!
   setUserRole(userId: ID!, role: Role!, instanceAdmin: Boolean): SuccessResult!
   deleteUser(userId: ID!): SuccessResult!
@@ -6481,6 +6648,7 @@ type Mutation {
   deleteSSOProvider(id: ID!): SuccessResult!
   testSSOProvider(issuerUrl: String!): SSOProviderTestResult!
   setSSOSettings(allowLocalLogin: Boolean!): SuccessResult!
+  setAllowRegistration(allowed: Boolean!): SuccessResult!
 
   # ── Avatars ───────────────────────────────────────────────────────────────
   uploadAvatar(file: Upload!): SuccessResult!
@@ -7536,6 +7704,8 @@ func (ec *executionContext) childFields_SSOSettings(ctx context.Context, field g
 	switch field.Name {
 	case "allowLocalLogin":
 		return ec.fieldContext_SSOSettings_allowLocalLogin(ctx, field)
+	case "allowRegistration":
+		return ec.fieldContext_SSOSettings_allowRegistration(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type SSOSettings", field.Name)
 }
@@ -7860,10 +8030,18 @@ func (ec *executionContext) childFields_User(ctx context.Context, field graphql.
 		return ec.fieldContext_User_username(ctx, field)
 	case "role":
 		return ec.fieldContext_User_role(ctx, field)
+	case "name":
+		return ec.fieldContext_User_name(ctx, field)
 	case "passwordChanged":
 		return ec.fieldContext_User_passwordChanged(ctx, field)
 	case "instanceAdmin":
 		return ec.fieldContext_User_instanceAdmin(ctx, field)
+	case "disabled":
+		return ec.fieldContext_User_disabled(ctx, field)
+	case "hasPassword":
+		return ec.fieldContext_User_hasPassword(ctx, field)
+	case "ssoProvider":
+		return ec.fieldContext_User_ssoProvider(ctx, field)
 	case "email":
 		return ec.fieldContext_User_email(ctx, field)
 	case "lastLogin":
@@ -8264,6 +8442,34 @@ func (ec *executionContext) field_Mutation_createTrackedApp_args(ctx context.Con
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_createUser_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.CreateUserInput, error) {
+			return ec.unmarshalNCreateUserInput2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐCreateUserInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_deleteAccount_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "currentPassword",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["currentPassword"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_deleteDiscordWebhook_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -8541,6 +8747,20 @@ func (ec *executionContext) field_Mutation_saveRepositoryToken_args(ctx context.
 		return nil, err
 	}
 	args["input"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_setAllowRegistration_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "allowed",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["allowed"] = arg0
 	return args, nil
 }
 
@@ -8900,6 +9120,20 @@ func (ec *executionContext) field_Mutation_updatePassword_args(ctx context.Conte
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_updateProfile_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.UpdateProfileInput, error) {
+			return ec.unmarshalNUpdateProfileInput2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐUpdateProfileInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_updateRegistryCredentials_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -9013,6 +9247,28 @@ func (ec *executionContext) field_Mutation_updateUserPreferences_args(ctx contex
 		return nil, err
 	}
 	args["input"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_updateUser_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.UpdateUserInput, error) {
+			return ec.unmarshalNUpdateUserInput2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐUpdateUserInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg1
 	return args, nil
 }
 
@@ -15479,6 +15735,214 @@ func (ec *executionContext) fieldContext_Mutation_verifyInstanceAdminToken(ctx c
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_updateProfile(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_updateProfile(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().UpdateProfile(ctx, fc.Args["input"].(model.UpdateProfileInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.UpdateUsernameResult) graphql.Marshaler {
+			return ec.marshalNUpdateUsernameResult2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐUpdateUsernameResult(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_updateProfile(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_UpdateUsernameResult(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_updateProfile_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_deleteAccount(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_deleteAccount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().DeleteAccount(ctx, fc.Args["currentPassword"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SuccessResult) graphql.Marshaler {
+			return ec.marshalNSuccessResult2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐSuccessResult(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_deleteAccount(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SuccessResult(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_deleteAccount_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_disconnectSSO(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_disconnectSSO(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Mutation().DisconnectSso(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SuccessResult) graphql.Marshaler {
+			return ec.marshalNSuccessResult2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐSuccessResult(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_disconnectSSO(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SuccessResult(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_createUser(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_createUser(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().CreateUser(ctx, fc.Args["input"].(model.CreateUserInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.User) graphql.Marshaler {
+			return ec.marshalNUser2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐUser(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_createUser(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_User(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_createUser_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_updateUser(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_updateUser(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().UpdateUser(ctx, fc.Args["id"].(string), fc.Args["input"].(model.UpdateUserInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.User) graphql.Marshaler {
+			return ec.marshalNUser2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐUser(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_updateUser(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_User(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_updateUser_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_setUserPassword(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -17719,6 +18183,50 @@ func (ec *executionContext) fieldContext_Mutation_setSSOSettings(ctx context.Con
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_setAllowRegistration(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_setAllowRegistration(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SetAllowRegistration(ctx, fc.Args["allowed"].(bool))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SuccessResult) graphql.Marshaler {
+			return ec.marshalNSuccessResult2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐSuccessResult(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_setAllowRegistration(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SuccessResult(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_setAllowRegistration_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_uploadAvatar(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -18718,6 +19226,29 @@ func (ec *executionContext) _Query_registrationCodeRequired(ctx context.Context,
 	)
 }
 func (ec *executionContext) fieldContext_Query_registrationCodeRequired(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Query", field, true, true, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _Query_registrationOpen(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_registrationOpen(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().RegistrationOpen(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_registrationOpen(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Query", field, true, true, errors.New("field of type Boolean does not have child fields"))
 }
 
@@ -22176,6 +22707,29 @@ func (ec *executionContext) fieldContext_SSOSettings_allowLocalLogin(_ context.C
 	return graphql.NewScalarFieldContext("SSOSettings", field, false, false, errors.New("field of type Boolean does not have child fields"))
 }
 
+func (ec *executionContext) _SSOSettings_allowRegistration(ctx context.Context, field graphql.CollectedField, obj *model.SSOSettings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SSOSettings_allowRegistration(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AllowRegistration, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SSOSettings_allowRegistration(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SSOSettings", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
 func (ec *executionContext) _StackGroup_id(ctx context.Context, field graphql.CollectedField, obj *model.StackGroup) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -25182,6 +25736,29 @@ func (ec *executionContext) fieldContext_User_role(_ context.Context, field grap
 	return graphql.NewScalarFieldContext("User", field, false, false, errors.New("field of type Role does not have child fields"))
 }
 
+func (ec *executionContext) _User_name(ctx context.Context, field graphql.CollectedField, obj *model.User) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_User_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_User_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("User", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
 func (ec *executionContext) _User_passwordChanged(ctx context.Context, field graphql.CollectedField, obj *model.User) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -25226,6 +25803,75 @@ func (ec *executionContext) _User_instanceAdmin(ctx context.Context, field graph
 }
 func (ec *executionContext) fieldContext_User_instanceAdmin(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("User", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _User_disabled(ctx context.Context, field graphql.CollectedField, obj *model.User) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_User_disabled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Disabled, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_User_disabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("User", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _User_hasPassword(ctx context.Context, field graphql.CollectedField, obj *model.User) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_User_hasPassword(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.HasPassword, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_User_hasPassword(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("User", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _User_ssoProvider(ctx context.Context, field graphql.CollectedField, obj *model.User) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_User_ssoProvider(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SsoProvider, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_User_ssoProvider(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("User", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
 func (ec *executionContext) _User_email(ctx context.Context, field graphql.CollectedField, obj *model.User) (ret graphql.Marshaler) {
@@ -27382,6 +28028,71 @@ func (ec *executionContext) unmarshalInputCreateTrackedAppInput(ctx context.Cont
 	return it, nil
 }
 
+func (ec *executionContext) unmarshalInputCreateUserInput(ctx context.Context, obj any) (model.CreateUserInput, error) {
+	var it model.CreateUserInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"username", "name", "email", "password", "role", "instanceAdmin"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "username":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("username"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Username = data
+		case "name":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("name"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Name = data
+		case "email":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("email"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Email = data
+		case "password":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("password"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Password = data
+		case "role":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("role"))
+			data, err := ec.unmarshalORole2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐRole(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Role = data
+		case "instanceAdmin":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("instanceAdmin"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.InstanceAdmin = data
+		}
+	}
+	return it, nil
+}
+
 func (ec *executionContext) unmarshalInputDeleteImageInput(ctx context.Context, obj any) (model.DeleteImageInput, error) {
 	var it model.DeleteImageInput
 	if obj == nil {
@@ -27869,6 +28580,57 @@ func (ec *executionContext) unmarshalInputUpdatePasswordInput(ctx context.Contex
 	return it, nil
 }
 
+func (ec *executionContext) unmarshalInputUpdateProfileInput(ctx context.Context, obj any) (model.UpdateProfileInput, error) {
+	var it model.UpdateProfileInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"username", "name", "email", "currentPassword"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "username":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("username"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Username = data
+		case "name":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("name"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Name = data
+		case "email":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("email"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Email = data
+		case "currentPassword":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("currentPassword"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.CurrentPassword = data
+		}
+	}
+	return it, nil
+}
+
 func (ec *executionContext) unmarshalInputUpdateRegistryCredentialsInput(ctx context.Context, obj any) (model.UpdateRegistryCredentialsInput, error) {
 	var it model.UpdateRegistryCredentialsInput
 	if obj == nil {
@@ -28131,6 +28893,78 @@ func (ec *executionContext) unmarshalInputUpdateTrackedAppInput(ctx context.Cont
 				return it, err
 			}
 			it.RepositoryTokenID = data
+		}
+	}
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputUpdateUserInput(ctx context.Context, obj any) (model.UpdateUserInput, error) {
+	var it model.UpdateUserInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"username", "name", "email", "password", "role", "instanceAdmin", "disabled"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "username":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("username"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Username = data
+		case "name":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("name"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Name = data
+		case "email":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("email"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Email = data
+		case "password":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("password"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Password = data
+		case "role":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("role"))
+			data, err := ec.unmarshalORole2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐRole(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Role = data
+		case "instanceAdmin":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("instanceAdmin"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.InstanceAdmin = data
+		case "disabled":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("disabled"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Disabled = data
 		}
 	}
 	return it, nil
@@ -30940,6 +31774,41 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "updateProfile":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_updateProfile(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "deleteAccount":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_deleteAccount(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "disconnectSSO":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_disconnectSSO(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "createUser":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_createUser(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "updateUser":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_updateUser(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "setUserPassword":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_setUserPassword(ctx, field)
@@ -31300,6 +32169,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "setSSOSettings":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_setSSOSettings(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "setAllowRegistration":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_setAllowRegistration(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -31816,6 +32692,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 					}
 				}()
 				res = ec._Query_registrationCodeRequired(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "registrationOpen":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_registrationOpen(ctx, field)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -33697,6 +34595,11 @@ func (ec *executionContext) _SSOSettings(ctx context.Context, sel ast.SelectionS
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "allowRegistration":
+			out.Values[i] = ec._SSOSettings_allowRegistration(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -34972,6 +35875,11 @@ func (ec *executionContext) _User(ctx context.Context, sel ast.SelectionSet, obj
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "name":
+			out.Values[i] = ec._User_name(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
 		case "passwordChanged":
 			out.Values[i] = ec._User_passwordChanged(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -34980,6 +35888,21 @@ func (ec *executionContext) _User(ctx context.Context, sel ast.SelectionSet, obj
 		case "instanceAdmin":
 			out.Values[i] = ec._User_instanceAdmin(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "disabled":
+			out.Values[i] = ec._User_disabled(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "hasPassword":
+			out.Values[i] = ec._User_hasPassword(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "ssoProvider":
+			out.Values[i] = ec._User_ssoProvider(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "email":
@@ -36106,6 +37029,11 @@ func (ec *executionContext) unmarshalNCreateTrackedAppInput2githubᚗcomᚋdocke
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) unmarshalNCreateUserInput2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐCreateUserInput(ctx context.Context, v any) (model.CreateUserInput, error) {
+	res, err := ec.unmarshalInputCreateUserInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
 func (ec *executionContext) unmarshalNDateTime2timeᚐTime(ctx context.Context, v any) (time.Time, error) {
 	res, err := model.UnmarshalDateTime(v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -37135,6 +38063,11 @@ func (ec *executionContext) unmarshalNUpdatePasswordInput2githubᚗcomᚋdockeda
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) unmarshalNUpdateProfileInput2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐUpdateProfileInput(ctx context.Context, v any) (model.UpdateProfileInput, error) {
+	res, err := ec.unmarshalInputUpdateProfileInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
 func (ec *executionContext) unmarshalNUpdateRegistryCredentialsInput2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐUpdateRegistryCredentialsInput(ctx context.Context, v any) (model.UpdateRegistryCredentialsInput, error) {
 	res, err := ec.unmarshalInputUpdateRegistryCredentialsInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -37152,6 +38085,11 @@ func (ec *executionContext) unmarshalNUpdateSSOProviderInput2githubᚗcomᚋdock
 
 func (ec *executionContext) unmarshalNUpdateTrackedAppInput2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐUpdateTrackedAppInput(ctx context.Context, v any) (model.UpdateTrackedAppInput, error) {
 	res, err := ec.unmarshalInputUpdateTrackedAppInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalNUpdateUserInput2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐUpdateUserInput(ctx context.Context, v any) (model.UpdateUserInput, error) {
+	res, err := ec.unmarshalInputUpdateUserInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
@@ -37814,6 +38752,22 @@ func (ec *executionContext) marshalORepositoryAccessToken2ᚖgithubᚗcomᚋdock
 		return graphql.Null
 	}
 	return ec._RepositoryAccessToken(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalORole2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐRole(ctx context.Context, v any) (*model.Role, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.Role)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalORole2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐRole(ctx context.Context, sel ast.SelectionSet, v *model.Role) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
 }
 
 func (ec *executionContext) marshalORunner2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐRunner(ctx context.Context, sel ast.SelectionSet, v *model.Runner) graphql.Marshaler {
