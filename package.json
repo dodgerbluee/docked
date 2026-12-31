@@ -9,7 +9,7 @@
   "author": "",
   "license": "SEE LICENSE IN LICENSE",
   "devDependencies": {
-    "better-npm-audit": "^3.11.0",
+    "better-npm-audit": "^4.2.3",
     "concurrently": "^9.2.5",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
