@@ -1,34 +1,47 @@
-import React, { useEffect, useId, useRef } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import PropTypes from "prop-types";
 import { X } from "lucide-react";
 import Button from "./Button";
+import DiscardDialog from "./DiscardDialog";
+import { ModalContext } from "../../contexts/ModalContext";
 import { lockScroll, unlockScroll } from "../../utils/scrollLock";
+import { registerUnsavedForm } from "../../utils/unsavedForms";
 import { useDialogSemantics } from "../../hooks/useDialogSemantics";
 import styles from "./Modal.module.css";
 
 /**
  * Modal Component
- * Reusable modal dialog component
+ * The shell of every dialog. Close, Escape, the backdrop and a Cancel button
+ * (useModal().requestClose) all take one path: nothing happens while a save is
+ * running, and unsaved changes are asked about first.
  */
 const Modal = React.memo(function Modal({
   isOpen,
   onClose,
   title,
+  description,
   children,
   size = "md",
+  isDirty = false,
+  isBusy = false,
   showCloseButton = true,
   className = "",
   contentClassName = "",
   overlayClassName = "",
   nonBlocking = false,
-  fullScreenMobile = false,
   zIndex,
   ...props
 }) {
-  const mouseDownTargetRef = useRef(null);
   const modalRef = useRef(null);
+  const pressStartedOutside = useRef(false);
   const titleId = useId();
+  const descriptionId = useId();
+  const [askDiscard, setAskDiscard] = useState(false);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (isOpen && !nonBlocking) {
@@ -37,142 +50,77 @@ const Modal = React.memo(function Modal({
     }
   }, [isOpen, nonBlocking]);
 
-  useDialogSemantics(modalRef, { isOpen, onClose, nonBlocking });
-
-  const handleOverlayClick = (e) => {
-    // Only close if clicking directly on the overlay or backdrop (not on modal content)
-    // For non-blocking modals, the backdrop div is the target
-    // For blocking modals, the overlay itself is the target
-    const isClickOnOverlay = e.target === e.currentTarget;
-    const isClickOnBackdrop = e.target.classList?.contains(styles.backdrop);
-    if (!isClickOnOverlay && !isClickOnBackdrop) {
-      return;
+  useEffect(() => {
+    if (!isOpen || !isDirty) {
+      setAskDiscard(false);
+      return undefined;
     }
+    return registerUnsavedForm(() => onCloseRef.current());
+  }, [isOpen, isDirty]);
 
-    // Check if there's an active text selection
-    const selection = window.getSelection();
-    if (selection && selection.toString().length > 0) {
-      return;
-    }
+  const requestClose = useCallback(() => {
+    if (isBusy) return;
+    if (isDirty) setAskDiscard(true);
+    else onCloseRef.current();
+  }, [isBusy, isDirty]);
 
-    // Check if the click target is within an input/textarea element
-    const clickTarget = e.target;
-    if (
-      clickTarget &&
-      (clickTarget.tagName === "INPUT" ||
-        clickTarget.tagName === "TEXTAREA" ||
-        clickTarget.isContentEditable ||
-        clickTarget.closest("input") ||
-        clickTarget.closest("textarea") ||
-        clickTarget.closest("[contenteditable]"))
-    ) {
-      return;
-    }
+  useDialogSemantics(modalRef, { isOpen, onClose: requestClose, nonBlocking });
 
-    // Check if the click originated from an input/textarea element (activeElement)
-    const activeElement = document.activeElement;
-    if (
-      activeElement &&
-      (activeElement.tagName === "INPUT" ||
-        activeElement.tagName === "TEXTAREA" ||
-        activeElement.isContentEditable)
-    ) {
-      return;
-    }
-
-    // Check if mousedown happened on an input/textarea and mouseup happened outside
-    if (
-      mouseDownTargetRef.current &&
-      (mouseDownTargetRef.current.tagName === "INPUT" ||
-        mouseDownTargetRef.current.tagName === "TEXTAREA" ||
-        mouseDownTargetRef.current.isContentEditable ||
-        mouseDownTargetRef.current.closest("input") ||
-        mouseDownTargetRef.current.closest("textarea") ||
-        mouseDownTargetRef.current.closest("[contenteditable]"))
-    ) {
-      mouseDownTargetRef.current = null;
-      return;
-    }
-
-    onClose();
-  };
-
-  const handleMouseDown = (e) => {
-    // Track the element where mousedown occurred
-    mouseDownTargetRef.current = e.target;
-  };
-
-  const handleMouseUp = () => {
-    // Clear the ref after a short delay to allow click handler to check it
-    setTimeout(() => {
-      mouseDownTargetRef.current = null;
-    }, 0);
-  };
+  const context = useMemo(() => ({ requestClose, isBusy }), [requestClose, isBusy]);
 
   if (!isOpen) return null;
 
-  const sizeClass = size && styles[size] ? styles[size] : styles.md;
+  // A press that starts in a field and ends on the backdrop is a text
+  // selection, not a wish to leave.
+  const backdropHandlers = {
+    onMouseDown: (e) => {
+      pressStartedOutside.current = e.target === e.currentTarget;
+    },
+    onClick: (e) => {
+      if (e.target === e.currentTarget && pressStartedOutside.current) requestClose();
+    },
+  };
 
-  const overlayClass = [
-    styles.overlay,
-    overlayClassName,
-    nonBlocking && styles.nonBlocking,
-    fullScreenMobile && styles.fullScreenMobile,
-  ]
+  const overlayClass = [styles.overlay, overlayClassName, nonBlocking && styles.nonBlocking]
     .filter(Boolean)
     .join(" ");
 
-  const overlayStyle = zIndex ? { zIndex } : {};
-
-  const modalContent = (
-    <div
-      className={overlayClass}
-      style={overlayStyle}
-      onClick={handleOverlayClick}
-      onMouseDown={handleMouseDown}
-      onMouseUp={handleMouseUp}
-    >
-      {/* For non-blocking modals, add a clickable backdrop layer to capture overlay clicks */}
-      {nonBlocking && (
-        <div
-          className={styles.backdrop}
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            pointerEvents: "auto",
-            zIndex: 0,
-          }}
-          onClick={handleOverlayClick}
-          onMouseDown={handleMouseDown}
-          onMouseUp={handleMouseUp}
-        />
-      )}
+  // Render modal using portal to document.body to avoid positioning issues
+  return createPortal(
+    <div className={overlayClass} style={zIndex ? { zIndex } : undefined} {...backdropHandlers}>
+      {/* A non-blocking overlay lets the page through, so this layer catches the press. */}
+      {nonBlocking && <div className={styles.backdrop} {...backdropHandlers} />}
       <div
         ref={modalRef}
-        className={`${styles.modal} ${sizeClass} ${className}`}
-        style={nonBlocking ? { position: "relative", zIndex: 1 } : undefined}
+        className={`${styles.modal} ${styles[size] || styles.md} ${className}`}
         role="dialog"
         aria-modal={!nonBlocking}
         aria-labelledby={title ? titleId : undefined}
+        aria-describedby={description ? descriptionId : undefined}
+        aria-busy={isBusy}
         tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
         {...props}
       >
         {(title || showCloseButton) && (
           <div className={styles.header}>
-            {title && (
-              <h3 id={titleId} className={styles.title}>
-                {title}
-              </h3>
-            )}
+            <div className={styles.heading}>
+              {title && (
+                <h2 id={titleId} className={styles.title}>
+                  {title}
+                </h2>
+              )}
+              {description && (
+                <p id={descriptionId} className={styles.description}>
+                  {description}
+                </p>
+              )}
+            </div>
             {showCloseButton && (
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={onClose}
+                onClick={requestClose}
+                disabled={isBusy}
                 className={styles.closeButton}
                 icon={X}
                 aria-label="Close"
@@ -180,27 +128,39 @@ const Modal = React.memo(function Modal({
             )}
           </div>
         )}
-        <div className={`${styles.content} ${contentClassName}`}>{children}</div>
+        <div className={`${styles.content} ${contentClassName}`}>
+          <ModalContext.Provider value={context}>{children}</ModalContext.Provider>
+        </div>
       </div>
-    </div>
+      {isDirty && (
+        <DiscardDialog
+          isOpen={askDiscard}
+          onKeepEditing={() => setAskDiscard(false)}
+          onDiscard={() => {
+            setAskDiscard(false);
+            onCloseRef.current();
+          }}
+        />
+      )}
+    </div>,
+    document.body
   );
-
-  // Render modal using portal to document.body to avoid positioning issues
-  return createPortal(modalContent, document.body);
 });
 
 Modal.propTypes = {
   isOpen: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
   title: PropTypes.node,
+  description: PropTypes.node,
   children: PropTypes.node.isRequired,
   size: PropTypes.oneOf(["sm", "md", "lg", "xl"]),
+  isDirty: PropTypes.bool,
+  isBusy: PropTypes.bool,
   showCloseButton: PropTypes.bool,
   className: PropTypes.string,
   contentClassName: PropTypes.string,
   overlayClassName: PropTypes.string,
   nonBlocking: PropTypes.bool,
-  fullScreenMobile: PropTypes.bool,
   zIndex: PropTypes.number,
 };
 

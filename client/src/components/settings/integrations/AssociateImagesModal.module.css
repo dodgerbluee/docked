@@ -1,0 +1,10 @@
+.header {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.empty {
+  margin: 0;
+  color: var(--text-secondary);
+}

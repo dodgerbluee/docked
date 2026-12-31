@@ -1,7 +1,7 @@
 import React, { useMemo, useCallback, useEffect } from "react";
 import PropTypes from "prop-types";
 import Modal from "../../ui/Modal";
-import Button from "../../ui/Button";
+import ModalActions from "../../ui/ModalActions";
 import { cropImage } from "./AvatarCropper";
 import { getSessionGeneration, isSessionStale } from "../../../utils/cacheRegistry";
 import styles from "./AvatarPreviewModal.module.css";
@@ -24,6 +24,7 @@ const AvatarPreviewModal = React.memo(function AvatarPreviewModal({
   onPanChange,
   onUpload,
   isUploading,
+  error,
 }) {
   const [isDragging, setIsDragging] = React.useState(false);
   const [dragStart, setDragStart] = React.useState({ x: 0, y: 0 });
@@ -213,30 +214,27 @@ const AvatarPreviewModal = React.memo(function AvatarPreviewModal({
   // Don't render modal if not open
   if (!isOpen) return null;
 
-  // Show loading state if image isn't ready yet
-  if (!imageElement || !imageSrc) {
-    return (
-      <Modal isOpen={isOpen} onClose={onClose} title="Preview & Adjust" size="md">
-        <div className={styles.content}>
-          <div style={{ textAlign: "center", padding: "2rem" }}>
-            <p>Loading image...</p>
-          </div>
-        </div>
-      </Modal>
-    );
-  }
+  if (!imageElement || !imageSrc) return null;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Preview & Adjust" size="md">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Adjust picture"
+      description="Drag the image to move it, and zoom to resize."
+      size="md"
+      isDirty
+      isBusy={isUploading}
+    >
       <div className={styles.content}>
         <div className={styles.previewContainer}>
           <div
             className={styles.imageContainer}
             style={{ cursor: isDragging ? "grabbing" : "grab" }}
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseUp}
+            onPointerDown={handleMouseDown}
+            onPointerMove={handleMouseMove}
+            onPointerUp={handleMouseUp}
+            onPointerLeave={handleMouseUp}
           >
             <img
               src={imageSrc}
@@ -264,10 +262,11 @@ const AvatarPreviewModal = React.memo(function AvatarPreviewModal({
 
         <div className={styles.controls}>
           <div className={styles.zoomControl}>
-            <label className={styles.zoomLabel}>
+            <label className={styles.zoomLabel} htmlFor="avatar-zoom">
               Zoom: <span className={styles.zoomValue}>{Math.round(zoom * 100)}%</span>
             </label>
             <input
+              id="avatar-zoom"
               type="range"
               min={zoomBounds.min}
               max={zoomBounds.max}
@@ -277,22 +276,8 @@ const AvatarPreviewModal = React.memo(function AvatarPreviewModal({
               className={styles.zoomSlider}
             />
           </div>
-          <p className={styles.helpText}>Drag the image to adjust position. Use zoom to resize.</p>
-          <div className={styles.actions}>
-            <Button
-              type="button"
-              variant="primary"
-              onClick={handleUpload}
-              disabled={isUploading}
-              fullWidth
-            >
-              {isUploading ? "Processing..." : "Upload Avatar"}
-            </Button>
-            <Button type="button" variant="outline" onClick={onClose} fullWidth>
-              Cancel
-            </Button>
-          </div>
         </div>
+        <ModalActions error={error} submitLabel="Save picture" onSubmit={handleUpload} />
       </div>
     </Modal>
   );
@@ -301,7 +286,7 @@ const AvatarPreviewModal = React.memo(function AvatarPreviewModal({
 AvatarPreviewModal.propTypes = {
   isOpen: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
-  imageSrc: PropTypes.string.isRequired,
+  imageSrc: PropTypes.string,
   imageElement: PropTypes.instanceOf(Image),
   crop: PropTypes.shape({
     x: PropTypes.number.isRequired,
@@ -318,6 +303,7 @@ AvatarPreviewModal.propTypes = {
   onPanChange: PropTypes.func.isRequired,
   onUpload: PropTypes.func.isRequired,
   isUploading: PropTypes.bool.isRequired,
+  error: PropTypes.string,
 };
 
 export default AvatarPreviewModal;

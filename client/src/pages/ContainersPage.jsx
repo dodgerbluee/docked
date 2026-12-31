@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { useContainerStars } from "./ContainersPage/hooks/useContainerStars";
 import PropTypes from "prop-types";
+import { useLocation, useNavigate } from "react-router-dom";
 import { computeHasUpdate } from "../utils/containerUpdateHelpers";
 import { getContainerKey } from "../utils/containerHelpers";
 import ErrorModal from "../components/ErrorModal";
@@ -10,7 +11,7 @@ import EmptyState from "../components/ui/EmptyState";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import MobileDrawer from "../components/ui/MobileDrawer";
 import SourcesSidebar from "../components/containers/SourcesSidebar";
-import ContainerDebugModal from "../components/containers/ContainerDebugModal";
+import ContainerDetails from "../components/containers/ContainerDetails";
 import ContainersTab from "../components/containers/ContainersTab";
 import UnusedTab from "../components/containers/UnusedTab";
 import UpgradeHistoryTab from "../components/containers/UpgradeHistoryTab";
@@ -23,7 +24,8 @@ import styles from "./ContainersPage.module.css";
 import ContainersHeader from "./ContainersPage/components/ContainersHeader";
 import ContainersStatusAlerts from "./ContainersPage/components/ContainersStatusAlerts";
 import ContainersToolbarActions from "./ContainersPage/components/ContainersToolbarActions";
-import { useDeveloperMode } from "./ContainersPage/hooks/useDeveloperMode";
+import { useDeveloperMode } from "../hooks/useDeveloperMode";
+import { containerPath } from "../constants/routes";
 import { usePullStatus } from "./ContainersPage/hooks/usePullStatus";
 import { useContainersSearch } from "./ContainersPage/hooks/useContainersSearch";
 
@@ -62,11 +64,18 @@ function ContainersPage({
   onManageSources = null,
   onManageIntents = null,
 }) {
-  const [detailsContainer, setDetailsContainer] = useState(null);
-  const closeContainerDetails = useCallback(() => setDetailsContainer(null), []);
+  // A container has its own address; the list and its upgrades stay behind it.
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const showDetails = /^\/containers\/./.test(pathname);
+  const detailsContainer = showDetails
+    ? containers.find((container) => containerPath(container) === pathname)
+    : null;
+  const openDetails = useCallback((container) => navigate(containerPath(container)), [navigate]);
 
   // Use extracted hooks
-  const { developerModeEnabled } = useDeveloperMode();
+  const { enabled: developerMode } = useDeveloperMode();
+  const developerModeEnabled = Boolean(developerMode);
 
   const { localPullError, showCheckmark, pullingSourcesOnly, handleDismissError } = usePullStatus({
     pullingDockerHub,
@@ -195,43 +204,102 @@ function ContainersPage({
     />
   );
 
+  let details = null;
+  if (detailsContainer) {
+    const key = getContainerKey(detailsContainer);
+    details = (
+      <ContainerDetails
+        key={pathname}
+        container={detailsContainer}
+        view={containersPage.contentTab}
+        busy={!!containersPage.upgrading[key]}
+        blockedMessage={
+          containersPage.isPortainerContainer(detailsContainer)
+            ? containersPage.getBlockedMessage(detailsContainer)
+            : null
+        }
+        onRepull={() => containersPage.handleUpgrade({ ...detailsContainer, repull: true })}
+        onStarted={fetchContainers}
+        developerModeEnabled={developerModeEnabled}
+      />
+    );
+  } else if (showDetails) {
+    details = containersPage.aggregatedContainers.isLoading ? (
+      <LoadingSpinner size="md" message="Loading the container…" />
+    ) : (
+      <EmptyState message="This container is not here any more. It may have been removed or renamed." />
+    );
+  }
+
   return (
     <div className={styles.containersPage}>
-      <ContainersHeader
-        searchQuery={searchQuery}
-        onSearchChange={(e) => setSearchQuery(e.target.value)}
-        onPullDockerHub={onPullDockerHub}
-        pullingDockerHub={pullingDockerHub}
-        showCheckmark={showCheckmark}
-        sourceInstancesCount={sourceInstances.length}
-        toolbarActions={toolbarActions}
-        mobileSidebarOpen={mobileSidebarOpen}
-        onMobileSidebarOpen={openMobileSidebar}
-      />
+      {details}
+      <div hidden={showDetails}>
+        <ContainersHeader
+          searchQuery={searchQuery}
+          onSearchChange={(e) => setSearchQuery(e.target.value)}
+          onPullDockerHub={onPullDockerHub}
+          pullingDockerHub={pullingDockerHub}
+          showCheckmark={showCheckmark}
+          sourceInstancesCount={sourceInstances.length}
+          toolbarActions={toolbarActions}
+          mobileSidebarOpen={mobileSidebarOpen}
+          onMobileSidebarOpen={openMobileSidebar}
+        />
 
-      <ContainersStatusAlerts
-        pullingDockerHub={pullingDockerHub}
-        pullingSourcesOnly={pullingSourcesOnly}
-        localPullError={localPullError}
-        onDismissError={handleDismissError}
-        blocklistError={containersPage.blocklistError}
-        onRetryBlocklist={containersPage.retryBlocklist}
-      />
+        <ContainersStatusAlerts
+          pullingDockerHub={pullingDockerHub}
+          pullingSourcesOnly={pullingSourcesOnly}
+          localPullError={localPullError}
+          onDismissError={handleDismissError}
+          blocklistError={containersPage.blocklistError}
+          onRetryBlocklist={containersPage.retryBlocklist}
+        />
 
-      <div className={styles.sourcesSidebarLayout}>
-        {/* Desktop: render sidebar inline */}
-        {!isMobile && (
-          <ErrorBoundary>
-            <div
-              className={styles.sourcesSidebar}
-              role="complementary"
-              aria-label="Container filters"
-            >
+        <div className={styles.sourcesSidebarLayout}>
+          {/* Desktop: render sidebar inline */}
+          {!isMobile && (
+            <ErrorBoundary>
+              <div
+                className={styles.sourcesSidebar}
+                role="complementary"
+                aria-label="Container filters"
+              >
+                <SourcesSidebar
+                  sourceInstances={containersPage.sortedSourceInstances}
+                  contentTab={containersPage.contentTab}
+                  onContentTabChange={(tab) => {
+                    containersPage.setContentTab(tab);
+                  }}
+                  selectedSourceInstances={containersPage.selectedSourceInstances}
+                  onSelectedSourceInstancesChange={(next) => {
+                    containersPage.setSelectedSourceInstances(next);
+                  }}
+                  selectedImageSourceFilters={selectedImageSourceFilters}
+                  onSelectedImageSourceFiltersChange={(next) => {
+                    setSelectedImageSourceFilters(next);
+                  }}
+                  onManageSources={onManageSources}
+                  onManageIntents={onManageIntents}
+                />
+              </div>
+            </ErrorBoundary>
+          )}
+
+          {/* Mobile: render sidebar in shared MobileDrawer */}
+          <MobileDrawer
+            isOpen={mobileSidebarOpen}
+            onClose={closeMobileSidebar}
+            title="Filters"
+            ariaLabel="Container filters"
+          >
+            <ErrorBoundary>
               <SourcesSidebar
                 sourceInstances={containersPage.sortedSourceInstances}
                 contentTab={containersPage.contentTab}
                 onContentTabChange={(tab) => {
                   containersPage.setContentTab(tab);
+                  closeMobileSidebar();
                 }}
                 selectedSourceInstances={containersPage.selectedSourceInstances}
                 onSelectedSourceInstancesChange={(next) => {
@@ -241,160 +309,131 @@ function ContainersPage({
                 onSelectedImageSourceFiltersChange={(next) => {
                   setSelectedImageSourceFilters(next);
                 }}
-                onManageSources={onManageSources}
-                onManageIntents={onManageIntents}
+                onManageSources={
+                  onManageSources
+                    ? () => {
+                        closeMobileSidebar();
+                        onManageSources();
+                      }
+                    : null
+                }
+                onManageIntents={
+                  onManageIntents
+                    ? () => {
+                        closeMobileSidebar();
+                        onManageIntents();
+                      }
+                    : null
+                }
               />
-            </div>
-          </ErrorBoundary>
-        )}
+            </ErrorBoundary>
+          </MobileDrawer>
 
-        {/* Mobile: render sidebar in shared MobileDrawer */}
-        <MobileDrawer
-          isOpen={mobileSidebarOpen}
-          onClose={closeMobileSidebar}
-          title="Filters"
-          ariaLabel="Container filters"
-        >
-          <ErrorBoundary>
-            <SourcesSidebar
-              sourceInstances={containersPage.sortedSourceInstances}
-              contentTab={containersPage.contentTab}
-              onContentTabChange={(tab) => {
-                containersPage.setContentTab(tab);
-                closeMobileSidebar();
-              }}
-              selectedSourceInstances={containersPage.selectedSourceInstances}
-              onSelectedSourceInstancesChange={(next) => {
-                containersPage.setSelectedSourceInstances(next);
-              }}
-              selectedImageSourceFilters={selectedImageSourceFilters}
-              onSelectedImageSourceFiltersChange={(next) => {
-                setSelectedImageSourceFilters(next);
-              }}
-              onManageSources={
-                onManageSources
-                  ? () => {
-                      closeMobileSidebar();
-                      onManageSources();
-                    }
-                  : null
-              }
-              onManageIntents={
-                onManageIntents
-                  ? () => {
-                      closeMobileSidebar();
-                      onManageIntents();
-                    }
-                  : null
-              }
-            />
-          </ErrorBoundary>
-        </MobileDrawer>
+          <div className={styles.containersContentArea}>
+            {sourceInstances.length === 0 ? (
+              <EmptyState
+                message="No sources yet. Add one in Settings, Sources."
+                className={styles.emptyState}
+              />
+            ) : (
+              <>
+                {containersPage.aggregatedContainers.isLoading && (
+                  <LoadingSpinner
+                    size="sm"
+                    message="Loading data..."
+                    className={styles.loadingIndicator}
+                  />
+                )}
 
-        <div className={styles.containersContentArea}>
-          {sourceInstances.length === 0 ? (
-            <EmptyState
-              message="No source instances configured. Add one using the + button in the sidebar."
-              className={styles.emptyState}
-            />
-          ) : (
-            <>
-              {containersPage.aggregatedContainers.isLoading && (
-                <LoadingSpinner
-                  size="sm"
-                  message="Loading data..."
-                  className={styles.loadingIndicator}
-                />
-              )}
+                {/* Tab Content */}
+                <div
+                  className={styles.contentTabPanel}
+                  role="tabpanel"
+                  id={`${containersPage.contentTab}-panel`}
+                  aria-labelledby={`${containersPage.contentTab}-tab`}
+                >
+                  <ErrorBoundary>
+                    {(containersPage.contentTab === CONTAINERS_CONTENT_TABS.UPDATES ||
+                      containersPage.contentTab === CONTAINERS_CONTENT_TABS.CURRENT) && (
+                      <ContainersTab
+                        groupedStacks={filteredGroupedStacks}
+                        isLoading={containersPage.aggregatedContainers.isLoading}
+                        hasData={hasData}
+                        showUpdates={containersPage.contentTab === CONTAINERS_CONTENT_TABS.UPDATES}
+                        dockerHubDataPulled={containersPage.dockerHubDataPulled}
+                        lastPullTime={containersPage.lastPullTime}
+                        collapsedStacks={containersPage.collapsedStacks}
+                        selectedContainers={containersPage.selectedContainers}
+                        upgrading={containersPage.upgrading}
+                        isPortainerContainer={containersPage.isPortainerContainer}
+                        getBlockedMessage={containersPage.getBlockedMessage}
+                        onToggleStack={containersPage.toggleStack}
+                        onToggleSelect={containersPage.handleToggleSelect}
+                        onUpgrade={containersPage.handleUpgrade}
+                        onOpenDetails={openDetails}
+                        developerModeEnabled={developerModeEnabled}
+                        activeUpgrades={containersPage.activeUpgrades}
+                        dismissActiveUpgrade={containersPage.dismissActiveUpgrade}
+                        onNavigateToLogs={onNavigateToLogs}
+                      />
+                    )}
 
-              {/* Tab Content */}
-              <div
-                className={styles.contentTabPanel}
-                role="tabpanel"
-                id={`${containersPage.contentTab}-panel`}
-                aria-labelledby={`${containersPage.contentTab}-tab`}
-              >
-                <ErrorBoundary>
-                  {(containersPage.contentTab === CONTAINERS_CONTENT_TABS.UPDATES ||
-                    containersPage.contentTab === CONTAINERS_CONTENT_TABS.CURRENT) && (
-                    <ContainersTab
-                      groupedStacks={filteredGroupedStacks}
-                      isLoading={containersPage.aggregatedContainers.isLoading}
-                      hasData={hasData}
-                      showUpdates={containersPage.contentTab === CONTAINERS_CONTENT_TABS.UPDATES}
-                      dockerHubDataPulled={containersPage.dockerHubDataPulled}
-                      lastPullTime={containersPage.lastPullTime}
-                      collapsedStacks={containersPage.collapsedStacks}
-                      selectedContainers={containersPage.selectedContainers}
-                      upgrading={containersPage.upgrading}
-                      isPortainerContainer={containersPage.isPortainerContainer}
-                      getBlockedMessage={containersPage.getBlockedMessage}
-                      onToggleStack={containersPage.toggleStack}
-                      onToggleSelect={containersPage.handleToggleSelect}
-                      onUpgrade={containersPage.handleUpgrade}
-                      onOpenDetails={setDetailsContainer}
-                      developerModeEnabled={developerModeEnabled}
-                      activeUpgrades={containersPage.activeUpgrades}
-                      dismissActiveUpgrade={containersPage.dismissActiveUpgrade}
-                      onNavigateToLogs={onNavigateToLogs}
-                    />
-                  )}
+                    {(containersPage.contentTab === CONTAINERS_CONTENT_TABS.ALL || starredOnly) && (
+                      <ContainersTab
+                        isStarred={isStarred}
+                        onToggleStar={toggleStar}
+                        starredOnly={starredOnly}
+                        groupedStacks={filteredGroupedStacks}
+                        isLoading={containersPage.aggregatedContainers.isLoading}
+                        hasData={hasData}
+                        showUpdates={null}
+                        showAll={true}
+                        dockerHubDataPulled={containersPage.dockerHubDataPulled}
+                        lastPullTime={containersPage.lastPullTime}
+                        collapsedStacks={containersPage.collapsedStacks}
+                        selectedContainers={containersPage.selectedContainers}
+                        upgrading={containersPage.upgrading}
+                        isPortainerContainer={containersPage.isPortainerContainer}
+                        getBlockedMessage={containersPage.getBlockedMessage}
+                        onToggleStack={containersPage.toggleStack}
+                        onToggleSelect={containersPage.handleToggleSelect}
+                        onUpgrade={containersPage.handleUpgrade}
+                        onOpenDetails={openDetails}
+                        developerModeEnabled={developerModeEnabled}
+                        activeUpgrades={containersPage.activeUpgrades}
+                        dismissActiveUpgrade={containersPage.dismissActiveUpgrade}
+                        onNavigateToLogs={onNavigateToLogs}
+                      />
+                    )}
 
-                  {(containersPage.contentTab === CONTAINERS_CONTENT_TABS.ALL || starredOnly) && (
-                    <ContainersTab
-                      isStarred={isStarred}
-                      onToggleStar={toggleStar}
-                      starredOnly={starredOnly}
-                      groupedStacks={filteredGroupedStacks}
-                      isLoading={containersPage.aggregatedContainers.isLoading}
-                      hasData={hasData}
-                      showUpdates={null}
-                      showAll={true}
-                      dockerHubDataPulled={containersPage.dockerHubDataPulled}
-                      lastPullTime={containersPage.lastPullTime}
-                      collapsedStacks={containersPage.collapsedStacks}
-                      selectedContainers={containersPage.selectedContainers}
-                      upgrading={containersPage.upgrading}
-                      isPortainerContainer={containersPage.isPortainerContainer}
-                      getBlockedMessage={containersPage.getBlockedMessage}
-                      onToggleStack={containersPage.toggleStack}
-                      onToggleSelect={containersPage.handleToggleSelect}
-                      onUpgrade={containersPage.handleUpgrade}
-                      onOpenDetails={setDetailsContainer}
-                      developerModeEnabled={developerModeEnabled}
-                      activeUpgrades={containersPage.activeUpgrades}
-                      dismissActiveUpgrade={containersPage.dismissActiveUpgrade}
-                      onNavigateToLogs={onNavigateToLogs}
-                    />
-                  )}
+                    {containersPage.contentTab === CONTAINERS_CONTENT_TABS.UNUSED && (
+                      <UnusedTab
+                        unusedImages={containersPage.sourceUnusedImages}
+                        loadError={unusedImagesError}
+                        onRetryLoad={() => fetchUnusedImages()}
+                        isLoading={containersPage.aggregatedContainers.isLoading}
+                        hasData={hasData}
+                        selectedImages={containersPage.selectedImages}
+                        deletingImages={containersPage.deletingImages}
+                        formatBytes={containersPage.formatBytes}
+                        onToggleImageSelect={containersPage.handleToggleImageSelect}
+                        onDeleteImage={containersPage.handleDeleteImage}
+                        executeDeleteImage={containersPage.executeDeleteImage}
+                        onDeleteImages={containersPage.handleDeleteImages}
+                        executeDeleteImages={containersPage.executeDeleteImages}
+                        collapsedUnusedImages={containersPage.collapsedUnusedImages}
+                        onToggleCollapsed={handleToggleCollapsed}
+                      />
+                    )}
 
-                  {containersPage.contentTab === CONTAINERS_CONTENT_TABS.UNUSED && (
-                    <UnusedTab
-                      unusedImages={containersPage.sourceUnusedImages}
-                      loadError={unusedImagesError}
-                      onRetryLoad={() => fetchUnusedImages()}
-                      isLoading={containersPage.aggregatedContainers.isLoading}
-                      hasData={hasData}
-                      selectedImages={containersPage.selectedImages}
-                      deletingImages={containersPage.deletingImages}
-                      formatBytes={containersPage.formatBytes}
-                      onToggleImageSelect={containersPage.handleToggleImageSelect}
-                      onDeleteImage={containersPage.handleDeleteImage}
-                      executeDeleteImage={containersPage.executeDeleteImage}
-                      onDeleteImages={containersPage.handleDeleteImages}
-                      executeDeleteImages={containersPage.executeDeleteImages}
-                      collapsedUnusedImages={containersPage.collapsedUnusedImages}
-                      onToggleCollapsed={handleToggleCollapsed}
-                    />
-                  )}
-
-                  {containersPage.contentTab === CONTAINERS_CONTENT_TABS.HISTORY && (
-                    <UpgradeHistoryTab />
-                  )}
-                </ErrorBoundary>
-              </div>
-            </>
-          )}
+                    {containersPage.contentTab === CONTAINERS_CONTENT_TABS.HISTORY && (
+                      <UpgradeHistoryTab />
+                    )}
+                  </ErrorBoundary>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
@@ -403,10 +442,10 @@ function ContainersPage({
         isOpen={batchDeleteConfirm}
         onClose={() => setBatchDeleteConfirm(false)}
         onConfirm={handleBatchDeleteConfirm}
-        title="Delete Images?"
-        message={`Delete ${containersPage.selectedImages.size} selected image(s)? This action cannot be undone.`}
-        confirmText="Delete"
-        cancelText="Cancel"
+        title={`Delete ${containersPage.selectedImages.size} image${containersPage.selectedImages.size === 1 ? "" : "s"}?`}
+        message="They are removed from the source. A container that needs one later has to download it again."
+        confirmText="Delete images"
+        busyText="Deleting…"
         variant="danger"
       />
 
@@ -437,26 +476,6 @@ function ContainersPage({
         onConfirmForBanner={(container) => containersPage.confirmAndStartUpgrade(container)}
         onNavigateToLogs={onNavigateToLogs}
       />
-
-      {detailsContainer && (
-        <ContainerDebugModal
-          key={getContainerKey(detailsContainer)}
-          container={detailsContainer}
-          busy={!!containersPage.upgrading[getContainerKey(detailsContainer)]}
-          blockedMessage={
-            containersPage.isPortainerContainer(detailsContainer)
-              ? containersPage.getBlockedMessage(detailsContainer)
-              : null
-          }
-          onRepull={() => {
-            closeContainerDetails();
-            containersPage.handleUpgrade({ ...detailsContainer, repull: true });
-          }}
-          onStarted={fetchContainers}
-          onClose={closeContainerDetails}
-          developerModeEnabled={developerModeEnabled}
-        />
-      )}
 
       {/* Error Modal for Container Upgrade Failures */}
       <ErrorModal

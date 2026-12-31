@@ -1,0 +1,30 @@
+.footer {
+  margin-top: 24px;
+}
+
+.error {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--dodger-red);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dodger-red) 10%, transparent);
+  color: var(--text-primary);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.delete {
+  margin-right: auto;
+}
+
+.actions .delete {
+  color: var(--text-danger);
+}

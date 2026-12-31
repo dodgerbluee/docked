@@ -1,70 +1,32 @@
-import React, { useState } from "react";
-import LogsTab from "../components/settings/LogsTab";
+import React from "react";
+import PropTypes from "prop-types";
+import { adminPath } from "../constants/routes";
+import { ADMIN_TABS, ADMIN_TAB_LABELS } from "../constants/admin";
+import AdvancedTab from "../components/admin/AdvancedTab";
+import LogsTab from "../components/admin/LogsTab";
+import SignInTab from "../components/admin/SignInTab";
 import UsersTab from "../components/admin/UsersTab";
-import AdminGeneralTab from "../components/admin/AdminGeneralTab";
-import SSOTab from "../components/admin/SSOTab";
-import AdminTabNavigation from "../components/admin/AdminTabNavigation";
-import LoadingSpinner from "../components/ui/LoadingSpinner";
-import { ADMIN_TABS } from "../constants/admin";
-import { useAdminGeneralSettings } from "../hooks/useAdminGeneralSettings";
-import styles from "./AdminPage.module.css";
+import SectionPage from "./SectionPage";
 
-/**
- * AdminPage Component
- * Admin-only page containing logs and other administrative features
- */
-function AdminPage() {
-  const [activeTab, setActiveTab] = useState(ADMIN_TABS.GENERAL);
-  const adminSettings = useAdminGeneralSettings();
+const TABS = Object.values(ADMIN_TABS).map((id) => ({
+  id,
+  label: ADMIN_TAB_LABELS[id],
+  path: adminPath(id),
+}));
 
-  const renderTabContent = () => {
-    switch (activeTab) {
-      case ADMIN_TABS.GENERAL:
-        return !adminSettings.isInitialized ? (
-          <LoadingSpinner size="md" message="Loading settings..." />
-        ) : (
-          <AdminGeneralTab
-            localLogLevel={adminSettings.localLogLevel}
-            handleLogLevelChange={adminSettings.handleLogLevelChange}
-            localDebugEndpointsEnabled={adminSettings.localDebugEndpointsEnabled}
-            handleDebugEndpointsChange={adminSettings.handleDebugEndpointsChange}
-            generalSettingsChanged={adminSettings.generalSettingsChanged}
-            generalSettingsSaving={adminSettings.generalSettingsSaving}
-            generalSettingsSuccess={adminSettings.generalSettingsSuccess}
-            handleSaveGeneralSettings={adminSettings.handleSaveGeneralSettings}
-            loadError={adminSettings.loadError}
-            onRetryLoad={() => {
-              adminSettings.fetchLogLevel();
-              adminSettings.fetchDebugEndpointsEnabled();
-            }}
-          />
-        );
-      case ADMIN_TABS.USERS:
-        return <UsersTab />;
-      case ADMIN_TABS.SSO:
-        return <SSOTab />;
-      case ADMIN_TABS.LOGS:
-        return <LogsTab />;
-      default:
-        return <LogsTab />;
-    }
+/** What only an instance admin can see and change. */
+export default function AdminPage({ account }) {
+  const tabs = {
+    [ADMIN_TABS.USERS]: () => <UsersTab accountId={account?.id} />,
+    [ADMIN_TABS.SIGN_IN]: () => <SignInTab />,
+    [ADMIN_TABS.LOGS]: () => <LogsTab />,
+    [ADMIN_TABS.ADVANCED]: () => <AdvancedTab />,
   };
-
   return (
-    <div className={styles.adminPage}>
-      <div className={styles.summaryHeader}>
-        <div className={styles.headerContent}>
-          <h2 className={styles.adminHeader}>Admin</h2>
-        </div>
-      </div>
-
-      {/* Tab Navigation */}
-      <AdminTabNavigation activeTab={activeTab} onTabChange={setActiveTab} />
-
-      {/* Tab Content */}
-      <div className={styles.contentTabPanel}>{renderTabContent()}</div>
-    </div>
+    <SectionPage title="Admin" tabs={TABS}>
+      {(tab) => tabs[tab]()}
+    </SectionPage>
   );
 }
 
-export default AdminPage;
+AdminPage.propTypes = { account: PropTypes.object };

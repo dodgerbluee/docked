@@ -1,4 +1,12 @@
 /* CSS Variables - Dodger Home (Light Mode) */
+html {
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 :root {
   /* Dodger Home Colors - White, Blue, Red accents, Black text */
   --bg-primary: #ffffff;
@@ -19,6 +27,10 @@
   --border-color: #e0e0e0;
   --shadow: rgba(0, 0, 0, 0.1);
   --header-bg: #ffffff;
+  /* Red and green that stay readable as text on this theme's background */
+  --text-danger: #b3151a;
+  --text-success: #15803d;
+  --text-warning: #92400e;
 
   /* Spacing Tokens - Design System */
   --spacing-xs: 4px;
@@ -107,6 +119,7 @@
 }
 
 /* Dark Mode - Dodger Away Colors */
+html[data-theme="dark"],
 body.dark-mode {
   --bg-primary: #1a1a1a;
   --bg-secondary: #1a1a1a;
@@ -126,6 +139,9 @@ body.dark-mode {
   --border-color: #404040;
   --shadow: rgba(0, 0, 0, 0.5);
   --header-bg: #1a1a1a;
+  --text-danger: #ff8a8d;
+  --text-success: #4ade80;
+  --text-warning: #fbbf24;
 }
 
 .App {

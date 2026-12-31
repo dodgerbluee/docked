@@ -48,7 +48,6 @@ function CreateIntentModal({
       onClose={onClose}
       title={isEditing ? "Edit Intent" : "Create Intent"}
       size={showApps ? "xl" : "lg"}
-      fullScreenMobile
     >
       {!initialData && (
         <div className={styles.segment}>

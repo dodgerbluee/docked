@@ -10,8 +10,6 @@
   overflow: hidden;
   background: var(--bg-tertiary);
   margin-bottom: 20px;
-  width: 100%;
-  max-width: 400px;
 }
 
 .imageContainer {
@@ -20,6 +18,7 @@
   height: 400px;
   overflow: hidden;
   background: var(--bg-tertiary);
+  touch-action: none;
 }
 
 .previewImage {
@@ -66,39 +65,13 @@
   accent-color: var(--dodger-blue);
 }
 
-.helpText {
-  color: var(--text-secondary);
-  font-size: 0.85rem;
-  margin: 0;
-}
-
-.actions {
-  display: flex;
-  gap: 12px;
-}
-
 body.dark-mode .cropOverlay {
   border-color: var(--dodger-blue-light);
 }
 
-/* ==================== Mobile Responsive ==================== */
-@media (max-width: 768px) {
+/* The crop is worked out in 400 units; a phone shows the same square smaller. */
+@media (max-width: 480px) {
   .imageContainer {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1;
-    max-width: 100%;
-  }
-
-  .previewContainer {
-    max-width: 100%;
-  }
-
-  .actions {
-    flex-direction: column;
-  }
-
-  .actions > * {
-    width: 100%;
+    zoom: 0.78;
   }
 }

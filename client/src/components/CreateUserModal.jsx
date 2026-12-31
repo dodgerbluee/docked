@@ -259,7 +259,14 @@ function CreateUserModal({ isOpen, onClose, onSuccess }) {
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Create User Account" size="md">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Create an account"
+      size="sm"
+      isBusy={loading || verifying}
+      isDirty={!!(formData.username || formData.password || formData.email)}
+    >
       {codeStatusError && (
         <Alert variant="error" role="alert">
           <p>

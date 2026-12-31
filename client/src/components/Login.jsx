@@ -9,6 +9,9 @@ import "./Login.css";
 import { API_BASE_URL } from "../constants/api";
 import CreateUserModal from "./CreateUserModal";
 import ImportUsersModal from "./ImportUsersModal";
+import { graphqlClient } from "../graphql/client";
+import { SIGN_UP_STATUS_QUERY } from "../graphql/queries";
+import { beginSession } from "../utils/session";
 import { Upload, UserPlus, LogIn } from "lucide-react";
 
 const AuthentikIcon = ({ size = 18 }) => (
@@ -33,6 +36,9 @@ function Login({ onLogin }) {
   const [createUserSuccess, setCreateUserSuccess] = useState("");
   const [oauthProviders, setOauthProviders] = useState([]);
   const [allowLocalLogin, setAllowLocalLogin] = useState(true);
+  // With password sign-in off, instance admins can still use theirs: SSO may be down.
+  const [adminPassword, setAdminPassword] = useState(false);
+  const [signUp, setSignUp] = useState({ open: false, first: false });
 
   // NOTE: deliberately does NOT clear authToken/refreshToken/username here.
   // Mounting Login is not proof that this browser's session is over: a
@@ -56,6 +62,14 @@ function Login({ onLogin }) {
       }
     };
     fetchProviders();
+
+    graphqlClient
+      .query(SIGN_UP_STATUS_QUERY, {})
+      .toPromise()
+      .then(({ data }) => {
+        if (!data) return;
+        setSignUp({ open: data.registrationOpen, first: data.registrationCodeRequired });
+      });
   }, []);
 
   const handleSubmit = async (e) => {
@@ -87,8 +101,8 @@ function Login({ onLogin }) {
         setCreateUserSuccess("");
         // Clear welcome modal flag on new login (so it shows again for new users)
         localStorage.removeItem("welcomeModalShown");
-        // Store token in localStorage
-        localStorage.setItem("authToken", response.data.token);
+        const session = await beginSession(response.data.token);
+        localStorage.setItem("authToken", session);
         localStorage.setItem("username", username);
         // Store role if provided
         if (response.data.role) {
@@ -99,16 +113,16 @@ function Login({ onLogin }) {
           localStorage.setItem("instanceAdmin", response.data.instanceAdmin ? "true" : "false");
         }
         onLogin(
-          response.data.token,
+          session,
           username,
-          response.data.role || "Administrator",
+          response.data.role || "Member",
           response.data.instanceAdmin || false
         );
       } else {
-        setError(response.data.error || "Login failed");
+        setError(response.data.error || "Sign-in failed");
       }
     } catch (err) {
-      setError(err.response?.data?.error || "Failed to connect to server. Please try again.");
+      setError(err.response?.data?.error || "The server could not be reached. Try again.");
     } finally {
       setLoading(false);
     }
@@ -122,13 +136,13 @@ function Login({ onLogin }) {
   };
 
   return (
-    <div className="login-container" role="main" aria-label="Login page">
+    <div className="login-container" role="main" aria-label="Sign in">
       <div className="login-card">
         <div className="login-header">
           <h1>
             <img
               src="/img/logo.png"
-              alt="Docked"
+              alt=""
               style={{
                 height: "2em",
                 verticalAlign: "middle",
@@ -138,7 +152,7 @@ function Login({ onLogin }) {
             />
             <img
               src="/img/text-header.png"
-              alt="docked"
+              alt="Docked"
               className="login-logo-text"
               style={{
                 height: "1.25em",
@@ -148,12 +162,12 @@ function Login({ onLogin }) {
               }}
             />
           </h1>
-          <p>Update Manager</p>
+          <p>Sign in to manage container updates</p>
         </div>
-        {allowLocalLogin && (
+        {(allowLocalLogin || adminPassword) && (
           <form onSubmit={handleSubmit} className="login-form">
             {createUserSuccess && (
-              <div className="success-message" role="alert" aria-live="assertive">
+              <div className="success-message" role="status">
                 {createUserSuccess}
               </div>
             )}
@@ -187,7 +201,7 @@ function Login({ onLogin }) {
               />
             </div>
             {error && (
-              <div className="error-message" role="alert" aria-live="assertive">
+              <div className="error-message" role="alert">
                 {error}
               </div>
             )}
@@ -196,15 +210,14 @@ function Login({ onLogin }) {
               className="login-button"
               disabled={loading || !username || !password}
               aria-busy={loading}
-              aria-label={loading ? "Logging in, please wait" : "Login to your account"}
             >
-              {loading ? "Logging in..." : "Login"}
+              {loading ? "Signing in…" : "Sign in"}
             </button>
           </form>
         )}
         {oauthProviders.length > 0 && (
           <>
-            {allowLocalLogin && (
+            {(allowLocalLogin || adminPassword) && (
               <div className="oauth-divider">
                 <span>or</span>
               </div>
@@ -230,38 +243,37 @@ function Login({ onLogin }) {
             </div>
           </>
         )}
-        {!allowLocalLogin && error && (
-          <div
-            className="error-message"
-            role="alert"
-            aria-live="assertive"
-            style={{ marginTop: "16px" }}
+        {!allowLocalLogin && !adminPassword && (
+          <button
+            type="button"
+            className="admin-password-button"
+            onClick={() => setAdminPassword(true)}
           >
-            {error}
-          </div>
+            Instance admin? Use your password
+          </button>
         )}
-        {allowLocalLogin && (
+        {signUp.open && (
           <div className="create-user-section">
             <button
               type="button"
               className="create-user-button"
               onClick={() => setShowCreateUserModal(true)}
               disabled={loading}
-              aria-label="Create a new user account"
             >
-              <UserPlus size={18} style={{ marginRight: "8px" }} />
-              Create User
+              <UserPlus size={18} />
+              {signUp.first ? "Create the first account" : "Create an account"}
             </button>
-            <button
-              type="button"
-              className="import-users-button"
-              onClick={() => setShowImportUsersModal(true)}
-              disabled={loading}
-              aria-label="Import users from JSON file"
-              title="Import Users"
-            >
-              <Upload size={16} />
-            </button>
+            {signUp.first && (
+              <button
+                type="button"
+                className="create-user-button"
+                onClick={() => setShowImportUsersModal(true)}
+                disabled={loading}
+              >
+                <Upload size={18} />
+                Import users
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -272,7 +284,9 @@ function Login({ onLogin }) {
           setCreateUserSuccess("");
         }}
         onSuccess={(username) => {
-          setCreateUserSuccess(`Successfully created ${username}!`);
+          setCreateUserSuccess(`Account ${username} is ready. Sign in to continue.`);
+          setUsername(username);
+          setSignUp((status) => ({ ...status, first: false }));
           setShowCreateUserModal(false);
         }}
       />

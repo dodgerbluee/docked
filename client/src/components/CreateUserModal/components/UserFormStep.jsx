@@ -7,6 +7,7 @@ import PropTypes from "prop-types";
 import Input from "../../ui/Input";
 import Button from "../../ui/Button";
 import Alert from "../../ui/Alert";
+import { MIN_PASSWORD_LENGTH, PASSWORD_HINT } from "../../../utils/validation";
 import styles from "../../CreateUserModal.module.css";
 
 /**
@@ -78,14 +79,14 @@ const UserFormStep = ({
           required
           autoComplete="new-password"
           disabled={loading}
-          minLength={8}
-          helperText="Must be at least 8 characters long"
+          minLength={MIN_PASSWORD_LENGTH}
+          helperText={PASSWORD_HINT}
           className={styles.formField}
         />
 
         <Input
           id="confirmPassword"
-          label="Confirm Password"
+          label="Confirm password"
           type="password"
           value={formData.confirmPassword}
           onChange={onChange("confirmPassword")}
@@ -121,7 +122,7 @@ const UserFormStep = ({
           }
           className={styles.submitButton}
         >
-          {loading ? "Creating..." : "Create User"}
+          {loading ? "Creating…" : "Create account"}
         </Button>
       </div>
     </form>

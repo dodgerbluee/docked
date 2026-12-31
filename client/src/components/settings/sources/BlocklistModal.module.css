@@ -1,0 +1,24 @@
+.list {
+  margin-bottom: 20px;
+}
+
+.empty {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.add {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.add > div {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.add > button {
+  flex-shrink: 0;
+}

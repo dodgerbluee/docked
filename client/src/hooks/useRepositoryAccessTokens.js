@@ -10,8 +10,9 @@ import {
  * useRepositoryAccessTokens Hook
  * Manages repository access tokens (GitHub/GitLab) via GraphQL
  */
-export function useRepositoryAccessTokens({ activeSection }) {
+export function useRepositoryAccessTokens({ activeSection } = {}) {
   const [tokens, setTokens] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -26,6 +27,7 @@ export function useRepositoryAccessTokens({ activeSection }) {
       console.error("Error fetching repository access tokens:", err);
       setError(err.message || "Failed to fetch repository access tokens");
     } finally {
+      setLoaded(true);
       setLoading(false);
     }
   }, []);
@@ -103,6 +105,7 @@ export function useRepositoryAccessTokens({ activeSection }) {
 
   return {
     tokens,
+    loaded,
     loading,
     error,
     fetchTokens,

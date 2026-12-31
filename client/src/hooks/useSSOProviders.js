@@ -8,6 +8,7 @@ import {
   DELETE_SSO_PROVIDER_MUTATION,
   TEST_SSO_PROVIDER_MUTATION,
   SET_SSO_SETTINGS_MUTATION,
+  SET_ALLOW_REGISTRATION_MUTATION,
 } from "../graphql/queries";
 
 /**
@@ -126,17 +127,19 @@ export function useSSOProviders() {
             "SSO settings could not be loaded, so saving is disabled. Saving now would replace them with defaults.",
         };
       }
-      const { data, error: gqlError } = await graphqlClient
-        .mutation(SET_SSO_SETTINGS_MUTATION, {
-          allowLocalLogin: Boolean(newSettings.allowLocalLogin),
-        })
-        .toPromise();
-      if (gqlError) throw new Error(gqlError.message);
-      if (!data?.setSSOSettings?.success) {
-        return {
-          success: false,
-          error: data?.setSSOSettings?.message || "Could not save the SSO settings",
-        };
+      if (newSettings.allowLocalLogin !== undefined) {
+        const { data, error: gqlError } = await graphqlClient
+          .mutation(SET_SSO_SETTINGS_MUTATION, { allowLocalLogin: newSettings.allowLocalLogin })
+          .toPromise();
+        if (gqlError) throw new Error(gqlError.message);
+        requireSuccess(data?.setSSOSettings, "The setting could not be saved.");
+      }
+      if (newSettings.allowRegistration !== undefined) {
+        const { data, error: gqlError } = await graphqlClient
+          .mutation(SET_ALLOW_REGISTRATION_MUTATION, { allowed: newSettings.allowRegistration })
+          .toPromise();
+        if (gqlError) throw new Error(gqlError.message);
+        requireSuccess(data?.setAllowRegistration, "The setting could not be saved.");
       }
       await fetchSettings();
       return { success: true };

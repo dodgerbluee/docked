@@ -25,8 +25,6 @@ export const TAB_NAMES = {
   INTENTS: "intents",
   ANALYTICS: "analytics",
   SETTINGS: "settings",
-  CONFIGURATION: "configuration",
-  BATCH_LOGS: "batch-logs",
   ADMIN: "admin",
 };
 
@@ -34,20 +32,4 @@ export const CONTENT_TABS = {
   UPDATES: "updates",
   CURRENT: "current",
   UNUSED: "unused",
-};
-
-export const SETTINGS_TABS = {
-  GENERAL: "general",
-  USERNAME: "username",
-  PASSWORD: "password",
-  SOURCES: "sources",
-  DOCKERHUB: "dockerhub",
-  AVATAR: "avatar",
-  BATCH: "batch",
-  USER_DETAILS: "userdetails",
-};
-
-export const CONFIGURATION_TABS = {
-  HISTORY: "history",
-  SETTINGS: "settings",
 };

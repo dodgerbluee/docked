@@ -104,9 +104,14 @@ describe("useUserCreation bootstrap login", () => {
 
   it("installs bootstrap credentials and mirrors handleLogin for the live session", async () => {
     createPostMock.mockResolvedValue({ data: { success: true } });
-    loginPostMock.mockResolvedValue({
-      data: { success: true, token: "TOKEN-A", role: "Administrator", instanceAdmin: true },
-    });
+    // The login's token is exchanged for a cookie session; only its marker is kept.
+    loginPostMock.mockImplementation(async (url) =>
+      url.endsWith("/api/auth/session")
+        ? { data: { session: "session.a" } }
+        : {
+            data: { success: true, token: "TOKEN-A", role: "Administrator", instanceAdmin: true },
+          }
+    );
 
     const genBefore = getSessionGeneration();
     const { result } = setup();
@@ -115,8 +120,12 @@ describe("useUserCreation bootstrap login", () => {
       await result.current.createUserWithConfig();
     });
 
-    expect(loginPostMock).toHaveBeenCalledTimes(1);
-    expect(localStorage.getItem("authToken")).toBe("TOKEN-A");
+    expect(loginPostMock.mock.calls.map(([url]) => url)).toEqual([
+      expect.stringContaining("/api/auth/login"),
+      expect.stringContaining("/api/auth/session"),
+    ]);
+    expect(loginPostMock.mock.calls[1][2].headers.Authorization).toBe("Bearer TOKEN-A");
+    expect(localStorage.getItem("authToken")).toBe("session.a");
     expect(localStorage.getItem("userRole")).toBe("Administrator");
     // Mirrors useAuth.handleLogin: fresh urql+graphql-ws pair and a fresh
     // cache generation before the credentials go in.

@@ -1,323 +1,75 @@
-.usersTab {
-  width: 100%;
-}
-
-.header {
-  margin-bottom: 24px;
-}
-
-.title {
-  margin: 0 0 8px 0;
-  color: var(--text-primary);
-  font-size: 1.5rem;
-  font-weight: 600;
-}
-
-.subtitle {
+.users {
   margin: 0;
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-}
-
-.tableContainer {
-  overflow-x: auto;
-  border-radius: 8px;
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--border-color);
-  background: var(--bg-primary);
+  border-radius: 12px;
+  list-style: none;
 }
 
-.usersTable {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.usersTable thead {
-  background: var(--bg-secondary);
-  border-bottom: 2px solid var(--border-color);
-}
-
-.usersTable th {
-  padding: 12px 16px;
-  text-align: left;
-  font-weight: 600;
-  color: var(--text-primary);
-  font-size: 0.9rem;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.usersTable tbody tr {
-  border-bottom: 1px solid var(--border-color);
-  transition: background-color 0.2s;
-}
-
-.usersTable tbody tr.clickableRow {
-  cursor: pointer;
-}
-
-.usersTable tbody tr:hover {
-  background: var(--bg-secondary);
-}
-
-.usersTable tbody tr:last-child {
-  border-bottom: none;
-}
-
-.usersTable td {
-  padding: 16px;
-  color: var(--text-primary);
-  font-size: 0.95rem;
-}
-
-.username {
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.email {
-  color: var(--text-secondary);
-}
-
-.date {
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-  text-align: right;
-}
-
-.dateHeader {
-  text-align: right;
-}
-
-.actionsCell {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.role {
-  text-align: left;
-}
-
-.roleBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border-radius: 20px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  white-space: nowrap;
-  transition: all 0.2s ease;
-}
-
-.roleBadgeIcon {
-  flex-shrink: 0;
-}
-
-/* Instance Admin - Most prestigious (Gold/Premium) */
-.roleBadgeInstanceAdmin {
-  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
-  color: #ffffff;
-  box-shadow: 0 2px 8px rgba(251, 191, 36, 0.3);
-  border: 1px solid rgba(251, 191, 36, 0.5);
-}
-
-body.dark-mode .roleBadgeInstanceAdmin {
-  background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
-  box-shadow: 0 2px 8px rgba(251, 191, 36, 0.4);
-  border: 1px solid rgba(251, 191, 36, 0.6);
-}
-
-.roleBadgeInstanceAdmin:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(251, 191, 36, 0.4);
-}
-
-/* Admin - Middle tier (Blue) */
-.roleBadgeAdmin {
-  background: linear-gradient(135deg, rgba(30, 144, 255, 0.15) 0%, rgba(30, 144, 255, 0.25) 100%);
-  color: var(--dodger-blue);
-  border: 1px solid rgba(30, 144, 255, 0.3);
-}
-
-body.dark-mode .roleBadgeAdmin {
-  background: linear-gradient(135deg, rgba(30, 136, 229, 0.2) 0%, rgba(30, 136, 229, 0.3) 100%);
-  color: var(--dodger-blue-light);
-  border: 1px solid rgba(30, 136, 229, 0.4);
-}
-
-.roleBadgeAdmin:hover {
-  background: linear-gradient(135deg, rgba(30, 144, 255, 0.25) 0%, rgba(30, 144, 255, 0.35) 100%);
-  border-color: var(--dodger-blue);
-}
-
-body.dark-mode .roleBadgeAdmin:hover {
-  background: linear-gradient(135deg, rgba(30, 136, 229, 0.3) 0%, rgba(30, 136, 229, 0.4) 100%);
-  border-color: var(--dodger-blue-light);
-}
-
-/* Member - Lowest tier (Gray/Subtle) */
-.roleBadgeMember {
-  background: rgba(156, 163, 175, 0.15);
-  color: var(--text-secondary);
-  border: 1px solid var(--border-color);
-}
-
-body.dark-mode .roleBadgeMember {
-  background: rgba(156, 163, 175, 0.2);
-  color: var(--text-tertiary);
-  border: 1px solid rgba(156, 163, 175, 0.3);
-}
-
-.roleBadgeMember:hover {
-  background: rgba(156, 163, 175, 0.2);
-  border-color: rgba(156, 163, 175, 0.4);
-}
-
-body.dark-mode .roleBadgeMember:hover {
-  background: rgba(156, 163, 175, 0.25);
-  border-color: rgba(156, 163, 175, 0.4);
-}
-
-.userActions {
-  margin-top: 32px;
-  padding-top: 24px;
+.users li + li {
   border-top: 1px solid var(--border-color);
 }
 
-.actionButtons {
+.user {
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
-  margin-top: 16px;
+  width: 100%;
+  min-height: 68px;
+  padding: 12px 16px;
+  border: 0;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-.actionButtons .actionButton {
-  box-sizing: border-box;
-  width: 160px;
-  height: 40px;
-  padding: 0 16px;
-  gap: 8px;
-  font-size: 0.9375rem;
+.user:hover {
+  background: var(--bg-tertiary);
+}
+
+.user:focus-visible {
+  outline: 2px solid var(--dodger-blue);
+  outline-offset: -2px;
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+}
+
+.name,
+.detail {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.name {
   font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: 0.01em;
-  -webkit-font-smoothing: antialiased;
-  border-width: 1px;
-  border-style: solid;
-  border-color: var(--border-color);
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease;
 }
 
-.actionButtons .actionButton:hover:not(:disabled) {
-  background: var(--bg-secondary);
-  border-color: var(--dodger-blue);
-  color: var(--dodger-blue);
+.detail {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
 }
 
-.actionButtons .actionButton:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
-body.dark-mode .actionButtons .actionButton {
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  border-color: var(--border-color);
-}
-
-body.dark-mode .actionButtons .actionButton:hover:not(:disabled) {
-  background: var(--bg-secondary);
-  border-color: var(--dodger-blue-light);
-  color: var(--dodger-blue-light);
-}
-
-/* ==================== Mobile Responsive ==================== */
-@media (max-width: 768px) {
-  .title {
-    font-size: 1.25rem;
+@media (max-width: 600px) {
+  .user {
+    flex-wrap: wrap;
   }
 
-  .header {
-    margin-bottom: 16px;
-  }
-
-  /* Hide the table on mobile, show cards instead */
-  .tableContainer {
-    border: none;
-    background: transparent;
-    overflow-x: visible;
-  }
-
-  .usersTable thead {
-    display: none;
-  }
-
-  .usersTable,
-  .usersTable tbody {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+  .badges {
+    justify-content: flex-start;
     width: 100%;
-  }
-
-  .usersTable tbody tr {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 14px;
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    background: var(--bg-primary);
-  }
-
-  .usersTable tbody tr:last-child {
-    border-bottom: 1px solid var(--border-color);
-  }
-
-  .usersTable td {
-    padding: 0;
-    border-bottom: none;
-    font-size: 0.9rem;
-  }
-
-  .date {
-    text-align: left;
-  }
-
-  .username {
-    font-size: 1rem;
-  }
-
-  .roleBadge {
-    align-self: flex-start;
-  }
-
-  .roleBadgeInstanceAdmin:hover,
-  .roleBadgeAdmin:hover,
-  .roleBadgeMember:hover {
-    transform: none;
-  }
-
-  .userActions {
-    margin-top: 20px;
-    padding-top: 16px;
-  }
-
-  .actionButtons {
-    gap: 10px;
-  }
-
-  .actionButtons .actionButton {
-    width: 100%;
-    min-height: var(--touch-target-min);
+    padding-left: 56px;
   }
 }
