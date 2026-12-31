@@ -7,7 +7,9 @@
 
 import React, { memo } from "react";
 import PropTypes from "prop-types";
-import { Loader, Clock, Server, Github, Gitlab, ExternalLink } from "lucide-react";
+import { Loader, Clock, Server, ExternalLink } from "lucide-react";
+import GitHubIcon from "../icons/GitHubIcon";
+import GitLabIcon from "../icons/GitLabIcon";
 import styles from "./AppCard.module.css";
 import { hasVersionUpdate } from "../../utils/versionHelpers";
 
@@ -38,10 +40,10 @@ function getRepoInfo(versionSource) {
   if (!versionSource?.repo) return null;
   const type = (versionSource.type || "").toLowerCase();
   if (type === "github") {
-    return { url: `https://github.com/${versionSource.repo}`, Icon: Github };
+    return { url: `https://github.com/${versionSource.repo}`, Icon: GitHubIcon };
   }
   if (type === "gitlab") {
-    return { url: `https://gitlab.com/${versionSource.repo}`, Icon: Gitlab };
+    return { url: `https://gitlab.com/${versionSource.repo}`, Icon: GitLabIcon };
   }
   // Unknown source type — still link with a generic icon
   return { url: versionSource.repo, Icon: ExternalLink };

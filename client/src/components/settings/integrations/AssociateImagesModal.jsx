@@ -35,7 +35,7 @@ const AssociateImagesModal = ({ isOpen, onClose, token }) => {
   const activeTokenKeyRef = useRef(tokenKey);
   const requestSeqRef = useRef(0);
   // True when the current token's existing associations could not be loaded.
-  const assocLoadFailedRef = useRef(false);
+  const [assocLoadFailed, setAssocLoadFailed] = useState(false);
   // The association list arrives after the container list, so the modal can be
   // fully rendered while it is still in flight. Saving then sends the empty
   // initial selection, and the input replaces the whole association set.
@@ -60,7 +60,7 @@ const AssociateImagesModal = ({ isOpen, onClose, token }) => {
       if (!isRequestCurrent(key, seq)) return;
       const entry = (data?.repositoryTokens || []).find((t) => String(t.id) === String(token.id));
       const associatedImageRepos = (entry?.associatedImages || []).map((i) => i.imageRepo);
-      assocLoadFailedRef.current = false;
+      setAssocLoadFailed(false);
       setSelectedImages(new Set(associatedImageRepos));
       setAssocLoading(false);
     } catch (err) {
@@ -70,7 +70,7 @@ const AssociateImagesModal = ({ isOpen, onClose, token }) => {
       // links the moment the user presses Save. Remember the failure and
       // block the save until the load succeeds.
       if (isRequestCurrent(key, seq)) {
-        assocLoadFailedRef.current = true;
+        setAssocLoadFailed(true);
         setSelectedImages(new Set());
         setAssocLoading(false);
         setError(
@@ -211,7 +211,7 @@ const AssociateImagesModal = ({ isOpen, onClose, token }) => {
     if (!token) return;
     // ...but an empty selection that came from a FAILED load is not a user
     // intent to clear: refuse rather than wipe associations we never saw.
-    if (assocLoadFailedRef.current) {
+    if (assocLoadFailed) {
       setError("Image associations failed to load - close and reopen the modal to retry.");
       return;
     }
@@ -260,7 +260,7 @@ const AssociateImagesModal = ({ isOpen, onClose, token }) => {
   if (!token) return null;
 
   // A failed load needs a retry; a failed save belongs with the actions.
-  const loadFailed = Boolean(error) && (containers.length === 0 || assocLoadFailedRef.current);
+  const loadFailed = Boolean(error) && (containers.length === 0 || assocLoadFailed);
 
   return (
     <Modal

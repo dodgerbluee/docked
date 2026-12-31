@@ -905,9 +905,10 @@ function IntentDetailModal({
     return epoch === openEpochRef.current && activeIntentIdRef.current === intentId;
   }, []);
 
+  const intentId = intent?.id;
+
   const loadPreview = useCallback(async () => {
-    if (!intent?.id) return;
-    const intentId = intent.id;
+    if (!intentId) return;
     const epoch = openEpochRef.current;
     setLoadingPreview(true);
     setPreviewError("");
@@ -928,11 +929,10 @@ function IntentDetailModal({
         setLoadingPreview(false);
       }
     }
-  }, [intent?.id, fetchIntentPreview, isRequestCurrent]);
+  }, [intentId, fetchIntentPreview, isRequestCurrent]);
 
   const loadExecutions = useCallback(async () => {
-    if (!intent?.id) return;
-    const intentId = intent.id;
+    if (!intentId) return;
     const epoch = openEpochRef.current;
     setLoadingExecutions(true);
     try {
@@ -956,7 +956,7 @@ function IntentDetailModal({
         setLoadingExecutions(false);
       }
     }
-  }, [intent?.id, fetchExecutions, isRequestCurrent]);
+  }, [intentId, fetchExecutions, isRequestCurrent]);
 
   useEffect(() => {
     if (!isOpen) return;

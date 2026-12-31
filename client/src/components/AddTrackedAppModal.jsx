@@ -5,7 +5,7 @@
 
 import React, { useState, useRef } from "react";
 import PropTypes from "prop-types";
-import { Github } from "lucide-react";
+import GitHubIcon from "./icons/GitHubIcon";
 import Modal from "./ui/Modal";
 import Input from "./ui/Input";
 import ModalActions from "./ui/ModalActions";
@@ -26,7 +26,7 @@ const SOURCE_TYPE_OPTIONS = [
   {
     value: "github",
     label: "GitHub repository",
-    icon: Github,
+    icon: GitHubIcon,
   },
   {
     value: "gitlab",
@@ -294,7 +294,7 @@ function AddTrackedAppModal({
               >
                 {option.value === "github" && option.icon && (
                   <span className={styles.icon}>
-                    <Github size={16} />
+                    <GitHubIcon size={16} />
                   </span>
                 )}
                 {option.value === "gitlab" && (
