@@ -3,6 +3,7 @@ package registry
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -41,7 +42,10 @@ func NewManager(database *sql.DB) *Manager {
 func (m *Manager) DigestCacheSize() int { return m.cache.Size() }
 
 // ClearDigestCache empties the shared digest cache (debug cache-clear).
-func (m *Manager) ClearDigestCache() { m.cache.Clear() }
+func (m *Manager) ClearDigestCache() {
+	m.cache.Clear()
+	m.fallback.clear()
+}
 
 // GetProvider picks the provider for an image repo (per-repo cached).
 func (m *Manager) GetProvider(imageRepo string) Provider {
@@ -79,7 +83,20 @@ func processProviderResult(result *DigestResult, provider Provider, tag string) 
 // GitHub-Releases fallback chain. Provider errors fall back or resolve to nil
 // (matching Node), except rate limits, which propagate: a throttled lookup is
 // not an observation, and callers must be able to tell it from a real miss.
+//
+// Inside a scan (BeginScan) each image is resolved once, and lookups for
+// different images may run concurrently.
 func (m *Manager) GetLatestDigest(ctx context.Context, imageRepo, tag string, opts Options) (*DigestResult, error) {
+	if s := scanFrom(ctx); s != nil {
+		key := fmt.Sprintf("%d|%s|%s|%s", opts.UserID, opts.GithubRepo, imageRepo, tag)
+		return s.lookup(ctx, key, func() (*DigestResult, error) {
+			return m.getLatestDigest(ctx, imageRepo, tag, opts)
+		})
+	}
+	return m.getLatestDigest(ctx, imageRepo, tag, opts)
+}
+
+func (m *Manager) getLatestDigest(ctx context.Context, imageRepo, tag string, opts Options) (*DigestResult, error) {
 	provider := m.GetProvider(imageRepo)
 	if provider == nil {
 		slog.Warn("no provider found for image", "repo", imageRepo)

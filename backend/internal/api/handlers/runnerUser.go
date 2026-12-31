@@ -86,38 +86,48 @@ func runnerList(data map[string]any, key string) []any {
 	return list
 }
 
-// enrichWithVersions appends latestVersion to entries whose versionSource is
-// a github+repo shape, mirroring Node's enrichOperationsWithVersions and
-// enrichAppsWithVersions (raw tag_name, 1h-cached lookup, failures → null).
-// Entries with type "command" or without a github versionSource pass through
-// untouched — no latestVersion key at all.
-func enrichWithVersions(ctx context.Context, items []any) []any {
-	out := make([]any, 0, len(items))
-	for _, item := range items {
-		m, ok := item.(map[string]any)
-		if !ok {
-			out = append(out, item)
-			continue
-		}
-		vs, _ := m["versionSource"].(map[string]any)
-		if vs == nil || vs["type"] == "command" {
-			out = append(out, m)
-			continue
-		}
-		repo, _ := vs["repo"].(string)
-		if vs["type"] != "github" || repo == "" {
-			out = append(out, m)
-			continue
-		}
-		tag, ok := runnerpkg.LatestReleaseTag(ctx, repo, false)
-		if !ok {
-			m["latestVersion"] = nil
-		} else {
-			m["latestVersion"] = tag
-		}
-		out = append(out, m)
+// githubVersionRepo returns the repository of an entry whose versionSource is a
+// github+repo shape, or "" for command-sourced and unversioned entries.
+func githubVersionRepo(item any) string {
+	m, _ := item.(map[string]any)
+	vs, _ := m["versionSource"].(map[string]any)
+	if vs["type"] != "github" {
+		return ""
 	}
-	return out
+	repo, _ := vs["repo"].(string)
+	return repo
+}
+
+// enrichWithVersions sets latestVersion on github-sourced entries, mirroring
+// Node's enrichOperationsWithVersions and enrichAppsWithVersions (raw tag_name,
+// 1h-cached lookup, unknown → null). When no release is known because the
+// lookup failed, latestVersionError says why, so the client can tell "up to
+// date" from "could not check". Other entries pass through untouched.
+func enrichWithVersions(ctx context.Context, items []any) []any {
+	var repos []string
+	for _, item := range items {
+		if repo := githubVersionRepo(item); repo != "" {
+			repos = append(repos, repo)
+		}
+	}
+	releases := runnerpkg.LatestReleases(ctx, repos)
+	for _, item := range items {
+		repo := githubVersionRepo(item)
+		if repo == "" {
+			continue
+		}
+		m := item.(map[string]any)
+		release := releases[repo]
+		if release.Tag != "" {
+			m["latestVersion"] = release.Tag
+			continue
+		}
+		m["latestVersion"] = nil
+		if release.Err != nil {
+			m["latestVersionError"] = release.Err.Error()
+		}
+	}
+	return items
 }
 
 // RunnerOperations proxies GET {runner}/operations and enriches github-sourced

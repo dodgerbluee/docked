@@ -6,16 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/dockedapp/backend/internal/appops"
 	"github.com/dockedapp/backend/internal/db"
 	"github.com/dockedapp/backend/internal/runner"
-	"golang.org/x/mod/semver"
 )
 
 // AppRef is the durable identity used by the runner's named operation API.
@@ -88,40 +85,6 @@ type AppReport struct {
 	Items  []AppResult `json:"items"`
 }
 
-var numericVersion = regexp.MustCompile(`^([0-9]+(?:\.[0-9]+)*)(.*)$`)
-
-// Match Apps' comparison: compare every numeric component before suffixes.
-// A runner reporting an older release must never trigger a downgrade.
-func newer(current, latest string) bool {
-	clean := func(v string) string { return strings.TrimLeft(strings.TrimSpace(v), "vV") }
-	a, b := clean(current), clean(latest)
-	if a == "" || b == "" || a == b {
-		return false
-	}
-	x, y := numericVersion.FindStringSubmatch(a), numericVersion.FindStringSubmatch(b)
-	if x == nil || y == nil {
-		return true
-	}
-	left, right := strings.Split(x[1], "."), strings.Split(y[1], ".")
-	part := func(xs []string, i int) uint64 {
-		if i >= len(xs) {
-			return 0
-		}
-		n, _ := strconv.ParseUint(xs[i], 10, 64)
-		return n
-	}
-	for i := 0; i < max(len(left), len(right)); i++ {
-		if v, w := part(left, i), part(right, i); v != w {
-			return w > v
-		}
-	}
-	pre, post := "v0.0.0"+x[2], "v0.0.0"+y[2]
-	if semver.IsValid(pre) && semver.IsValid(post) {
-		return semver.Compare(post, pre) > 0
-	}
-	return a != b
-}
-
 func updateVersion(ctx context.Context, app map[string]any) string {
 	current, _ := app["currentVersion"].(string)
 	latest, _ := app["latestVersion"].(string)
@@ -129,7 +92,7 @@ func updateVersion(ctx context.Context, app map[string]any) string {
 	if repo, _ := source["repo"].(string); source["type"] == "github" && repo != "" {
 		latest, _ = runner.LatestReleaseTag(ctx, repo, false)
 	}
-	if newer(current, latest) {
+	if runner.NewerVersion(current, latest) {
 		return latest
 	}
 	if app["systemUpdatesAvailable"] == true {

@@ -179,3 +179,18 @@ it("creates a dry-run app intent from the reviewed runner and app pairs only", a
   });
   expect(fetch).not.toHaveBeenCalled();
 });
+it("says when a latest version could not be checked instead of implying there are no updates", async () => {
+  const unchecked = {
+    ...app("Radio"),
+    latestVersion: null,
+    latestVersionError: "GitHub API rate limit reached",
+  };
+  axios.get.mockImplementation(async (url) => ({
+    data: { apps: url.includes("/1/") ? [unchecked] : [] },
+  }));
+  render(<AppsPage />);
+  await screen.findByText("No apps with pending updates.");
+  expect(screen.getByRole("status").textContent).toContain(
+    "latest version of Radio: GitHub API rate limit reached"
+  );
+});
