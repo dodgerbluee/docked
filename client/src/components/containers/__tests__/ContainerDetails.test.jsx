@@ -238,3 +238,17 @@ it("places Starred after History and lets All clear the filter", () => {
   fireEvent.click(buttons[1]);
   expect(change).toHaveBeenLastCalledWith("all");
 });
+
+it("shows a failed update of this container where it was started", async () => {
+  const onDismissUpgrade = vi.fn();
+  renderDetails({
+    onRepull: vi.fn(),
+    onDismissUpgrade,
+    upgrades: [
+      { key: "u1", container: { name: "web" }, status: "error", errorMessage: "No space left" },
+    ],
+  });
+  expect(await screen.findByText("No space left")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss web" }));
+  expect(onDismissUpgrade).toHaveBeenCalledWith("u1");
+});

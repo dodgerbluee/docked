@@ -301,8 +301,11 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
       isOpen={isOpen}
       onClose={handleClose}
       size={modalSize}
-      showCloseButton={stage !== MODAL_STAGES.CONFIRM}
-      title={stage !== MODAL_STAGES.CONFIRM ? undefined : ""}
+      title={
+        stage === MODAL_STAGES.CONFIRM
+          ? `${container?.repull ? "Pull and recreate" : "Upgrade"} ${containerName}?`
+          : undefined
+      }
       className={styles.modal}
       nonBlocking={stage !== MODAL_STAGES.CONFIRM}
     >
@@ -310,12 +313,6 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
         {/* Confirmation Stage */}
         {stage === MODAL_STAGES.CONFIRM && (
           <div className={styles.confirmStage}>
-            <div className={styles.iconContainer}>
-              <AlertCircle size={48} className={styles.warningIcon} />
-            </div>
-            <h3 className={styles.title}>
-              {container?.repull ? "Repull & Start?" : "Upgrade Container?"}
-            </h3>
             {!container?.repull && (container?.currentVersion || container?.newVersion) && (
               <div className={styles.versionCompare}>
                 <div className={styles.versionBox}>

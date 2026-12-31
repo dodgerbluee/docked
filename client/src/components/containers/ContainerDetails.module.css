@@ -480,9 +480,8 @@
 }
 
 .nullValue {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font-style: italic;
-  opacity: 0.7;
 }
 
 .emptyMessage {
@@ -673,4 +672,10 @@
   .sectionContent {
     animation: none;
   }
+}
+
+.upgrades {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
 }
