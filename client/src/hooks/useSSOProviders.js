@@ -76,7 +76,12 @@ export function useSSOProviders() {
       const { data, error: gqlError } = await graphqlClient
         .mutation(CREATE_SSO_PROVIDER_MUTATION, { input: providerData })
         .toPromise();
-      if (gqlError) throw new Error(gqlError.message);
+      if (gqlError) {
+        const first = gqlError.graphQLErrors?.[0];
+        const err = new Error(first?.message || gqlError.message);
+        err.code = first?.extensions?.code;
+        throw err;
+      }
       requireSuccess(data?.createSSOProvider, "Could not create the provider");
       await fetchProviders();
       return { success: true };

@@ -20,6 +20,8 @@ import (
 	"github.com/dockedapp/backend/internal/db"
 )
 
+func init() { auth.SlowDown = 0 }
+
 func mustGQL(t *testing.T, r gqlResp) gqlResp {
 	t.Helper()
 	if len(r.Errors) != 0 {
@@ -258,7 +260,14 @@ func TestGuessingOneAccountFromManyAddressesIsLimited(t *testing.T) {
 	for i := range 20 {
 		wantGQLError(t, attempt(i, "wrong"), "invalid username or password")
 	}
-	wantGQLError(t, attempt(20, "memberpass"), "Too many failed sign-ins")
+	mustGQL(t, attempt(20, "memberpass")) // 20 guesses keep nobody out yet
+	if _, err := env.database.Exec("DELETE FROM known_addresses"); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 180 {
+		wantGQLError(t, attempt(i, "wrong"), "invalid username or password")
+	}
+	wantGQLError(t, attempt(200, "memberpass"), "Too many failed sign-ins")
 	mustGQL(t, env.gqlAs(t, "10.21.0.99", "", `mutation { login(input: {username: "admin", password: "adminpass"}) { token } }`, nil))
 }
 
@@ -283,11 +292,11 @@ func TestABrowserThatSignedInBeforeStaysWelcome(t *testing.T) {
 	if got := env.login(t, browser, "198.51.100.1", "member", "memberpass"); got != http.StatusOK {
 		t.Fatalf("first sign-in = %d", got)
 	}
-	for i := range 30 {
+	for i := range 200 {
 		env.login(t, http.DefaultClient, fmt.Sprintf("192.0.2.%d", i), "member", "a guess")
 	}
 	if got := env.login(t, http.DefaultClient, "192.0.2.200", "member", "memberpass"); got != http.StatusTooManyRequests {
-		t.Fatalf("a stranger after 30 guesses = %d", got)
+		t.Fatalf("a stranger after 200 guesses = %d", got)
 	}
 	if got := env.login(t, browser, "192.0.2.201", "member", "memberpass"); got != http.StatusOK {
 		t.Fatalf("the known browser at a new address = %d", got)
@@ -434,4 +443,131 @@ func TestChangingAnIssuerAsksWhatItMeans(t *testing.T) {
 	exec(`UPDATE users SET oauth_provider = 'sso', oauth_provider_id = '2', password_hash = NULL WHERE username = 'admin'`)
 	wantGQLError(t, change(map[string]any{"issuerUrl": "https://four.example.com", "sameProvider": false}), "Set a password for an instance admin first")
 	mustGQL(t, change(map[string]any{"issuerUrl": "https://four.example.com", "sameProvider": true}))
+	// Two people have the same id at two providers: they cannot be at one.
+	exec(`CREATE UNIQUE INDEX one_identity ON users (oauth_provider, oauth_provider_id, oauth_issuer)`)
+	exec(`UPDATE users SET oauth_provider_id = '1' WHERE username = 'admin'`)
+	wantGQLError(t, change(map[string]any{"issuerUrl": "https://two.example.com", "sameProvider": true}), "more than one provider")
+}
+
+func TestANewProviderAsksAboutEarlierAccounts(t *testing.T) {
+	env := newTestEnv(t, true)
+	admin := env.token(t, env.adminID, "admin")
+	exec := func(q string) {
+		t.Helper()
+		if _, err := env.database.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	member := func(issuer string) *db.UserRow {
+		t.Helper()
+		u, err := db.GetUserByOAuthID(t.Context(), env.database, "sso", issuer, "1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	create := func(issuer string, same any) gqlResp {
+		in := map[string]any{"name": "sso", "displayName": "SSO", "providerType": "generic_oidc", "clientId": "c", "clientSecret": "s", "issuerUrl": issuer}
+		if same != nil {
+			in["sameProvider"] = same
+		}
+		return env.gql(t, admin, `mutation($in: CreateSSOProviderInput!) { createSSOProvider(input: $in) { success } }`, map[string]any{"in": in})
+	}
+	remove := func() gqlResp {
+		var id string
+		if err := env.database.QueryRow("SELECT id FROM oauth_providers WHERE name = 'sso'").Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return env.gql(t, admin, `mutation($id: ID!) { deleteSSOProvider(id: $id) { success } }`, map[string]any{"id": id})
+	}
+
+	// The provider was deleted before issuers were recorded.
+	exec(`UPDATE users SET oauth_provider = 'sso', oauth_provider_id = '1' WHERE username = 'member'`)
+	wantGQLError(t, create("https://one.example.com", nil), "same provider")
+	mustGQL(t, create("https://one.example.com", false))
+	if u := member("https://one.example.com"); u != nil {
+		t.Fatalf("a different provider got the account of %s", u.Username)
+	}
+	mustGQL(t, remove())
+	mustGQL(t, create("https://one.example.com", true))
+	if member("https://one.example.com") == nil {
+		t.Fatal("the same provider lost its account")
+	}
+
+	// Deleted and added again: at the same address nothing is asked.
+	mustGQL(t, remove())
+	mustGQL(t, create("https://one.example.com/", nil))
+	mustGQL(t, remove())
+	wantGQLError(t, create("https://two.example.com", nil), "same provider")
+	mustGQL(t, create("https://two.example.com", true))
+	if member("https://two.example.com") == nil {
+		t.Fatal("the moved provider lost its account")
+	}
+
+	// The last way in for the instance admins stays.
+	exec(`UPDATE users SET oauth_provider = 'sso', oauth_provider_id = '2', oauth_issuer = 'https://two.example.com', password_hash = NULL WHERE username = 'admin'`)
+	wantGQLError(t, remove(), "Set a password for an instance admin first")
+	wantGQLError(t, env.gql(t, admin, `mutation { updateSSOProvider(id: "`+func() (id string) {
+		_ = env.database.QueryRow("SELECT id FROM oauth_providers").Scan(&id)
+		return
+	}()+`", input: {enabled: false}) { success } }`, nil), "Set a password for an instance admin first")
+}
+
+func TestAPasswordChangeEndsWhatIsPending(t *testing.T) {
+	env := newTestEnv(t, true)
+	admin := env.token(t, env.adminID, "admin")
+	pending := func() (n int) {
+		if err := env.database.QueryRow(`SELECT (SELECT COUNT(*) FROM runner_enrollment_tokens WHERE user_id = ?1 AND used = 0)
+			+ (SELECT COUNT(*) FROM oauth_states WHERE link_user_id = ?1) + (SELECT COUNT(*) FROM known_addresses WHERE user_id = ?1)`,
+			env.memberID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	id := strconv.FormatInt(env.memberID, 10)
+	for _, change := range []struct{ name, mutation string }{
+		{"password by an admin", `mutation { updateUser(id: "` + id + `", input: {password: "a new long password"}) { id } }`},
+		{"role", `mutation { updateUser(id: "` + id + `", input: {role: ADMINISTRATOR}) { id } }`},
+		{"disabled", `mutation { updateUser(id: "` + id + `", input: {disabled: true}) { id } }`},
+		{"own password", ""},
+		{"deleted", `mutation { deleteUser(userId: "` + id + `") { success } }`},
+	} {
+		code, _, err := db.CreateEnrollmentToken(t.Context(), env.database, env.memberID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		name := "sso"
+		if err := db.CreateOAuthLinkState(t.Context(), env.database, change.name, "v", "n", nil, &name, env.memberID, 0); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.RememberAddress(t.Context(), env.database, env.memberID, "x"); err != nil {
+			t.Fatal(err)
+		}
+		if n := pending(); n != 3 {
+			t.Fatalf("%s: %d pending before", change.name, n)
+		}
+		if change.mutation != "" {
+			mustGQL(t, env.gql(t, admin, change.mutation, nil))
+		} else if err := db.UpdateUserPassword(t.Context(), env.database, env.memberID, "hash"); err != nil {
+			t.Fatal(err)
+		}
+		if n := pending(); n != 0 {
+			t.Errorf("%s: %d still pending", change.name, n)
+		}
+		if _, ok := db.ConsumeEnrollmentToken(t.Context(), env.database, code); ok {
+			t.Errorf("%s: the runner code still works", change.name)
+		}
+	}
+}
+
+func TestTwoRequestsForOneName(t *testing.T) {
+	env := newTestEnv(t, true)
+	// Both passed the check before either was saved.
+	if _, err := db.CreateUserFull(t.Context(), env.database, "member", "h", nil, "Member", 0); err != db.ErrUsernameTaken {
+		t.Errorf("create: %v", err)
+	}
+	name := "member"
+	if err := db.UpdateUser(t.Context(), env.database, env.adminID, db.UserChanges{Username: &name}); err != db.ErrUsernameTaken {
+		t.Errorf("rename: %v", err)
+	}
 }

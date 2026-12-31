@@ -54,6 +54,16 @@ func (c *Counter) Take(key string) bool {
 	return true
 }
 
+// Count is how many attempts a key has used in this window.
+func (c *Counter) Count(key string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if s := c.slot(key); time.Now().UnixNano() < s.reset {
+		return s.count
+	}
+	return 0
+}
+
 // Refund gives back one attempt that turned out not to count.
 func (c *Counter) Refund(key string) {
 	c.mu.Lock()

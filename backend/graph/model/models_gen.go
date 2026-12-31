@@ -201,6 +201,7 @@ type CreateSSOProviderInput struct {
 	ClientID     string  `json:"clientId"`
 	ClientSecret string  `json:"clientSecret"`
 	IssuerURL    string  `json:"issuerUrl"`
+	SameProvider *bool   `json:"sameProvider,omitempty"`
 	Scopes       *string `json:"scopes,omitempty"`
 	AutoRegister *bool   `json:"autoRegister,omitempty"`
 	DefaultRole  *string `json:"defaultRole,omitempty"`

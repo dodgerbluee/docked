@@ -104,10 +104,14 @@ func GetOAuthProviderByID(ctx context.Context, database *sql.DB, id int64) (*OAu
 	return r, nil
 }
 
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
 // CreateOAuthProvider inserts a provider row and returns its id.
 // Defaults mirror Node's createOAuthProvider: scopes "openid,profile,email",
 // auto_register 1, default_role "Administrator", enabled 1.
-func CreateOAuthProvider(ctx context.Context, database *sql.DB, r *OAuthProviderRow) (int64, error) {
+func CreateOAuthProvider(ctx context.Context, database execer, r *OAuthProviderRow) (int64, error) {
 	res, err := database.ExecContext(ctx,
 		`INSERT INTO oauth_providers
 		 (name, display_name, provider_type, client_id, client_secret, issuer_url,
@@ -121,59 +125,184 @@ func CreateOAuthProvider(ctx context.Context, database *sql.DB, r *OAuthProvider
 	return res.LastInsertId()
 }
 
-// UpdateOAuthProvider applies the given column updates (keys are column names).
-// Returns rows affected.
-func UpdateOAuthProvider(ctx context.Context, database *sql.DB, id int64, updates map[string]any) (int, error) {
-	return updateOAuthProvider(ctx, database, id, updates)
-}
+var (
+	// ErrNoAdminLeft refuses a change after which no instance admin could sign in.
+	ErrNoAdminLeft = errors.New("No instance admin has a password, so nobody could manage Docked after this change. Set a password for an instance admin first.")
+	// ErrWhichProvider asks what a changed provider has to do with the accounts
+	// connected under its name.
+	ErrWhichProvider = errors.New("Accounts are connected under this short name. Say whether this is the same provider at a new address or a different provider")
+	errManyProviders = errors.New("The accounts under this short name were connected to more than one provider, so they cannot all belong to this one. Choose a different provider.")
+)
 
-// ErrNoAdminLeft refuses a change after which no instance admin could sign in.
-var ErrNoAdminLeft = errors.New("No instance admin has a password, so nobody could manage Docked after this change. Set a password for an instance admin first.")
+// unknownIssuer marks links that never had an issuer, once their name belongs
+// to a different provider. It is no address, so no provider matches it.
+const unknownIssuer = "unknown"
 
-// ReplaceOAuthProvider applies updates that include a new issuer address. With
-// same, the provider only moved: everyone connected to it stays connected.
-// Without it, the address belongs to a different provider, whose identities have
-// nothing to do with the old ones, so the old links stop working.
-func ReplaceOAuthProvider(ctx context.Context, database *sql.DB, old *OAuthProviderRow, updates map[string]any, same bool) error {
+// EnvProvider is the provider set in the environment. A saved one with the same
+// name replaces it.
+type EnvProvider struct{ Name, IssuerURL string }
+
+// changeProviders runs a change to the saved providers in one transaction. It is
+// refused when it takes the last way in from the instance admins.
+func changeProviders(ctx context.Context, database *sql.DB, env EnvProvider, change func(*sql.Tx) error) error {
 	tx, err := database.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op after commit
-	from, to := NormalizeIssuer(old.IssuerURL), NormalizeIssuer(updates["issuer_url"].(string))
-	if same {
-		_, err = tx.ExecContext(ctx, moveIssuer, to, old.Name, from)
-	} else {
-		// A link without an issuer belongs to the old address too.
-		_, err = tx.ExecContext(ctx,
-			"UPDATE users SET oauth_issuer = ? WHERE oauth_provider = ? AND oauth_issuer IS NULL", from, old.Name)
-		if err == nil {
-			var admins int
-			err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE instance_admin = 1 AND disabled = 0
-				AND (COALESCE(password_hash, '') != '' OR (COALESCE(oauth_provider, '') NOT IN ('', ?)))`, old.Name).Scan(&admins)
-			if err == nil && admins == 0 {
-				err = ErrNoAdminLeft
-			}
-		}
-	}
+	before, err := adminCanSignIn(ctx, tx, env)
 	if err != nil {
 		return err
 	}
-	if _, err := updateOAuthProvider(ctx, tx, old.ID, updates); err != nil {
+	if err := change(tx); err != nil {
 		return err
+	}
+	after, err := adminCanSignIn(ctx, tx, env)
+	if err != nil {
+		return err
+	}
+	if before && !after {
+		return ErrNoAdminLeft
 	}
 	return tx.Commit()
 }
 
-// CountProviderLinks counts the accounts connected to a provider.
-func CountProviderLinks(ctx context.Context, database *sql.DB, provider string) (n int, err error) {
-	err = database.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE oauth_provider = ?", provider).Scan(&n)
-	return n, err
+// adminCanSignIn reports whether an enabled instance admin has a password or an
+// identity at a provider that is in use.
+func adminCanSignIn(ctx context.Context, tx *sql.Tx, env EnvProvider) (bool, error) {
+	issuers := map[string]string{}
+	if env.Name != "" {
+		issuers[env.Name] = NormalizeIssuer(env.IssuerURL)
+	}
+	rows, err := tx.QueryContext(ctx, "SELECT name, CASE WHEN enabled = 1 THEN issuer_url ELSE '' END FROM oauth_providers")
+	if err != nil {
+		return false, fmt.Errorf("check instance admins: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name, issuer string
+		if err := rows.Scan(&name, &issuer); err != nil {
+			return false, fmt.Errorf("check instance admins: %w", err)
+		}
+		issuers[name] = NormalizeIssuer(issuer)
+	}
+	if err := rows.Err(); err != nil {
+		return false, fmt.Errorf("check instance admins: %w", err)
+	}
+
+	admins, err := tx.QueryContext(ctx, `SELECT COALESCE(password_hash, '') != '', COALESCE(oauth_provider, ''), COALESCE(oauth_issuer, '')
+		FROM users WHERE instance_admin = 1 AND disabled = 0`)
+	if err != nil {
+		return false, fmt.Errorf("check instance admins: %w", err)
+	}
+	defer admins.Close()
+	for admins.Next() {
+		var password bool
+		var provider, issuer string
+		if err := admins.Scan(&password, &provider, &issuer); err != nil {
+			return false, fmt.Errorf("check instance admins: %w", err)
+		}
+		if at := issuers[provider]; password || (at != "" && (issuer == "" || issuer == at)) {
+			return true, nil
+		}
+	}
+	return false, admins.Err()
 }
 
-func updateOAuthProvider(ctx context.Context, database interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}, id int64, updates map[string]any) (int, error) {
+// moveError explains why accounts cannot move to an address: somebody there has
+// the same id already.
+func moveError(err error) error {
+	if strings.Contains(err.Error(), "UNIQUE constraint failed") {
+		return errManyProviders
+	}
+	return fmt.Errorf("move identities to the new address: %w", err)
+}
+
+// AddOAuthProvider saves a new provider. Accounts may still be connected under
+// its name, to one that was deleted or is set in the environment. Unless that
+// one had the same address, same has to say whether this is the same provider;
+// nil returns ErrWhichProvider.
+func AddOAuthProvider(ctx context.Context, database *sql.DB, r *OAuthProviderRow, same *bool, env EnvProvider) error {
+	return changeProviders(ctx, database, env, func(tx *sql.Tx) error {
+		to := NormalizeIssuer(r.IssuerURL)
+		var here, unrecorded, elsewhere int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(CASE WHEN oauth_issuer = ?1 THEN 1 END),
+			COUNT(CASE WHEN COALESCE(oauth_issuer, ?2) = ?2 THEN 1 END),
+			COUNT(DISTINCT CASE WHEN oauth_issuer NOT IN (?1, ?2) THEN oauth_issuer END)
+			FROM users WHERE oauth_provider = ?3`, to, unknownIssuer, r.Name).Scan(&here, &unrecorded, &elsewhere); err != nil {
+			return fmt.Errorf("count connected accounts: %w", err)
+		}
+		if unrecorded > 0 || elsewhere > 0 {
+			if same == nil {
+				return ErrWhichProvider
+			}
+			query := "UPDATE users SET oauth_issuer = ? WHERE oauth_provider = ?"
+			if *same {
+				if elsewhere > 1 || (elsewhere == 1 && here > 0) {
+					return errManyProviders
+				}
+			} else {
+				query, to = query+" AND oauth_issuer IS NULL", unknownIssuer
+			}
+			if _, err := tx.ExecContext(ctx, query, to, r.Name); err != nil {
+				return moveError(err)
+			}
+		}
+		_, err := CreateOAuthProvider(ctx, tx, r)
+		return err
+	})
+}
+
+// ChangeOAuthProvider applies updates to a provider. With a new issuer address,
+// same says that the provider only moved: everyone connected to it stays
+// connected. Otherwise the address belongs to a different provider, whose
+// identities have nothing to do with the old ones, so the old links stop
+// working. nil returns ErrWhichProvider when accounts are connected.
+func ChangeOAuthProvider(ctx context.Context, database *sql.DB, old *OAuthProviderRow, updates map[string]any, same *bool, env EnvProvider) error {
+	return changeProviders(ctx, database, env, func(tx *sql.Tx) error {
+		from := NormalizeIssuer(old.IssuerURL)
+		if address, ok := updates["issuer_url"].(string); ok && NormalizeIssuer(address) != from {
+			to := NormalizeIssuer(address)
+			var links int
+			if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE oauth_provider = ?", old.Name).Scan(&links); err != nil {
+				return fmt.Errorf("count connected accounts: %w", err)
+			}
+			if links > 0 && same == nil {
+				return ErrWhichProvider
+			}
+			var err error
+			if same != nil && *same {
+				if _, err = tx.ExecContext(ctx, moveIssuer, to, old.Name, from); err != nil {
+					err = moveError(err)
+				}
+			} else {
+				err = setMissingIssuers(ctx, tx, old.Name, from)
+			}
+			if err != nil {
+				return err
+			}
+		}
+		_, err := updateOAuthProvider(ctx, tx, old.ID, updates)
+		return err
+	})
+}
+
+// RemoveOAuthProvider deletes a provider. The accounts connected to it keep a
+// note of its address, so a later provider with its name does not get them
+// unasked.
+func RemoveOAuthProvider(ctx context.Context, database *sql.DB, old *OAuthProviderRow, env EnvProvider) error {
+	return changeProviders(ctx, database, env, func(tx *sql.Tx) error {
+		if err := setMissingIssuers(ctx, tx, old.Name, old.IssuerURL); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM oauth_providers WHERE id = ?", old.ID); err != nil {
+			return fmt.Errorf("delete oauth provider: %w", err)
+		}
+		return nil
+	})
+}
+
+func updateOAuthProvider(ctx context.Context, database execer, id int64, updates map[string]any) (int, error) {
 	if len(updates) == 0 {
 		return 0, nil
 	}
@@ -192,15 +321,6 @@ func updateOAuthProvider(ctx context.Context, database interface {
 		"UPDATE oauth_providers SET "+strings.Join(sets, ", ")+" WHERE id = ?", args...)
 	if err != nil {
 		return 0, fmt.Errorf("update oauth provider: %w", err)
-	}
-	changes, err := res.RowsAffected()
-	return int(changes), err
-}
-
-func DeleteOAuthProvider(ctx context.Context, database *sql.DB, id int64) (int, error) {
-	res, err := database.ExecContext(ctx, "DELETE FROM oauth_providers WHERE id = ?", id)
-	if err != nil {
-		return 0, fmt.Errorf("delete oauth provider: %w", err)
 	}
 	changes, err := res.RowsAffected()
 	return int(changes), err

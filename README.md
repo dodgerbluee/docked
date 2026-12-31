@@ -40,7 +40,7 @@ volumes:
   docked-data:
 ```
 
-An existing folder works too: use `./data:/data`. Docked runs as user 10001. When it starts, the container gives that user ownership of everything in `/data`, so use a folder that holds nothing else. If it may not do that, for example with `cap_drop: ALL`, Docked runs as root and says so in its log. To avoid that, set `user: "10001:10001"` and make that user the owner of the folder.
+An existing folder works too: use `./data:/data`. Docked runs as user 10001. When it starts, the container gives that user ownership of everything in `/data`, so use a folder that holds nothing else. If it may not do that, for example with `cap_drop: ALL`, Docked runs as root and says so in its log. To avoid that, set `user: "10001:10001"` and make that user the owner of the folder. Do the same if you add `cap_drop: ALL` later: the files then belong to user 10001 already, and root without capabilities cannot write to them.
 
 ## First run
 
@@ -52,28 +52,34 @@ An existing folder works too: use `./data:/data`. Docked runs as user 10001. Whe
 
 Nearly everything is set in the app. These environment variables are optional.
 
-| Variable                | What it does                                                                                                                                                                                                                                                |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                  | Port inside the container. Default `3001`.                                                                                                                                                                                                                  |
-| `ADDR`                  | Full listen address, such as `127.0.0.1:3001`. Wins over `PORT`.                                                                                                                                                                                            |
-| `DATA_DIR`              | Folder for the database and keys. Default `/data`.                                                                                                                                                                                                          |
-| `DATABASE_PATH`         | Database file, when it is not `users.db` in `DATA_DIR`. The keys and backups are then kept beside it.                                                                                                                                                       |
-| `DOCKED_URL`            | Address that sources use to reach Docked, when the one in your browser will not do.                                                                                                                                                                         |
-| `TRUSTED_PROXIES`       | Addresses or networks of your reverse proxy, such as `172.18.0.0/16`. Set it when you use one: only then is the visitor's address certain, and each visitor gets separate limits. Unset, visitors behind a proxy in a private network share a larger limit. |
-| `DOCKED_ENCRYPTION_KEY` | Encrypts saved tokens and keys. Made on first start and kept in `encryption_key` beside the database when unset. Keep it the same: with another one, saved tokens have to be entered again.                                                                 |
-| `JWT_SECRET`            | Signs sessions. Made on first start and kept in `jwt_secret` beside the database when unset.                                                                                                                                                                |
-| `GITHUB_TOKEN`          | Raises the GitHub limit for release checks.                                                                                                                                                                                                                 |
-| `OAUTH_*`               | Single sign-on from the environment, as in [.env.example](.env.example). **Admin > Sign-in** does the same without a restart.                                                                                                                               |
+| Variable                | What it does                                                                                                                                                                                                                                               |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                  | Port inside the container. Default `3001`.                                                                                                                                                                                                                 |
+| `ADDR`                  | Full listen address, such as `127.0.0.1:3001`. Wins over `PORT`.                                                                                                                                                                                           |
+| `DATA_DIR`              | Folder for the database and keys. Default `/data`.                                                                                                                                                                                                         |
+| `DATABASE_PATH`         | Database file, when it is not `users.db` in `DATA_DIR`. The keys and backups are then kept beside it.                                                                                                                                                      |
+| `DOCKED_URL`            | Address that sources use to reach Docked, when the one in your browser will not do.                                                                                                                                                                        |
+| `TRUSTED_PROXIES`       | Addresses or networks of your reverse proxy, such as `172.18.0.0/16`. Set it when you use one: only then is the visitor's address certain. Unset, many failed sign-ins through the proxy slow everyone behind it down, except where they signed in before. |
+| `DOCKED_ENCRYPTION_KEY` | Encrypts saved tokens and keys. Made on first start and kept in `encryption_key` beside the database when unset. Keep it the same: with another one, saved tokens have to be entered again.                                                                |
+| `JWT_SECRET`            | Signs sessions. Made on first start and kept in `jwt_secret` beside the database when unset.                                                                                                                                                               |
+| `GITHUB_TOKEN`          | Raises the GitHub limit for release checks.                                                                                                                                                                                                                |
+| `OAUTH_*`               | Single sign-on from the environment, as in [.env.example](.env.example). **Admin > Sign-in** does the same without a restart.                                                                                                                              |
 
 ## Back up and upgrade
 
 Stop the container and copy the whole `/data` folder. It holds the database, `encryption_key` and, if you did not set your own, `jwt_secret`. Saved tokens and keys are encrypted with `encryption_key`: without it, everything else still works but you enter them again. If you set `DOCKED_ENCRYPTION_KEY`, keep that value with the backup instead.
 
-To upgrade, run `docker compose pull && docker compose up -d`. A version that changes the database first saves a copy in `/data/backups`, named after the database version it came from, such as `docked-v19-…`. It keeps one for each of the last three versions. A copy from before tokens were encrypted still holds them as plain text, so treat it as secret and delete it once you are happy with the new version.
+To upgrade, run `docker compose pull && docker compose up -d`. A version that changes the database first saves a copy in `/data/backups`, named after the database version it came from, such as `docked-v19-…`. It keeps one for each of the last three versions. Have free space for three times the size of `users.db`: one part for the copy and two while the file is rewritten. If the copy does not fit, Docked does not start and changes nothing. A copy from before tokens were encrypted still holds them as plain text, so treat it as secret and delete it once you are happy with the new version.
 
 To go back, stop the app, replace `users.db` with the copy, delete `users.db-wal` and `users.db-shm`, and start the earlier version. An earlier version cannot read a database that a newer one has changed.
 
 The account menu shows the running version and links to the [releases](https://github.com/dodgerbluee/docked/releases).
+
+### Failed sign-ins
+
+After 20 failed sign-ins to one account within 15 minutes, every further attempt takes a second longer. One address has 20 attempts per account, and all unknown addresses together have 200. A browser or address that signed in since the last password change has its own limit, which nobody else can use up.
+
+So someone who guesses from many addresses can still keep you out at a new device for up to 15 minutes at a time. Use a browser that is signed in already or single sign-on, or wait. Right after upgrading from a version without these limits no device is known yet: open Docked once in each browser that is still signed in.
 
 ## Development
 

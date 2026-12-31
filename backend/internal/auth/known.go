@@ -51,8 +51,9 @@ func withDevices(r *http.Request) *http.Request {
 }
 
 // knownDevice returns the id of the requesting device if it signed in to this
-// account before, or "".
-func knownDevice(ctx context.Context, userID int64) string {
+// account before, or "". version is the token version of the account: a password
+// change makes every device unknown, also one that held a stolen session.
+func knownDevice(ctx context.Context, userID, version int64) string {
 	cookies, _ := ctx.Value(devicesKey{}).([]*http.Cookie)
 	if cookies == nil {
 		return ""
@@ -60,49 +61,52 @@ func knownDevice(ctx context.Context, userID int64) string {
 	name := deviceCookieName(userID)
 	for _, c := range cookies {
 		id, sum, ok := strings.Cut(c.Value, ".")
-		if ok && c.Name == name && hmac.Equal([]byte(sum), []byte(mac("device", userID, id))) {
+		if ok && c.Name == name && hmac.Equal([]byte(sum), []byte(mac("device", userID, version, id))) {
 			return sum
 		}
 	}
 	return ""
 }
 
-// RememberDevice marks the browser as one that signed in to this account.
-func RememberDevice(w http.ResponseWriter, r *http.Request, userID int64) {
-	if knownDevice(r.Context(), userID) != "" {
+// RememberDevice marks the browser as one that signed in to the account of a
+// valid token. The cookie follows from the session, so asking again gives the
+// same one and not another set of attempts.
+func RememberDevice(w http.ResponseWriter, r *http.Request, raw string) {
+	claims, ok := readClaims(raw)
+	if !ok || knownDevice(r.Context(), claims.UserID, claims.TokenVersion) != "" {
 		return
 	}
-	id := newJTI()
+	id := mac("session", claims.ID)[:32]
 	http.SetCookie(w, &http.Cookie{
-		Name: deviceCookieName(userID), Value: id + "." + mac("device", userID, id), Path: "/",
+		Name: deviceCookieName(claims.UserID), Value: id + "." + mac("device", claims.UserID, claims.TokenVersion, id), Path: "/",
 		MaxAge: int(deviceAge.Seconds()), HttpOnly: true, Secure: SecureRequest(r), SameSite: http.SameSiteLaxMode,
 	})
 }
 
 // addressHash includes the proxy the address was reported by, so inventing the
 // owner's address elsewhere does not reach the owner's limit.
-func addressHash(userID int64, c limit.Client) string {
-	return mac("address", userID, limit.Network(c.Address), limit.Network(c.Via))
+func addressHash(user *db.UserRow, c limit.Client) string {
+	return mac("address", user.ID, user.TokenVersion, limit.Network(c.Address), limit.Network(c.Via))
 }
 
-func isKnownAddress(ctx context.Context, database *sql.DB, userID int64, c limit.Client) bool {
+func isKnownAddress(ctx context.Context, database *sql.DB, user *db.UserRow, c limit.Client) bool {
 	if c.Address == "" {
 		return false
 	}
-	ok, err := db.IsKnownAddress(ctx, database, userID, addressHash(userID, c))
+	ok, err := db.IsKnownAddress(ctx, database, user.ID, addressHash(user, c))
 	if err != nil {
 		slog.Warn("could not look up the addresses of an account", "error", err.Error())
 	}
 	return ok
 }
 
-// RememberAddress records where an account signed in from.
-func RememberAddress(ctx context.Context, database *sql.DB, userID int64) {
+// rememberAddress records where an account signed in from with its password.
+func rememberAddress(ctx context.Context, database *sql.DB, user *db.UserRow) {
 	c := limit.ClientFrom(ctx)
 	if c.Address == "" {
 		return
 	}
-	if err := db.RememberAddress(ctx, database, userID, addressHash(userID, c)); err != nil {
+	if err := db.RememberAddress(ctx, database, user.ID, addressHash(user, c)); err != nil {
 		slog.Warn("could not record the address of a sign-in", "error", err.Error())
 	}
 }

@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -11,6 +12,8 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+
+	"github.com/dockedapp/backend/internal/db"
 )
 
 // The web app keeps its token in an HttpOnly cookie, where page scripts cannot
@@ -113,7 +116,7 @@ func StartCookieSession(w http.ResponseWriter, r *http.Request, raw string) (mar
 	if err != nil {
 		return "", time.Time{}, false
 	}
-	RememberDevice(w, r, claims.UserID)
+	RememberDevice(w, r, raw)
 	return markerPrefix + claims.ID, expires, true
 }
 
@@ -124,6 +127,31 @@ func ownToken(raw string) (*TokenClaims, bool) {
 	_, err := jwt.NewParser(jwt.WithValidMethods([]string{"HS256"}), jwt.WithoutClaimsValidation(), jwt.WithStrictDecoding()).
 		ParseWithClaims(raw, claims, func(*jwt.Token) (any, error) { return []byte(getSecret()), nil })
 	return claims, err == nil && claims.ExpiresAt != nil && validSessionID(claims.ID)
+}
+
+// SessionFrom returns the claims of the token StrictMiddleware accepted.
+func SessionFrom(ctx context.Context) (*TokenClaims, bool) {
+	claims := &TokenClaims{}
+	_, _, err := jwt.NewParser().ParseUnverified(RawTokenFromContext(ctx), claims)
+	return claims, err == nil && claims.UserID != 0
+}
+
+// HasSession reports whether a browser that was redirected here is signed in to
+// an account. A redirect carries the session cookies, but no marker.
+func HasSession(r *http.Request, database *sql.DB, user *db.UserRow) bool {
+	for _, c := range r.Cookies() {
+		if !strings.HasPrefix(c.Name, cookiePrefix) {
+			continue
+		}
+		id, version, _, err := ValidateTokenWithVersion(c.Value, getSecret())
+		if err != nil || id != user.ID || version != user.TokenVersion {
+			continue
+		}
+		if revoked, err := db.IsTokenRevoked(r.Context(), database, c.Value); err == nil && !revoked {
+			return true
+		}
+	}
+	return false
 }
 
 type cookieTokenKey struct{}

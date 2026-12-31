@@ -162,7 +162,7 @@ func RegisterUser(ctx context.Context, database *sql.DB, username, passwordHash,
 			return id, role, instanceAdmin, nil
 		}
 		if !isBusy(err) || attempt >= 20 {
-			return 0, "", 0, fmt.Errorf("register user: %w", err)
+			return 0, "", 0, usernameError(fmt.Errorf("register user: %w", err))
 		}
 		select {
 		case <-ctx.Done():
@@ -218,7 +218,7 @@ func RegisterUserWithCode(ctx context.Context, database *sql.DB, username, passw
 			return id, role, instanceAdmin, nil
 		}
 		if !isBusy(err) || attempt >= 20 {
-			return 0, "", 0, fmt.Errorf("register user with code: %w", err)
+			return 0, "", 0, usernameError(fmt.Errorf("register user with code: %w", err))
 		}
 		select {
 		case <-ctx.Done():
@@ -243,11 +243,47 @@ func isBusy(err error) bool {
 // is the session-eviction half of a password change: without it, a stolen
 // 24h access token or 7d refresh token would survive the password reset.
 func UpdateUserPassword(ctx context.Context, database *sql.DB, userID int64, passwordHash string) error {
-	_, err := database.ExecContext(ctx,
+	tx, err := database.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // no-op after commit
+	if _, err := tx.ExecContext(ctx,
 		`UPDATE users SET password_hash = ?, password_changed = 1,
 		 token_version = token_version + 1, updated_at = datetime('now')
 		 WHERE id = ?`,
-		passwordHash, userID)
+		passwordHash, userID); err != nil {
+		return err
+	}
+	if err := forgetPending(ctx, tx, userID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// forgetPending deletes what a session of the account started but did not
+// finish, and where it signed in from. It goes with every change of
+// token_version: whoever held an ended session must not keep a way back in.
+func forgetPending(ctx context.Context, tx *sql.Tx, userID int64) error {
+	for _, stmt := range []string{
+		"DELETE FROM oauth_states WHERE link_user_id = ?",
+		"DELETE FROM runner_enrollment_tokens WHERE user_id = ? AND used = 0",
+		"DELETE FROM known_addresses WHERE user_id = ?",
+	} {
+		if _, err := tx.ExecContext(ctx, stmt, userID); err != nil {
+			return fmt.Errorf("forget what is pending for an account: %w", err)
+		}
+	}
+	return nil
+}
+
+// ErrUsernameTaken is also the answer when two requests ask for a name at once.
+var ErrUsernameTaken = errors.New("That username is taken")
+
+func usernameError(err error) error {
+	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed: users.username") {
+		return ErrUsernameTaken
+	}
 	return err
 }
 
@@ -256,7 +292,7 @@ func UpdateUsername(ctx context.Context, database *sql.DB, userID int64, newUser
 	_, err := database.ExecContext(ctx,
 		"UPDATE users SET username = ?, updated_at = datetime('now') WHERE id = ?",
 		newUsername, userID)
-	return err
+	return usernameError(err)
 }
 
 // ErrLastInstanceAdmin refuses a change that would leave nobody able to
@@ -351,7 +387,12 @@ func UpdateUser(ctx context.Context, database *sql.DB, userID int64, c UserChang
 	sets = append(sets, "updated_at = CURRENT_TIMESTAMP")
 	args = append(args, userID)
 	if _, err := tx.ExecContext(ctx, "UPDATE users SET "+strings.Join(sets, ", ")+" WHERE id = ?", args...); err != nil {
-		return fmt.Errorf("update user: %w", err)
+		return usernameError(fmt.Errorf("update user: %w", err))
+	}
+	if endSessions {
+		if err := forgetPending(ctx, tx, userID); err != nil {
+			return err
+		}
 	}
 	if old.InstanceAdmin == 1 && old.Disabled == 0 {
 		if err := requireInstanceAdmin(ctx, tx); err != nil {
@@ -425,7 +466,7 @@ func CreateUserFull(ctx context.Context, database *sql.DB, username, passwordHas
 		 VALUES (?, ?, ?, ?, 1, ?)`,
 		username, passwordHash, email, role, instanceAdmin)
 	if err != nil {
-		return 0, fmt.Errorf("create user full: %w", err)
+		return 0, usernameError(fmt.Errorf("create user full: %w", err))
 	}
 	return result.LastInsertId()
 }
@@ -512,6 +553,9 @@ func DeleteUser(ctx context.Context, database *sql.DB, userID int64) (int, error
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+t+" WHERE user_id = ?", userID); err != nil {
 			return 0, fmt.Errorf("delete %s for user: %w", t, err)
 		}
+	}
+	if err := forgetPending(ctx, tx, userID); err != nil {
+		return 0, err
 	}
 	// Pending auth tokens (password-change / instance-admin) are keyed by
 	// username, not user_id; clear them while the user row still exists.

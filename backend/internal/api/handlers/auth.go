@@ -182,13 +182,13 @@ func Login(database *sql.DB, registry *oauth.Registry) http.HandlerFunc {
 			return
 		}
 
-		auth.RememberDevice(w, r, user.ID)
 		token, refreshToken, err := auth.GenerateTokens(user.ID, user.Username, user.Role, user.TokenVersion)
 		if err != nil {
 			slog.Error("login: token generation failed", "error", err.Error())
 			internalFail(w)
 			return
 		}
+		auth.RememberDevice(w, r, token)
 
 		runnerOK(w, http.StatusOK, map[string]any{
 			"token":         token,
@@ -246,11 +246,10 @@ func VerifyToken(database *sql.DB, secret string) http.HandlerFunc {
 			return
 		}
 
-		// A browser or address with a session from before this was recorded
-		// counts as known from now on.
+		// A browser with a session from before this was recorded counts as known
+		// from now on.
 		auth.RenewCookieSession(w, r)
-		auth.RememberDevice(w, r, user.ID)
-		auth.RememberAddress(r.Context(), database, user.ID)
+		auth.RememberDevice(w, r, token)
 
 		var expiresAt any
 		if t, ok := auth.TokenExpiry(token); ok {
@@ -421,11 +420,14 @@ func CreateUserWithConfig(database *sql.DB, secret string) http.HandlerFunc {
 			internalFail(w)
 			return
 		}
-		if taken {
+		exists := func() {
 			runnerOK(w, http.StatusOK, map[string]any{
 				"skipped": true,
 				"message": `User "` + username + `" already exists`,
 			})
+		}
+		if taken {
+			exists()
 			return
 		}
 
@@ -474,7 +476,10 @@ func CreateUserWithConfig(database *sql.DB, secret string) http.HandlerFunc {
 		if instanceAdmin {
 			ia = 1
 		}
-		if _, err := db.CreateUserFull(r.Context(), database, username, hash, emailArg, roleArg, ia); err != nil {
+		if _, err := db.CreateUserFull(r.Context(), database, username, hash, emailArg, roleArg, ia); errors.Is(err, db.ErrUsernameTaken) {
+			exists() // another request was faster
+			return
+		} else if err != nil {
 			slog.Error("create-user-with-config: user insert failed", "error", err.Error())
 			internalFail(w)
 			return
