@@ -1,30 +1,27 @@
-# Don't copy database files (they're created at runtime)
-data/
+# Created at run time, never part of an image
+data
+logs
 
-# Don't copy node_modules (frontend deps are installed in the builder stage)
-node_modules/
-client/node_modules/
+# Installed or built inside the image
+**/node_modules
+client/build
+**/coverage
+**/test-results
+backend/api
+dockhand
 
-# Don't copy build artifacts
-client/build/
-
-# Don't copy git files
-.git/
+# Not needed for the build
+.git
+.github
 .gitignore
+docs
+**/*.md
+.vscode
+.idea
+**/*.swp
+**/.DS_Store
 
-# Don't copy env files
-.env
-*.env
-
-# Don't copy IDE files
-.vscode/
-.idea/
-*.swp
-*.swo
-
-data/avatars
-
-# Don't copy OS files
-.DS_Store
-Thumbs.db
-
+# Secrets
+**/.env
+**/.env.*
+**/*.env

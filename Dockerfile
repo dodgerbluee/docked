@@ -1,68 +1,61 @@
-# Multi-stage build for Docked
-# Stage 1: Build React frontend
-FROM node:25-alpine AS frontend-builder
-
+# Stage 1: build the web app. The output is the same for every platform, so it
+# runs on the machine doing the build.
+FROM --platform=$BUILDPLATFORM node:25-alpine AS frontend-builder
 WORKDIR /app/client
-
-# Copy client package files and npm config
-COPY client/package*.json ./
-COPY client/.npmrc ./
-
-# Install client dependencies
-RUN npm install
-
-# Copy client source
+COPY client/package*.json client/.npmrc ./
+RUN npm ci
 COPY client/ ./
-
-# Build React app
 RUN npm run build
 
-# Stage 2: Build Go GraphQL backend
-FROM golang:1.26-alpine AS backend-builder
-
+# Stage 2: build the Go server, cross-compiled for the target platform.
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS backend-builder
 WORKDIR /app/backend
-
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
-
 COPY backend/ ./
+COPY package.json /tmp/package.json
+ARG TARGETOS TARGETARCH
+# The released number, for example 3.32.0. The app shows it in the account menu.
+ARG VERSION=dev
+# Release workflows that do not pass VERSION yet write the number to
+# package.json before the build, so it is used when VERSION is not given.
+# Remove this fallback once every workflow passes VERSION.
+RUN version="$VERSION"; \
+    if [ "$version" = dev ]; then \
+      version="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' /tmp/package.json)"; \
+    fi; \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+      -ldflags "-s -w -X github.com/dockedapp/backend/internal/buildinfo.version=${version:-dev}" \
+      -o /docked-graphql ./cmd/api
 
-RUN CGO_ENABLED=0 go build -o /docked-graphql ./cmd/api
-
-# Stage 3: Final image — Go binary only (Node fully retired in phase 8d;
-# Node above is build-time only)
+# Stage 3: the server, the built web app and nothing else.
 FROM alpine:3.22
-
-# Timezone + CA certs (Go needs /etc/ssl/certs for registry/OAuth/Discord HTTPS)
-RUN apk add --no-cache tzdata ca-certificates
+# su-exec lets the entrypoint drop root after it has fixed file ownership.
+RUN apk add --no-cache tzdata ca-certificates su-exec \
+  && adduser -D -H -u 10001 docked \
+  && mkdir -p /data /app/logs \
+  && chown docked:docked /data /app/logs
 ENV TZ=America/Chicago
-
 WORKDIR /app
-
-# Copy Go GraphQL binary
 COPY --from=backend-builder /docked-graphql /usr/local/bin/docked-graphql
-
-# Copy root package.json (version info served by /api/version)
-COPY package.json ./
-
-# Copy built frontend from builder stage
 COPY --from=frontend-builder /app/client/build ./public
+COPY LICENSE NOTICE ./
+COPY docker-entrypoint.sh /usr/local/bin/
 
-# Expose port (served by the Go binary directly since phase 8c; the host
-# edge keeps pointing at this same port — no external config change)
+ARG NODE_ENV=production
+# PORT, not ADDR, so a PORT set in a compose file wins. ADDR still takes
+# precedence over both. EDGE_SERVE makes the server add its own security headers.
+ENV NODE_ENV=${NODE_ENV} \
+    PORT=3001 \
+    EDGE_SERVE=true
 EXPOSE 3001
 
-# Accept NODE_ENV as build argument
-ARG NODE_ENV=production
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="Docked" \
+      org.opencontainers.image.source="https://github.com/dodgerbluee/docked" \
+      org.opencontainers.image.licenses="PolyForm-Noncommercial-1.0.0" \
+      org.opencontainers.image.version="$VERSION"
 
-# Set environment variables
-ENV NODE_ENV=${NODE_ENV}
-# Go listens on the historical Node port so the container's published port
-# and the host edge config stay untouched. PORT (not ADDR) so docker-compose
-# PORT overrides win; an explicit ADDR still takes precedence.
-ENV PORT=3001
-# Go is the edge: apply helmet/CORS ports on its own responses.
-ENV EDGE_SERVE=true
-
-# Start the server (Go runs its own DB migrations before opening the port)
-ENTRYPOINT ["docked-graphql"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
+  CMD a="${ADDR:-:$PORT}"; wget -qO /dev/null "http://127.0.0.1:${a##*:}/healthz" || exit 1
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

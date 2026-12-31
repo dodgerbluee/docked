@@ -14,6 +14,7 @@ import (
 
 	"github.com/dockedapp/backend/internal/api"
 	"github.com/dockedapp/backend/internal/api/handlers"
+	"github.com/dockedapp/backend/internal/buildinfo"
 	"github.com/dockedapp/backend/internal/config"
 	"github.com/dockedapp/backend/internal/db"
 	"github.com/dockedapp/backend/internal/events"
@@ -37,6 +38,7 @@ func main() {
 	}
 	slog.SetDefault(slog.New(slog.NewJSONHandler(output, &slog.HandlerOptions{Level: logLevel})))
 
+	slog.Info("starting Docked", "version", buildinfo.Version())
 	if logErr != nil {
 		slog.Warn("application log file unavailable", "error", logErr)
 	}
