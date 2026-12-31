@@ -493,33 +493,12 @@
   font-size: 0.95rem;
 }
 
-/* Modal Footer */
-.modalFooter {
-  padding: 1.25rem 1.5rem;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  margin-top: 1.5rem;
-}
-
 .footerNote {
   margin: 0;
   font-size: 0.875rem;
   color: var(--text-tertiary);
   text-align: center;
   line-height: 1.5;
-}
-
-.kbd {
-  display: inline-block;
-  padding: 0.125rem 0.375rem;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border-color);
-  border-radius: 3px;
-  font-family: "SF Mono", "Roboto Mono", "Courier New", monospace;
-  font-size: 0.8rem;
-  color: var(--text-primary);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
 /* Dark Mode Adjustments */
@@ -533,27 +512,6 @@
 
 /* Responsive Design */
 @media (max-width: 768px) {
-  .modalOverlay.modalOverlay {
-    padding: 0.5rem;
-  }
-
-  .modalContainer.modalContainer {
-    max-height: 95vh;
-    border-radius: 8px;
-  }
-
-  .modalHeader {
-    padding: 1rem 1.25rem;
-  }
-
-  .modalTitle {
-    font-size: 1.25rem;
-  }
-
-  .modalBody {
-    padding: 1.25rem;
-  }
-
   .metadataGrid {
     grid-template-columns: 1fr;
   }
@@ -608,46 +566,27 @@
 }
 
 /* Smooth Scrolling */
-.modalBody,
 .tableWrapper {
   scroll-behavior: smooth;
 }
 
 /* Custom Scrollbar */
-.modalBody::-webkit-scrollbar,
 .tableWrapper::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
-.modalBody::-webkit-scrollbar-track,
 .tableWrapper::-webkit-scrollbar-track {
   background: var(--bg-secondary);
 }
 
-.modalBody::-webkit-scrollbar-thumb,
 .tableWrapper::-webkit-scrollbar-thumb {
   background: var(--border-color);
   border-radius: 4px;
 }
 
-.modalBody::-webkit-scrollbar-thumb:hover,
 .tableWrapper::-webkit-scrollbar-thumb:hover {
   background: var(--text-tertiary);
-}
-
-/* Keep the original layout inside the shared dialog's content slot. */
-.modalContent.modalContent {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  padding: 0;
-  overflow: hidden;
-}
-
-.modalBody {
-  min-height: 0;
 }
 
 .metadataGrid,
@@ -666,10 +605,6 @@
 
 .metadataImage .metadataValue {
   word-break: normal;
-}
-
-.modalContainer:focus {
-  outline: none;
 }
 
 .metadataValue,
@@ -694,9 +629,7 @@
   display: none;
 }
 
-.sectionHeader:focus-visible,
-.iconButton:focus-visible,
-.closeButton:focus-visible {
+.sectionHeader:focus-visible {
   outline: 2px solid var(--dodger-blue);
   outline-offset: -3px;
 }
@@ -719,28 +652,6 @@
 }
 
 @media (max-width: 480px) {
-  .modalHeader {
-    padding: 1rem;
-  }
-
-  .modalTitle {
-    font-size: 1.05rem;
-  }
-
-  .headerContent {
-    gap: 0.5rem;
-  }
-
-  .iconButton,
-  .closeButton {
-    width: 40px;
-    height: 40px;
-  }
-
-  .modalBody {
-    padding: 1rem;
-  }
-
   .debuggingHeader {
     flex-wrap: wrap;
     margin-top: 0;
@@ -758,8 +669,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .modalOverlay.modalOverlay,
-  .modalContainer.modalContainer,
   .updateBadge,
   .sectionContent {
     animation: none;

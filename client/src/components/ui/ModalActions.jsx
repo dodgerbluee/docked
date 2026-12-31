@@ -18,6 +18,7 @@ export default function ModalActions({
   cancelLabel = "Cancel",
   deleteLabel,
   onDelete,
+  extra,
 }) {
   const { requestClose, isBusy } = useModal();
   return (
@@ -33,6 +34,7 @@ export default function ModalActions({
             {deleteLabel}
           </Button>
         )}
+        {extra}
         <Button variant="outline" onClick={requestClose} disabled={isBusy}>
           {cancelLabel}
         </Button>
@@ -61,4 +63,6 @@ ModalActions.propTypes = {
   cancelLabel: PropTypes.string,
   deleteLabel: PropTypes.string,
   onDelete: PropTypes.func,
+  /** Further buttons of a form with steps, such as Back. */
+  extra: PropTypes.node,
 };

@@ -44,18 +44,6 @@
   border-color: var(--dodger-blue);
 }
 
-.levelFilterBtn:not(.levelFilterActive) {
-  opacity: 0.75;
-}
-
-.levelFilterBtn:not(.levelFilterActive):hover {
-  opacity: 1;
-}
-
-.error {
-  margin-bottom: 20px;
-}
-
 .content {
   flex: 1;
   padding: 15px;
@@ -266,41 +254,6 @@ body.dark-mode .logDebug {
 
 /* ==================== Mobile Responsive ==================== */
 @media (max-width: 768px) {
-  .logsTab {
-    overflow-x: hidden;
-  }
-
-  .header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .headerTitle {
-    width: 100%;
-    max-width: 100%;
-  }
-
-  .title {
-    font-size: 1.1rem;
-  }
-
-  .levelFilters {
-    width: 100%;
-    margin: 0;
-    justify-content: flex-start;
-    flex-wrap: wrap;
-    padding-bottom: 0;
-  }
-
-  .levelFilterBtn {
-    flex-shrink: 0;
-    min-width: unset;
-    min-height: unset;
-    padding: 6px 12px;
-    font-size: 0.75rem;
-  }
-
   .actions {
     width: 100%;
     justify-content: flex-end;

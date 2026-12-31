@@ -293,14 +293,16 @@ export function useTrackedApps(isAuthenticated, authToken) {
 
         setConfirmDialog({
           isOpen: true,
-          title: "Delete Tracked App",
-          message: "Are you sure you want to remove this tracked app?",
+          title: `Delete ${trackedApps.find((app) => app.id === id)?.name || "this repo"}?`,
+          message:
+            "Docked stops watching it and forgets its versions and history. The project itself is not touched.",
+          confirmText: "Delete repo",
           onConfirm: handleConfirm,
           onClose: handleCancel,
         });
       });
     },
-    [fetchTrackedApps]
+    [fetchTrackedApps, trackedApps]
   );
 
   const handleUpgradeTrackedApp = useCallback(
@@ -373,8 +375,9 @@ export function useTrackedApps(isAuthenticated, authToken) {
         const displayName = appName || "this tracked app";
         setConfirmDialog({
           isOpen: true,
-          title: "Mark as Upgraded?",
-          message: `Are you sure you want to mark ${displayName} as upgraded to version ${latestVersion}?`,
+          title: `Mark ${displayName} as upgraded?`,
+          message: `Docked records ${latestVersion} as the version you run. It does not upgrade anything.`,
+          confirmText: "Mark as upgraded",
           onConfirm: handleConfirm,
           onClose: handleCancel,
           variant: "primary",
@@ -548,9 +551,10 @@ export function useTrackedApps(isAuthenticated, authToken) {
   const handleClearGitHubCache = useCallback(() => {
     setConfirmDialog({
       isOpen: true,
-      title: "Clear Latest Version Data",
+      title: "Clear the newest versions?",
+      confirmText: "Clear versions",
       message:
-        "Are you sure you want to clear the latest version data for all tracked apps? This will reset the 'Latest' version information and force fresh data to be fetched on the next check.",
+        "The newest version of every repo is forgotten and asked for again at the next check. Your repos and their history stay.",
       onConfirm: async () => {
         try {
           setClearingGitHubCache(true);

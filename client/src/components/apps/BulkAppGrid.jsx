@@ -6,6 +6,7 @@ import { CREATE_INTENT_MUTATION } from "../../graphql/queries";
 import AppCard from "./AppCard";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
+import ModalActions from "../ui/ModalActions";
 import styles from "../../pages/AppsPage.module.css";
 
 const actions = { upgrade: "Upgrade", restart: "Restart", backup: "Backup" };
@@ -145,7 +146,7 @@ export default function BulkAppGrid({ items, runningKeys, onRun, refreshing }) {
               .mutation(CREATE_INTENT_MUTATION, { input })
               .toPromise();
             if (error || !data?.createIntent)
-              return { success: false, error: error?.message || "Unable to save intent" };
+              return { success: false, error: error?.message || "The intent could not be saved." };
             setSaved(input.name);
             return { success: true };
           }}
@@ -209,19 +210,16 @@ export default function BulkAppGrid({ items, runningKeys, onRun, refreshing }) {
                 ))}
               </div>
             )}
-            {stale && (
-              <p role="alert">
-                The available operations changed. Go back and review the selection again.
-              </p>
-            )}
-            <div className={styles.confirmFooter}>
-              <Button variant="outline" onClick={() => setReview(null)}>
-                Back
-              </Button>
-              <Button disabled={stale || refreshing} onClick={() => onRun(review.selected, action)}>
-                Run {label} ({review.selected.length})
-              </Button>
-            </div>
+            <ModalActions
+              error={
+                stale
+                  ? "The available operations changed. Go back and review the selection again."
+                  : ""
+              }
+              submitDisabled={stale || refreshing}
+              onSubmit={() => onRun(review.selected, action)}
+              submitLabel={`Run ${label} (${review.selected.length})`}
+            />
           </div>
         </Modal>
       )}

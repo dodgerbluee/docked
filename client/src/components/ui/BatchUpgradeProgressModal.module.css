@@ -31,12 +31,6 @@
   flex: 1;
 }
 
-/* Icons */
-.warningIcon {
-  color: var(--dodger-blue);
-  animation: pulse 2s ease-in-out infinite;
-}
-
 .successIcon {
   color: #10b981;
   animation: successScale 0.5s ease-out;
@@ -140,17 +134,6 @@
 .message strong {
   color: var(--text-primary);
   font-weight: 600;
-}
-
-.warning {
-  color: var(--text-tertiary);
-  font-size: 0.9rem;
-  margin: 0 0 24px 0;
-  line-height: 1.5;
-  padding: 12px;
-  background: var(--bg-secondary);
-  border-radius: 8px;
-  border-left: 3px solid var(--dodger-blue);
 }
 
 /* Container List */
@@ -403,19 +386,6 @@
   background: var(--bg-secondary) !important;
   border-color: var(--dodger-blue) !important;
   color: var(--dodger-blue) !important;
-}
-
-.confirmButton {
-  background: var(--dodger-blue) !important;
-  color: white !important;
-  border-color: var(--dodger-blue) !important;
-}
-
-.confirmButton:hover:not(:disabled) {
-  background: var(--dodger-blue-dark, #1e88e5) !important;
-  border-color: var(--dodger-blue-dark, #1e88e5) !important;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(30, 136, 229, 0.3);
 }
 
 .retryButton {

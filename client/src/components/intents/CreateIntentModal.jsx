@@ -3,10 +3,11 @@
  * Modal wrapper for creating/editing intents
  */
 
-import React, { useState, useCallback } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import Modal from "../ui/Modal";
 import AppIntentForm from "./AppIntentForm";
+import { useEdited } from "../../hooks/useEdited";
 import styles from "./AppIntent.module.css";
 import IntentForm from "./IntentForm";
 
@@ -40,43 +41,49 @@ function CreateIntentModal({
   );
 
   const [apps, setApps] = useState(false);
+  const { edited, editedProps, resetEdited } = useEdited();
+  useEffect(() => {
+    if (isOpen) resetEdited();
+  }, [isOpen, resetEdited]);
   if (!isOpen) return null;
   const showApps = !!initialData?.appPolicy || (!isEditing && apps);
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={isEditing ? "Edit Intent" : "Create Intent"}
-      size={showApps ? "xl" : "lg"}
+      title={isEditing ? `Edit ${initialData.name}` : "Add intent"}
+      size={showApps ? "xl" : "md"}
+      isDirty={edited}
+      isBusy={isSubmitting}
     >
       {!initialData && (
         <div className={styles.segment}>
-          <button aria-pressed={!showApps} onClick={() => setApps(false)}>
+          <button type="button" aria-pressed={!showApps} onClick={() => setApps(false)}>
             Containers
           </button>
-          <button aria-pressed={showApps} onClick={() => setApps(true)}>
+          <button type="button" aria-pressed={showApps} onClick={() => setApps(true)}>
             Apps
           </button>
         </div>
       )}
-      {showApps ? (
-        <AppIntentForm
-          initialData={initialData}
-          onSubmit={handleSubmit}
-          onCancel={onClose}
-          isSubmitting={isSubmitting}
-        />
-      ) : (
-        <IntentForm
-          initialData={initialData}
-          onSubmit={handleSubmit}
-          onCancel={onClose}
-          isSubmitting={isSubmitting}
-          containers={containers}
-          sourceInstances={sourceInstances}
-          runners={runners}
-        />
-      )}
+      <div {...editedProps}>
+        {showApps ? (
+          <AppIntentForm
+            initialData={initialData}
+            onSubmit={handleSubmit}
+            isSubmitting={isSubmitting}
+          />
+        ) : (
+          <IntentForm
+            initialData={initialData}
+            onSubmit={handleSubmit}
+            isSubmitting={isSubmitting}
+            containers={containers}
+            sourceInstances={sourceInstances}
+            runners={runners}
+          />
+        )}
+      </div>
     </Modal>
   );
 }

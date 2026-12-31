@@ -274,7 +274,6 @@ describe("image deletion session guards (useContainerDeletion + useImageDeletion
       setDeletingImagesProp: vi.fn(),
     };
     const { result } = renderHook(() => useContainerDeletion(setters));
-    vi.stubGlobal("confirm", () => true);
 
     // Live session control: the batch delete applies.
     deleteImagesMock.mockResolvedValueOnce({ success: true, deleted: 1 });
