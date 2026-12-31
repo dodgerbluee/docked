@@ -41,9 +41,12 @@ func decodeJSONObject(w http.ResponseWriter, r *http.Request) (map[string]any, b
 const signInBodyBytes = 16 << 10
 
 func decodeJSONUpTo(w http.ResponseWriter, r *http.Request, limit int64) (map[string]any, bool) {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
+	limited := http.MaxBytesReader(w, r.Body, limit)
 	body := map[string]any{}
-	if err := dec.Decode(&body); err != nil {
+	err := json.NewDecoder(limited).Decode(&body)
+	// The server only notices that a client left once the body is read to its end.
+	_, _ = io.Copy(io.Discard, limited)
+	if err != nil {
 		if errors.Is(err, io.EOF) {
 			return body, true
 		}

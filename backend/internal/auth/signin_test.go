@@ -157,6 +157,100 @@ func TestStrangersLeaveRoomForTheOwner(t *testing.T) {
 	}
 }
 
+func TestWaitingSignInsAreFew(t *testing.T) {
+	database := signInDB(t, "robin")
+	SlowDown = time.Hour
+	defer func() { SlowDown = 0 }()
+	for range signInLimit {
+		strangerAll.Take("id|1")
+	}
+	ctx, hangUp := context.WithCancel(context.Background())
+	defer hangUp()
+	inside := func() int {
+		strangerGate.mu.Lock()
+		defer strangerGate.mu.Unlock()
+		return strangerGate.total
+	}
+	until := func(n int) {
+		t.Helper()
+		for deadline := time.Now().Add(5 * time.Second); inside() != n; time.Sleep(time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("%d are waiting, want %d", inside(), n)
+			}
+		}
+	}
+	var wg sync.WaitGroup
+	attempt := func(address string) {
+		wg.Go(func() {
+			_, err := SignIn(limit.WithClient(ctx, limit.Client{Address: address}), database, "robin", "a guess", true)
+			if !errors.Is(err, ErrBusy) {
+				t.Errorf("a waiting sign-in: %v", err)
+			}
+		})
+	}
+	for range 30 {
+		attempt("192.0.2.1")
+	}
+	until(strangerGate.perKey)
+	for i := range 150 {
+		attempt(fmt.Sprintf("198.51.100.%d", i))
+	}
+	until(strangerGate.max)
+	laptop := at("192.0.2.1", deviceCookie(t, httptest.NewRequest(http.MethodPost, "/", nil), 1, 0)...)
+	if _, err := SignIn(laptop, database, "robin", rightPassword, true); err != nil {
+		t.Fatalf("the owner while the most are waiting: %v", err)
+	}
+	// They end when the client leaves, not an hour later.
+	hangUp()
+	wg.Wait()
+	until(0)
+	if len(strangerGate.inside) != 0 {
+		t.Fatal("addresses are kept after their sign-ins ended")
+	}
+}
+
+func TestAStolenSessionCannotBlockThePassword(t *testing.T) {
+	signInDB(t)
+	hash, _ := bcrypt.GenerateFromPassword([]byte(rightPassword), bcrypt.MinCost)
+	user := &db.UserRow{ID: 1, PasswordHash: sql.NullString{String: string(hash), Valid: true}}
+	session := func() context.Context {
+		token, _, err := GenerateTokens(1, "robin", "Member", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ContextWithRawToken(context.Background(), token)
+	}
+	thief := session()
+	for range signInLimit {
+		if err := ConfirmPassword(thief, user, "a guess"); err == nil || errors.Is(err, ErrTooManyAttempts) {
+			t.Fatal(err)
+		}
+	}
+	if err := ConfirmPassword(thief, user, rightPassword); !errors.Is(err, ErrTooManyAttempts) {
+		t.Fatalf("the thief after %d tries: %v", signInLimit, err)
+	}
+	SlowDown = 20 * time.Millisecond
+	defer func() { SlowDown = 0 }()
+	start := time.Now()
+	if err := ConfirmPassword(session(), user, rightPassword); err != nil {
+		t.Fatalf("the owner: %v", err)
+	}
+	if took := time.Since(start); took < SlowDown {
+		t.Errorf("tries by all sessions are not slowed down: %s", took)
+	}
+	// Without a session, as when an identity is linked at sign-in, there is one count.
+	SlowDown = 0
+	for range signInLimit {
+		_ = ConfirmPassword(context.Background(), user, "a guess")
+	}
+	if err := ConfirmPassword(context.Background(), user, rightPassword); !errors.Is(err, ErrTooManyAttempts) {
+		t.Fatalf("without a session: %v", err)
+	}
+	if err := ConfirmPassword(session(), user, rightPassword); err != nil {
+		t.Fatalf("the owner afterwards: %v", err)
+	}
+}
+
 func TestOneSessionGetsOneDevice(t *testing.T) {
 	database := signInDB(t, "robin")
 	token, _, _ := GenerateTokens(1, "robin", "Member", 0)

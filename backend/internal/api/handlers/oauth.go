@@ -214,7 +214,7 @@ func OAuthConnect(registry *oauth.Registry, database *sql.DB) http.HandlerFunc {
 			runnerFail(w, http.StatusBadRequest, "Enter your current password.")
 			return
 		}
-		switch err := auth.ConfirmPassword(user, password); {
+		switch err := auth.ConfirmPassword(r.Context(), user, password); {
 		case errors.Is(err, auth.ErrTooManyAttempts):
 			runnerFail(w, http.StatusTooManyRequests, "Too many tries. Try again in a few minutes.")
 			return
@@ -515,7 +515,7 @@ func OAuthLink(database *sql.DB, secret string) http.HandlerFunc {
 			runnerFail(w, http.StatusForbidden, errAccountDisabled.Error())
 			return
 		}
-		if err := auth.ConfirmPassword(user, password); err != nil {
+		if err := auth.ConfirmPassword(r.Context(), user, password); err != nil {
 			if errors.Is(err, auth.ErrTooManyAttempts) || errors.Is(err, auth.ErrBusy) {
 				runnerFail(w, http.StatusTooManyRequests, err.Error())
 			} else {
