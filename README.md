@@ -1,166 +1,99 @@
 # Docked
 
-A modern web application for managing Docker container updates through Portainer integration. Keep your containers up to date with automatic update detection and one-click upgrades.
+See which Docker containers have a newer image, across all your machines, and update them from one page.
 
-![Docked](client/public/img/logo.png)
+![The containers page, grouped by stack, with one update available](docs/img/containers.png)
 
-## What is Docked?
+## What it does
 
-Docked connects to your Portainer instances to monitor and manage Docker containers. It automatically detects available image updates and provides a clean interface to upgrade containers with a single click!
+- Lists the containers of every machine you connect and checks their images on Docker Hub, GitHub, GitLab and other registries.
+- Updates one container or many. It pulls the new image, recreates the container with the same settings, and puts the old one back if the new one does not start.
+- Runs updates by itself on rules you write, called intents. An intent can run on a schedule or when an update appears, and has a dry run.
+- Follows releases of GitHub and GitLab projects and Docker Hub images, even ones you do not run.
+- Finds and deletes images that nothing uses.
+- Sends Discord messages about new versions and finished updates.
+- Has accounts, an admin page and single sign-on.
 
-Beyond Portainer-managed containers, Docked can also track applications directly from their source repositories. You can monitor applications by adding GitHub or GitLab repositories, and Docked will track new releases even if they aren't published to Docker registries. This is perfect for keeping up with applications that release on GitHub or GitLab but may not immediately update their Docker images.
+Docked reaches each machine through [dockhand](https://github.com/dockedapp/dockhand), a small agent that talks to Docker there. Docked itself does not need the Docker socket.
 
-Perfect for home lab enthusiasts and small teams managing multiple Docker environments who want a unified view of all their application updates.
+## Install
 
-## Features
-
-- 🔐 **Secure Authentication** - User-based authentication with role management
-- 🔍 **Automatic Update Detection** - Scans containers and identifies available updates
-- 🎨 **Modern UI** - Clean, responsive interface with dark mode support
-- 🔄 **One-Click Upgrades** - Upgrade individual containers or batch process multiple updates
-- 🔌 **Portainer Integration** - Connect multiple Portainer instances
-- 📊 **Tracked Apps** - Monitor applications from Docker registries, GitHub releases, or GitLab releases
-- 🐙 **GitHub Integration** - Track GitHub repositories and get notified of new releases
-- 🦊 **GitLab Integration** - Track GitLab repositories and monitor release versions
-- 🔔 **Notifications** - Stay informed about available updates
-- 📦 **Image Management** - View and clean up unused Docker images
-
-## Quick Start
-
-### Docker Compose (Recommended)
-
-Create a `docker-compose.yml` file:
+Save this as `docker-compose.yml`, then run `docker compose up -d`.
 
 ```yaml
 services:
   docked:
     image: ghcr.io/dodgerbluee/docked:latest
-    container_name: docked
     restart: unless-stopped
+    # Lets a running container update finish before Docked stops.
+    stop_grace_period: 4m
     ports:
-      - "6969:3000"
+      - "3001:3001"
     environment:
-      - TZ=America/Chicago
-      - PORT=3000
+      TZ: America/Chicago
+      # The address the other machines use to reach Docked.
+      # DOCKED_URL: https://docked.example.com
     volumes:
-      - ./data:/data
+      - docked-data:/data
+
+volumes:
+  docked-data:
 ```
 
-Start the container:
+An existing folder works too: use `./data:/data`. Docked runs as user 10001. When it starts, the container gives that user ownership of everything in `/data`, so use a folder that holds nothing else.
 
-```bash
-docker-compose up -d
-```
+## First run
 
-Access the application at `http://localhost:6969`
+1. Open <http://localhost:3001> and create the first account. It becomes the instance admin. After that, only an admin can add people, unless **Admin > Sign-in > Open sign-up** is on.
+2. Open **Settings > Sources**, press **Add source** and run the command it shows on the machine you want to watch.
+3. Open **Containers**. Press **Check for updates** to look for newer images at once.
 
-### Development Setup
+## Settings
 
-1. Clone the repository:
+Nearly everything is set in the app. These environment variables are optional.
 
-```bash
-git clone https://github.com/dodgerbluee/docked.git
-cd docked
-```
+| Variable          | What it does                                                                                                                  |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`            | Port inside the container. Default `3001`.                                                                                    |
+| `ADDR`            | Full listen address, such as `127.0.0.1:3001`. Wins over `PORT`.                                                              |
+| `DATA_DIR`        | Folder for the database and keys. Default `/data`.                                                                            |
+| `DOCKED_URL`      | Address that sources use to reach Docked, when the one in your browser will not do.                                           |
+| `TRUSTED_PROXIES` | Networks whose `X-Forwarded-For` is believed. Default: this machine and private networks.                                     |
+| `GITHUB_TOKEN`    | Raises the GitHub limit for release checks.                                                                                   |
+| `JWT_SECRET`      | Signs sessions. Made on first start and kept in the data folder when unset.                                                   |
+| `OAUTH_*`         | Single sign-on from the environment, as in [.env.example](.env.example). **Admin > Sign-in** does the same without a restart. |
 
-2. Install dependencies:
+## Back up and upgrade
+
+Stop the container and copy the whole `/data` folder. It holds the database, `encryption_key` and, if you did not set your own, `jwt_secret`. Saved tokens and keys are encrypted with `encryption_key`: without it, everything else still works but you enter them again.
+
+To upgrade, run `docker compose pull && docker compose up -d`. A version that changes the database first saves a copy in `/data/backups` and keeps the last three. These copies can hold older, unencrypted tokens, so treat them as secret.
+
+To go back, stop the app, replace `users.db` with the copy, delete `users.db-wal` and `users.db-shm`, and start the earlier version. An earlier version cannot read a database that a newer one has changed.
+
+The account menu shows the running version and links to the [releases](https://github.com/dodgerbluee/docked/releases).
+
+## Development
+
+Needs Node.js 25 and Go 1.26 or later.
 
 ```bash
 npm run install-all
-```
-
-3. Configure backend (repo root):
-
-```bash
-cp .env.example .env
-# Edit .env with your settings
-```
-
-4. Run development mode (Go backend on `:4000` + Vite dev server):
-
-```bash
 npm run dev
 ```
 
-Access at `http://localhost:3002` (frontend, proxied to the Go backend)
+The app opens at <http://localhost:3002> and passes requests to the Go server on port 4000. Run the checks with:
 
-## Usage
+```bash
+npm run format:check
+(cd client && npx eslint src --max-warnings=0)
+npm --prefix client test
+(cd backend && go vet ./... && go test ./...)
+```
 
-### First Time Setup
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/). Please report faults and ideas as [issues](https://github.com/dodgerbluee/docked/issues).
 
-1. Create your first user account on the login page
-2. Add your Portainer instance(s) in Settings to start monitoring Docker containers
-3. Optionally configure Docker Hub credentials for higher API rate limits
-4. Add tracked applications (GitHub/GitLab repos or Docker images) to monitor releases
-5. Start monitoring and upgrading containers
-
-### Core Workflow
-
-1. **Add Sources** - Connect your Portainer instances or runners to monitor Docker containers
-2. **Monitor Containers** - View all containers with update status from your Portainer instances
-3. **Track Applications** - Add GitHub or GitLab repositories to monitor applications directly from their source
-   - **GitHub Repos**: Track releases using the format `owner/repo` (e.g., `dodgerbluee/docked`)
-   - **GitLab Repos**: Track releases from GitLab projects (optionally use access tokens for private repos)
-   - **Docker Images**: Track specific Docker images from any registry
-4. **Upgrade** - One-click upgrades for individual containers or batch process multiple updates
-5. **Stay Notified** - Get notifications when tracked applications have new releases
-
-## Screenshots
-
-> Add screenshots of your application here showing the main dashboard, container list, and upgrade interface.
-
-## Configuration
-
-### Environment Variables
-
-- `PORT` - Application port (default: 3001 in the container, 4000 for `go run`)
-- `ADDR` - Listen address override (wins over `PORT`)
-- `JWT_SECRET` - Token signing secret (set a strong random value in production)
-- `TZ` - Timezone (default: UTC)
-- `DATA_DIR` - Data directory path (default: /data)
-- `DOCKED_URL` - External URL advertised to runners (when auto-detected URLs won't work)
-- `OAUTH_*` - Optional OAuth/SSO configuration (see `.env.example`)
-
-### Application Settings
-
-Configure through the web UI:
-
-- Portainer instances (URL and API keys)
-- Docker Hub credentials (username and personal access token)
-- User management and preferences
-
-## Architecture
-
-- **Backend**: Go (chi + gqlgen) serving the REST API and GraphQL/WebSocket endpoint
-- **Frontend**: React with modern UI components
-- **Database**: SQLite (single file under `DATA_DIR`)
-- **Integration**: Docker Engine API via connected runners
-
-## Contributing
-
-Contributions are welcome! Whether you've found a bug or have a feature suggestion, we'd love to hear from you.
-
-### Reporting Issues
-
-Found a bug or have a recommendation? [Open an issue](https://github.com/dodgerbluee/docked/issues) and let us know!
-
-- Use the [Bug Report](.github/ISSUE_TEMPLATE/bug_report.md) template for defects
-- Use the [Feature Request](.github/ISSUE_TEMPLATE/feature_request.md) template for new ideas
-
-### Development
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Make your changes
-4. Run tests (`cd backend && go test ./...`, `cd client && npm test`)
-5. Commit using [Conventional Commits](https://www.conventionalcommits.org/)
-6. Push and open a Pull Request
-
-## Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=dodgerbluee/docked&type=Date)](https://star-history.com/#dodgerbluee/docked&Date)
-
-## License
+## Licence
 
 [PolyForm Noncommercial 1.0.0](LICENSE): free to use, change and share for noncommercial purposes.
 Versions published before this change were offered under the MIT license.

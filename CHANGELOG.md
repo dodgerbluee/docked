@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Settings, Admin and every container have their own address, and all forms open in a modal.
+- Saved tokens, webhook addresses and runner keys are encrypted with `encryption_key` in the data folder.
+- The image runs as user 10001 and answers `/healthz` as well as `/health`.
+- Only an admin can add accounts, unless open sign-up is turned on.
+- The account menu shows the released version.
+
+### Upgrade note
+
+The first start saves a copy of the database in `backups/` beside it. Earlier versions cannot read the upgraded database; restore that copy to go back.
+
 ### Added
 
 - Comprehensive release process with automated workflows
@@ -43,5 +55,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Input validation and sanitization
 - Security headers with Helmet
 
-[Unreleased]: https://github.com/your-org/docked/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/your-org/docked/releases/tag/v1.0.0
+[Unreleased]: https://github.com/dodgerbluee/docked/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/dodgerbluee/docked/releases/tag/v1.0.0
