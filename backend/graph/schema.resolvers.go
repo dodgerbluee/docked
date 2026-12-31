@@ -372,7 +372,7 @@ func (r *mutationResolver) RefreshToken(ctx context.Context, input model.Refresh
 		return nil, fmt.Errorf("invalid refresh token")
 	}
 
-	token, refreshToken, err := auth.GenerateTokens(user.ID, user.Username, user.Role, user.TokenVersion)
+	token, refreshToken, err := auth.RefreshTokens(claims, user.Username, user.Role)
 	if err != nil {
 		return nil, fmt.Errorf("generate token: %w", err)
 	}

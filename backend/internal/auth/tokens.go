@@ -43,13 +43,17 @@ type TokenClaims struct {
 	// SessionStart is when a web session began, in unix seconds. Tokens of API
 	// clients do not have it.
 	SessionStart int64 `json:"sessionStart,omitempty"`
+	// SignIn is the sign-in a refreshed token comes from. A token without it is
+	// the first of its sign-in, or was refreshed by an earlier release.
+	SignIn string `json:"signIn,omitempty"`
 	jwt.RegisteredClaims
 }
 
 // RefreshClaims holds claims for refresh tokens.
 type RefreshClaims struct {
-	UserID       int64 `json:"userId"`
-	TokenVersion int64 `json:"tokenVersion,omitempty"`
+	UserID       int64  `json:"userId"`
+	TokenVersion int64  `json:"tokenVersion,omitempty"`
+	SignIn       string `json:"signIn,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -57,6 +61,20 @@ type RefreshClaims struct {
 // tokenVersion must be the user row's current token_version so that a later
 // password change (which bumps the column) invalidates both tokens.
 func GenerateTokens(userID int64, username, role string, tokenVersion int64) (accessToken, refreshToken string, err error) {
+	return generateTokens(userID, username, role, tokenVersion, "")
+}
+
+// RefreshTokens is GenerateTokens for a refresh token that was exchanged. The new
+// tokens belong to the same sign-in.
+func RefreshTokens(from *RefreshClaims, username, role string) (accessToken, refreshToken string, err error) {
+	signIn := from.SignIn
+	if signIn == "" { // from an earlier release
+		signIn = from.ID
+	}
+	return generateTokens(from.UserID, username, role, from.TokenVersion, signIn)
+}
+
+func generateTokens(userID int64, username, role string, tokenVersion int64, signIn string) (accessToken, refreshToken string, err error) {
 	secret := getSecret()
 
 	now := time.Now()
@@ -65,6 +83,7 @@ func GenerateTokens(userID int64, username, role string, tokenVersion int64) (ac
 		Username:     username,
 		Role:         role,
 		TokenVersion: tokenVersion,
+		SignIn:       signIn,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    "docked",
 			Audience:  jwt.ClaimStrings{"docked-users"},
@@ -81,9 +100,13 @@ func GenerateTokens(userID int64, username, role string, tokenVersion int64) (ac
 		return "", "", fmt.Errorf("sign access token: %w", err)
 	}
 
+	if signIn == "" {
+		signIn = accessClaims.ID
+	}
 	refreshClaims := RefreshClaims{
 		UserID:       userID,
 		TokenVersion: tokenVersion,
+		SignIn:       signIn,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer: "docked",
 			// Node signs refresh tokens with the SAME audience as access

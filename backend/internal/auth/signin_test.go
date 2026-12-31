@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/dockedapp/backend/internal/db"
@@ -231,12 +232,18 @@ func TestAStolenSessionCannotBlockThePassword(t *testing.T) {
 	}
 	SlowDown = 20 * time.Millisecond
 	defer func() { SlowDown = 0 }()
+	other := session()
+	_ = ConfirmPassword(other, user, "a guess")
 	start := time.Now()
-	if err := ConfirmPassword(session(), user, rightPassword); err != nil {
-		t.Fatalf("the owner: %v", err)
+	if err := ConfirmPassword(other, user, rightPassword); err != nil {
+		t.Fatalf("after one wrong try: %v", err)
 	}
 	if took := time.Since(start); took < SlowDown {
 		t.Errorf("tries by all sessions are not slowed down: %s", took)
+	}
+	SlowDown = time.Hour
+	if err := ConfirmPassword(session(), user, rightPassword); err != nil {
+		t.Fatalf("the owner: %v", err)
 	}
 	// Without a session, as when an identity is linked at sign-in, there is one count.
 	SlowDown = 0
@@ -248,6 +255,124 @@ func TestAStolenSessionCannotBlockThePassword(t *testing.T) {
 	}
 	if err := ConfirmPassword(session(), user, rightPassword); err != nil {
 		t.Fatalf("the owner afterwards: %v", err)
+	}
+}
+
+// Someone with many sessions of their own fills neither the places of another
+// account, nor those of a session without wrong tries.
+func TestWaitingConfirmationsAreFewPerAccount(t *testing.T) {
+	signInDB(t)
+	hash, _ := bcrypt.GenerateFromPassword([]byte(rightPassword), bcrypt.MinCost)
+	account := func(id int64) *db.UserRow {
+		return &db.UserRow{ID: id, PasswordHash: sql.NullString{String: string(hash), Valid: true}}
+	}
+	session := func(id int64) context.Context {
+		token, _, err := GenerateTokens(id, "robin", "Member", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ContextWithRawToken(context.Background(), token)
+	}
+	var sessions []context.Context
+	for range 40 {
+		s := session(1)
+		_ = ConfirmPassword(s, account(1), "a guess")
+		sessions = append(sessions, s)
+	}
+	SlowDown = time.Hour
+	defer func() { SlowDown = 0 }()
+	ctx, leave := context.WithCancel(context.Background())
+	results := make(chan error, len(sessions))
+	for _, s := range sessions {
+		go func() {
+			results <- ConfirmPassword(ContextWithRawToken(ctx, RawTokenFromContext(s)), account(1), "a guess")
+		}()
+	}
+	for range len(sessions) - confirmGate.perKey {
+		if err := <-results; !errors.Is(err, ErrBusy) {
+			t.Fatal(err)
+		}
+	}
+	if n := confirmGate.total; n != confirmGate.perKey {
+		t.Errorf("%d are waiting", n)
+	}
+	if err := ConfirmPassword(session(1), account(1), rightPassword); err != nil {
+		t.Errorf("a new session of the same account: %v", err)
+	}
+	admin := session(2)
+	if err := ConfirmPassword(admin, account(2), "a typo"); err == nil || errors.Is(err, ErrBusy) {
+		t.Errorf("another account, a typo: %v", err)
+	}
+	if err := ConfirmPassword(admin, account(2), rightPassword); err != nil {
+		t.Errorf("another account: %v", err)
+	}
+	leave()
+	for range confirmGate.perKey {
+		<-results
+	}
+	if confirmGate.total != 0 || confirmOneGate.total != 0 {
+		t.Error("places are kept after the client left")
+	}
+}
+
+func TestRefreshedSessionsShareTheirTries(t *testing.T) {
+	signInDB(t)
+	hash, _ := bcrypt.GenerateFromPassword([]byte(rightPassword), bcrypt.MinCost)
+	user := &db.UserRow{ID: 1, PasswordHash: sql.NullString{String: string(hash), Valid: true}}
+	next := func(refresh string) (string, string) {
+		t.Helper()
+		claims, err := VerifyRefreshToken(refresh)
+		if err != nil {
+			t.Fatal(err)
+		}
+		access, refresh, err := RefreshTokens(claims, "robin", "Member")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return access, refresh
+	}
+	guess := func(access string) error {
+		return ConfirmPassword(ContextWithRawToken(context.Background(), access), user, "a guess")
+	}
+	access, refresh, _ := GenerateTokens(1, "robin", "Member", 0)
+	for i := range signInLimit {
+		if err := guess(access); errors.Is(err, ErrTooManyAttempts) {
+			t.Fatalf("try %d: %v", i+1, err)
+		}
+		access, refresh = next(refresh)
+	}
+	if err := guess(access); !errors.Is(err, ErrTooManyAttempts) {
+		t.Fatalf("a refreshed session has tries of its own: %v", err)
+	}
+	// The cookie of the web app keeps it too.
+	w := httptest.NewRecorder()
+	if _, _, ok := StartCookieSession(w, httptest.NewRequest(http.MethodPost, "/", nil), access); !ok {
+		t.Fatal("no session")
+	}
+	for _, c := range w.Result().Cookies() {
+		if strings.HasPrefix(c.Name, cookiePrefix) {
+			if err := guess(c.Value); !errors.Is(err, ErrTooManyAttempts) {
+				t.Fatalf("the cookie: %v", err)
+			}
+		}
+	}
+
+	// A refresh token of an earlier release still works, and what it makes shares
+	// one count.
+	old, err := jwt.NewWithClaims(jwt.SigningMethodHS256, RefreshClaims{UserID: 1, RegisteredClaims: jwt.RegisteredClaims{
+		Issuer: "docked", Audience: jwt.ClaimStrings{"docked-users"}, ID: newJTI(),
+		ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+	}}).SignedString([]byte(getRefreshSecret()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, refresh := next(old)
+	for range signInLimit {
+		_ = guess(first)
+	}
+	second, _ := next(refresh)
+	if err := guess(second); !errors.Is(err, ErrTooManyAttempts) {
+		t.Fatalf("refreshed from an earlier release: %v", err)
 	}
 }
 
