@@ -3,6 +3,7 @@ package intents
 import (
 	"context"
 	"github.com/dockedapp/backend/internal/db"
+	"github.com/dockedapp/backend/internal/runner"
 	"testing"
 )
 
@@ -39,7 +40,7 @@ func TestAppIntentUpdateComparison(t *testing.T) {
 	}{
 		{"v1.2.0", "1.2", false}, {"1.2.3.2", "1.2.3.1", false}, {"1.2.3", "1.2.3-rc.2", false}, {"1.2.3-rc.1", "1.2.3", true}, {"1.9", "1.10", true}, {"", "2", false},
 	} {
-		if newer(test.current, test.latest) != test.want {
+		if runner.NewerVersion(test.current, test.latest) != test.want {
 			t.Errorf("%+v", test)
 		}
 	}

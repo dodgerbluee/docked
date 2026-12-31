@@ -276,3 +276,25 @@ func TestAppVersionAcquireGuard(t *testing.T) {
 		t.Fatalf("acquire after completion must succeed: %v", err)
 	}
 }
+
+// The scan and the Apps page must agree: a "latest" older than the running
+// version is not an update, however the strings differ.
+func TestAppHasUpdateIsStrictlyNewer(t *testing.T) {
+	yes := true
+	for _, tc := range []struct {
+		current, latest string
+		system          *bool
+		want            bool
+	}{
+		{"1.0.0", "v1.0.1", nil, true},
+		{"1.0.1", "v1.0.0", nil, false},
+		{"12.2", "v12.2.0", nil, false},
+		{"1.0.0", "", nil, false},
+		{"1.0.0", "", &yes, true},
+	} {
+		app := &runnerApp{CurrentVersion: tc.current, LatestVersion: &tc.latest, SystemUpdatesAvailable: tc.system}
+		if got := appHasUpdate(app); got != tc.want {
+			t.Errorf("appHasUpdate(%q -> %q) = %v, want %v", tc.current, tc.latest, got, tc.want)
+		}
+	}
+}

@@ -372,116 +372,37 @@ func (s *Service) scanRunnerContainers(ctx context.Context, rr db.RunnerRow, use
 		snapshotIDs = append(snapshotIDs, ctr.ID)
 	}
 
-	for _, ctr := range containers {
-		details, derr := runner.InspectContainer(ctx, rr, ctr.ID)
-		imageName := ""
-		if derr == nil {
-			imageName = configImage(details)
-		}
-		if imageName == "" {
-			imageName = ctr.Image
-		}
-		// A dependent recreated by the upgrade pipeline is pinned to an image
-		// ID, so Config.Image becomes "sha256:<id>" — SplitRepoTag would parse
-		// that as a bogus "sha256" repo and silently break the container's
-		// update tracking. Recover the original reference: the label the
-		// pipeline stamped first (authoritative), then any repository digest
-		// reference. A bare image ID is not a reference and never qualifies.
-		pinned := strings.HasPrefix(imageName, "sha256:")
-		if pinned {
-			imageName = originalImageReference(details)
-			if imageName == "" {
-				imageName = firstRepoDigest(details, ctr.RepoDigests)
+	// Inspect and registry lookups are network waits, so they overlap; rows are
+	// still written one at a time, in inventory order.
+	lookupCtx, cancelLookups := context.WithCancel(ctx)
+	defer cancelLookups()
+	examined := make([]chan *examinedContainer, len(containers))
+	for i := range examined {
+		examined[i] = make(chan *examinedContainer, 1)
+	}
+	next := make(chan int, len(containers))
+	for i := range containers {
+		next <- i
+	}
+	close(next)
+	for range min(scanWorkers, len(containers)) {
+		go func() {
+			for i := range next {
+				examined[i] <- s.examineContainer(lookupCtx, rr, containers[i], userID)
 			}
-			if imageName == "" {
-				slog.Debug("container pinned to an image ID with no recoverable reference, skipping",
-					"runnerId", rr.ID, "containerId", ctr.ID)
-				continue
-			}
-		}
-		if imageName == "" {
+		}()
+	}
+
+	throttled := 0
+	for _, result := range examined {
+		item := <-result
+		if item == nil {
 			continue
 		}
-
-		info, err := CheckImageUpdates(ctx, s.Registry, s.DB, imageName, details, userID)
-		if err != nil {
-			slog.Debug("failed to scan runner container",
-				"runnerId", rr.ID, "containerId", ctr.ID, "error", err)
-			// Save the actual deployment even when the registry throttles us.
-			// Otherwise reconciliation drops the old ID and the live replacement
-			// inherits a stale registry result with no pending marker.
-			if !registry.IsRateLimitError(err) {
-				continue
-			}
-			info = &UpdateInfo{InspectDigest: inspectDigest(details)}
+		if item.throttled {
+			throttled++
 		}
-		// The recovered reference carries the running image's digest; the
-		// inspect document reported nothing usable for a pinned container, so
-		// seed the digest from the reference instead of losing the baseline.
-		if pinned && info.InspectDigest == nil {
-			if digest := digestFromReference(imageName); digest != "" {
-				info.InspectDigest = &digest
-			}
-		}
-
-		parsed, err := registry.ParseImageName(imageName)
-		if err != nil {
-			slog.Debug("unparseable image name, skipping", "containerId", ctr.ID, "image", imageName, "error", err)
-			continue
-		}
-
-		containerName := strings.TrimPrefix(ctr.Name, "/")
-		if containerName == "" {
-			containerName = ctr.ID
-			if len(containerName) > 12 {
-				containerName = containerName[:12]
-			}
-		}
-
-		stackName := configLabel(details, "com.docker.compose.project")
-		if stackName == "" {
-			stackName = configLabel(details, "com.docker.stack.namespace")
-		}
-		if stackName == "" && ctr.StackName != nil {
-			stackName = *ctr.StackName
-		}
-		var stackPtr *string
-		if stackName != "" {
-			stackPtr = &stackName
-		}
-
-		// hasUpdate is NOT computed here. The authoritative rule lives in
-		// db.ContainerHasUpdate and is evaluated against the row that was just
-		// persisted; an independent local calculation drifted from it (it
-		// ignored the github-releases provider branch and the current-digest
-		// fallback), so a container could be stored as updatable while the scan
-		// reported it as current and suppressed its intent.
-
-		currentDigest := pickCurrentDigest(info, ctr)
-
-		cleanRepoDigests := cleanDigests(ctr.RepoDigests)
-
-		data := &db.ContainerVersionUpsert{
-			ContainerID:     ctr.ID,
-			ContainerName:   containerName,
-			ImageName:       imageName,
-			ImageRepo:       parsed.ImageRepo,
-			ImageTag:        parsed.Tag,
-			Status:          nullIfEmpty(ctr.Status),
-			State:           nullIfEmpty(ctr.State),
-			StackName:       stackPtr,
-			CurrentDigest:   currentDigest,
-			Registry:        parsed.Registry,
-			Namespace:       parsed.Namespace,
-			Repository:      parsed.Repository,
-			RepoDigests:     cleanRepoDigests,
-			UsesNetworkMode: ctr.UsesNetworkMode,
-			ProvidesNetwork: ctr.ProvidesNetwork,
-		}
-
-		version := buildVersionData(info, parsed.Tag)
-
-		if _, err := db.UpsertContainerWithVersion(ctx, s.DB, userID, data, version, rr.ID); err != nil {
+		if _, err := db.UpsertContainerWithVersion(ctx, s.DB, userID, item.data, item.version, rr.ID); err != nil {
 			if errors.Is(err, db.ErrRunnerGone) {
 				// The runner was deleted mid-scan and DeleteRunner already
 				// removed its rows; nothing else will clean up after us.
@@ -489,11 +410,16 @@ func (s *Service) scanRunnerContainers(ctx context.Context, rr db.RunnerRow, use
 				return checked, updated, nil
 			}
 			slog.Debug("failed to upsert runner container",
-				"runnerId", rr.ID, "containerId", ctr.ID, "error", err)
+				"runnerId", rr.ID, "containerId", item.data.ContainerID, "error", err)
 			continue
 		}
 
 		checked++
+	}
+
+	if throttled > 0 {
+		slog.Warn("registry rate limit left containers unverified",
+			"runnerId", rr.ID, "runnerName", rr.Name, "containers", throttled)
 	}
 
 	// The snapshot is authoritative for this runner: anything stored that the
@@ -524,6 +450,138 @@ func (s *Service) scanRunnerContainers(ctx context.Context, rr db.RunnerRow, use
 	return checked, updated, nil
 }
 
+// scanWorkers bounds the containers of one runner examined at once. Registry
+// lookups are additionally bounded across the whole scan by registry.BeginScan.
+const scanWorkers = 8
+
+// examinedContainer is what a scan learned about one container.
+type examinedContainer struct {
+	data      *db.ContainerVersionUpsert
+	version   *db.VersionData // nil when the registry confirmed nothing
+	throttled bool
+}
+
+// examineContainer inspects one container and checks its image against the
+// registry. nil means the container is skipped. A panic is contained here: it
+// runs on its own goroutine, where it would otherwise end the process.
+func (s *Service) examineContainer(ctx context.Context, rr db.RunnerRow, ctr domain.Container, userID int64) (out *examinedContainer) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			slog.Error("panic while scanning container", "runnerId", rr.ID, "containerId", ctr.ID, "recover", rec)
+			out = nil
+		}
+	}()
+	details, derr := runner.InspectContainer(ctx, rr, ctr.ID)
+	imageName := ""
+	if derr == nil {
+		imageName = configImage(details)
+	}
+	if imageName == "" {
+		imageName = ctr.Image
+	}
+	// A dependent recreated by the upgrade pipeline is pinned to an image
+	// ID, so Config.Image becomes "sha256:<id>" — SplitRepoTag would parse
+	// that as a bogus "sha256" repo and silently break the container's
+	// update tracking. Recover the original reference: the label the
+	// pipeline stamped first (authoritative), then any repository digest
+	// reference. A bare image ID is not a reference and never qualifies.
+	pinned := strings.HasPrefix(imageName, "sha256:")
+	if pinned {
+		imageName = originalImageReference(details)
+		if imageName == "" {
+			imageName = firstRepoDigest(details, ctr.RepoDigests)
+		}
+		if imageName == "" {
+			slog.Debug("container pinned to an image ID with no recoverable reference, skipping",
+				"runnerId", rr.ID, "containerId", ctr.ID)
+			return nil
+		}
+	}
+	if imageName == "" {
+		return nil
+	}
+
+	throttled := false
+	info, err := CheckImageUpdates(ctx, s.Registry, s.DB, imageName, details, userID)
+	if err != nil {
+		slog.Debug("failed to scan runner container",
+			"runnerId", rr.ID, "containerId", ctr.ID, "error", err)
+		// Save the actual deployment even when the registry throttles us.
+		// Otherwise reconciliation drops the old ID and the live replacement
+		// inherits a stale registry result with no pending marker.
+		if !registry.IsRateLimitError(err) {
+			return nil
+		}
+		info = &UpdateInfo{InspectDigest: inspectDigest(details)}
+		throttled = true
+	}
+	// The recovered reference carries the running image's digest; the
+	// inspect document reported nothing usable for a pinned container, so
+	// seed the digest from the reference instead of losing the baseline.
+	if pinned && info.InspectDigest == nil {
+		if digest := digestFromReference(imageName); digest != "" {
+			info.InspectDigest = &digest
+		}
+	}
+
+	parsed, err := registry.ParseImageName(imageName)
+	if err != nil {
+		slog.Debug("unparseable image name, skipping", "containerId", ctr.ID, "image", imageName, "error", err)
+		return nil
+	}
+
+	containerName := strings.TrimPrefix(ctr.Name, "/")
+	if containerName == "" {
+		containerName = ctr.ID
+		if len(containerName) > 12 {
+			containerName = containerName[:12]
+		}
+	}
+
+	stackName := configLabel(details, "com.docker.compose.project")
+	if stackName == "" {
+		stackName = configLabel(details, "com.docker.stack.namespace")
+	}
+	if stackName == "" && ctr.StackName != nil {
+		stackName = *ctr.StackName
+	}
+	var stackPtr *string
+	if stackName != "" {
+		stackPtr = &stackName
+	}
+
+	// hasUpdate is NOT computed here. The authoritative rule lives in
+	// db.ContainerHasUpdate and is evaluated against the row that was just
+	// persisted; an independent local calculation drifted from it (it
+	// ignored the github-releases provider branch and the current-digest
+	// fallback), so a container could be stored as updatable while the scan
+	// reported it as current and suppressed its intent.
+
+	currentDigest := pickCurrentDigest(info, ctr)
+
+	cleanRepoDigests := cleanDigests(ctr.RepoDigests)
+
+	data := &db.ContainerVersionUpsert{
+		ContainerID:     ctr.ID,
+		ContainerName:   containerName,
+		ImageName:       imageName,
+		ImageRepo:       parsed.ImageRepo,
+		ImageTag:        parsed.Tag,
+		Status:          nullIfEmpty(ctr.Status),
+		State:           nullIfEmpty(ctr.State),
+		StackName:       stackPtr,
+		CurrentDigest:   currentDigest,
+		Registry:        parsed.Registry,
+		Namespace:       parsed.Namespace,
+		Repository:      parsed.Repository,
+		RepoDigests:     cleanRepoDigests,
+		UsesNetworkMode: ctr.UsesNetworkMode,
+		ProvidesNetwork: ctr.ProvidesNetwork,
+	}
+
+	return &examinedContainer{data: data, version: buildVersionData(info, parsed.Tag), throttled: throttled}
+}
+
 // RunDockerHubPull ports DockerHubPullHandler.execute for the runner-only
 // world: snapshot containers, scan every docker-enabled runner, re-read,
 // send Discord notifications, and fan out a ContainersUpdated event.
@@ -549,24 +607,45 @@ func (s *Service) RunDockerHubPull(ctx context.Context, userID int64, runnerIDs 
 		}
 	}
 
-	checked, updated := 0, 0
-	var failed []string
-	scanned := 0
-	for _, rr := range runners {
+	// Runners are independent hosts: one that times out must not hold up the
+	// rest. Results are merged in runner order so reports stay stable.
+	type outcome struct {
+		checked, updated int
+		err              error
+	}
+	outcomes := make([]*outcome, len(runners))
+	var wg sync.WaitGroup
+	for i, rr := range runners {
 		if rr.DockerEnabled.Int64 != 1 || !rr.CanQueryDocker() {
 			continue
 		}
 		if only != nil && !only[rr.ID] {
 			continue
 		}
-		c, u, serr := s.scanRunnerContainers(ctx, rr, userID)
-		if serr != nil {
-			failed = append(failed, serr.Error())
+		result := &outcome{}
+		outcomes[i] = result
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			result.checked, result.updated, result.err = s.scanRunnerContainers(ctx, rr, userID)
+		}()
+	}
+	wg.Wait()
+
+	checked, updated := 0, 0
+	var failed []string
+	scanned := 0
+	for _, result := range outcomes {
+		if result == nil {
+			continue
+		}
+		if result.err != nil {
+			failed = append(failed, result.err.Error())
 			continue
 		}
 		scanned++
-		checked += c
-		updated += u
+		checked += result.checked
+		updated += result.updated
 	}
 	// A fleet that could not be reached at all is not a clean scan that found
 	// nothing, and a fleet only partly reached must not hide the hosts that
