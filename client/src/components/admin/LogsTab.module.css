@@ -49,7 +49,7 @@
   padding: 15px;
   overflow-y: auto;
   font-family: monospace;
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
   background: var(--bg-secondary);
   color: var(--text-primary);
   min-height: 400px;
@@ -67,7 +67,7 @@ body.dark-mode .content {
   margin: 0;
   color: var(--text-primary);
   font-family: monospace;
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
   line-height: 1.6;
 }
 
@@ -124,7 +124,7 @@ body.dark-mode .content {
 
 .expandHint {
   color: var(--text-secondary);
-  font-size: 0.75em;
+  font-size: 0.8125rem;
   font-style: italic;
   margin-left: 8px;
 }
@@ -137,7 +137,7 @@ body.dark-mode .content {
 
 .logContext {
   color: var(--text-secondary);
-  font-size: 0.9em;
+  font-size: 0.8125rem;
 }
 
 .logMessage {
@@ -157,7 +157,7 @@ body.dark-mode .content {
 }
 
 .metadataHeader {
-  font-size: 0.75em;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
@@ -167,7 +167,7 @@ body.dark-mode .content {
 
 .logMetadataContent {
   margin: 0;
-  font-size: 0.8em;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   white-space: pre-wrap;
   word-break: break-word;
@@ -185,9 +185,9 @@ body.dark-mode .content {
 }
 
 .stackHeader {
-  font-size: 0.75em;
+  font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--dodger-red);
+  color: var(--text-danger);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   margin-bottom: 8px;
@@ -206,8 +206,8 @@ body.dark-mode .content {
 
 .logStackContent {
   margin: 0;
-  font-size: 0.8em;
-  color: var(--dodger-red);
+  font-size: 0.8125rem;
+  color: var(--text-danger);
   white-space: pre-wrap;
   word-break: break-word;
   font-family: "Courier New", Courier, monospace;
@@ -219,31 +219,31 @@ body.dark-mode .content {
 }
 
 .logInfo {
-  color: var(--success-green);
+  color: var(--text-success);
   font-weight: 600;
 }
 
 .logWarn {
-  color: #fbbf24; /* Yellow/amber for warnings */
+  color: var(--text-warning); /* Yellow/amber for warnings */
   font-weight: 600;
 }
 
 body.dark-mode .logWarn {
-  color: #fcd34d; /* Lighter yellow for dark mode */
+  color: var(--text-warning); /* Lighter yellow for dark mode */
 }
 
 .logError {
-  color: var(--dodger-red);
+  color: var(--text-danger);
   font-weight: 600;
 }
 
 .logDebug {
-  color: #fb923c; /* Orange for debug logs (lighter than warn) */
+  color: var(--text-warning); /* Orange for debug logs (lighter than warn) */
   font-weight: 600;
 }
 
 body.dark-mode .logDebug {
-  color: #fdba74; /* Lighter orange for dark mode */
+  color: var(--text-warning); /* Lighter orange for dark mode */
 }
 
 .empty {

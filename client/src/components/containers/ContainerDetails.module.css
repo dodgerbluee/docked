@@ -225,7 +225,7 @@
 }
 
 .digestBoxUpdated .digestCode {
-  color: #10b981;
+  color: var(--text-success);
   font-weight: 600;
 }
 
@@ -302,7 +302,7 @@
 }
 
 .debuggingIcon {
-  color: #ef4444;
+  color: var(--text-danger);
   flex-shrink: 0;
 }
 

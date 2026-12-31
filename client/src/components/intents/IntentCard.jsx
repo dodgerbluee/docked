@@ -108,23 +108,21 @@ function IntentCard({ intent, onToggle, onExecute, onDryRun, onViewHistory, onVi
     <div
       className={`${styles.card} ${!intent.enabled ? styles.disabled : ""}`}
       onClick={handleViewDetails}
-      role="button"
-      tabIndex={0}
-      aria-label={`View details for intent ${intent.name}`}
-      onKeyDown={(e) => {
-        // The card is the only way to open an intent, so it has to be reachable
-        // without a mouse. Guard on currentTarget so Space/Enter pressed on one
-        // of the buttons inside the card does not also open the detail modal.
-        if (e.target !== e.currentTarget) return;
-        if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
-          e.preventDefault();
-          handleViewDetails();
-        }
-      }}
     >
       <div className={styles.cardHeader}>
         <div className={styles.headerLeft}>
-          <h3 className={styles.name}>{intent.name}</h3>
+          <h3 className={styles.name}>
+            <button
+              type="button"
+              className="card-name"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleViewDetails();
+              }}
+            >
+              {intent.name}
+            </button>
+          </h3>
           <div className={styles.badges}>
             <span
               className={`${styles.badge} ${isImmediate ? styles.badgeImmediate : styles.badgeScheduled}`}
@@ -142,7 +140,7 @@ function IntentCard({ intent, onToggle, onExecute, onDryRun, onViewHistory, onVi
               )}
             </span>
             {intent.dryRun ? (
-              <span className={`${styles.badge} ${styles.badgeDryRun}`}>Dry Run</span>
+              <span className={`${styles.badge} ${styles.badgeDryRun}`}>Dry run</span>
             ) : null}
             {intent.lastExecutionStatus && (
               <span

@@ -112,7 +112,7 @@ function TokenVerificationStep({
             title="Generate a new verification token (will be logged to server logs)"
           >
             <RefreshCw size={14} className={regenerating ? styles.regenerating : ""} />
-            {regenerating ? "Regenerating..." : "Regenerate Token"}
+            {regenerating ? "Regenerating…" : "Regenerate Token"}
           </button>
           <small className={styles.regenerateHint}>
             A new token will be generated and logged to the container logs.

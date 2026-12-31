@@ -53,7 +53,7 @@ const ScheduledRunRow = React.memo(function ScheduledRunRow({
           icon={RefreshCw}
           iconPosition="left"
         >
-          {isTriggering ? "Running..." : "Run Now"}
+          {isTriggering ? "Running…" : "Run Now"}
         </Button>
       </td>
     </tr>

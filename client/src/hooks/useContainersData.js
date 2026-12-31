@@ -94,7 +94,7 @@ export const useContainersData = (successfullyUpdatedContainersRef) => {
       setUnusedImagesError("");
     } catch (err) {
       console.error("Error fetching unused images:", err);
-      // Left unset, the Unused Images tab renders "nothing to clean up" for what
+      // Left unset, the Unused images tab renders "nothing to clean up" for what
       // is really a failed scan, and the batch-delete affordances disappear.
       setUnusedImagesError(err?.message || "Failed to fetch unused images");
     }

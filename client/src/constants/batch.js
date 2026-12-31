@@ -21,9 +21,9 @@ export const BATCH_JOB_TYPES = {
 };
 
 export const BATCH_JOB_TYPE_LABELS = {
-  [BATCH_JOB_TYPES.DOCKER_HUB_PULL]: "Image Version Scan",
-  [BATCH_JOB_TYPES.TRACKED_APPS_CHECK]: "Repo Version Scan",
-  [BATCH_JOB_TYPES.APP_VERSION_SCAN]: "App Version Scan",
+  [BATCH_JOB_TYPES.DOCKER_HUB_PULL]: "Image scan",
+  [BATCH_JOB_TYPES.TRACKED_APPS_CHECK]: "Repo scan",
+  [BATCH_JOB_TYPES.APP_VERSION_SCAN]: "App scan",
 };
 
 export const BATCH_STATUS = {

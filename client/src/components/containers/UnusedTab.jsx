@@ -45,7 +45,7 @@ const UnusedTab = React.memo(function UnusedTab({
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   if (isLoading && !hasData) {
     return (
-      <LoadingSpinner size="md" message="Loading image data..." className={styles.loadingState} />
+      <LoadingSpinner size="md" message="Loading image data…" className={styles.loadingState} />
     );
   }
 
@@ -106,18 +106,13 @@ const UnusedTab = React.memo(function UnusedTab({
           role="button"
           tabIndex={0}
           aria-expanded={!collapsedUnusedImages}
-          aria-label={`Unused Images - ${collapsedUnusedImages ? "Expand" : "Collapse"}`}
+          aria-label={`Unused images - ${collapsedUnusedImages ? "Expand" : "Collapse"}`}
         >
           <div className={styles.stackHeaderLeft}>
-            <button
-              className={styles.stackToggle}
-              aria-label={collapsedUnusedImages ? "Expand unused images" : "Collapse unused images"}
-              aria-hidden="true"
-              tabIndex={-1}
-            >
+            <span className={styles.stackToggle} aria-hidden="true">
               {collapsedUnusedImages ? "▶" : "▼"}
-            </button>
-            <h3 className={styles.stackName}>Unused Images</h3>
+            </span>
+            <h3 className={styles.stackName}>Unused images</h3>
           </div>
           <span className={styles.stackCount}>
             {unusedImages.length} image{unusedImages.length !== 1 ? "s" : ""}
@@ -203,8 +198,8 @@ const UnusedTab = React.memo(function UnusedTab({
                           )}
                           <span
                             className={`${styles.deleteIcon} ${deletingImages ? styles.disabled : ""}`}
-                            title={deletingImages ? "Deleting..." : "Delete Image"}
-                            aria-label={deletingImages ? "Deleting..." : "Delete Image"}
+                            title={deletingImages ? "Deleting…" : "Delete image"}
+                            aria-label={deletingImages ? "Deleting…" : "Delete image"}
                             role="button"
                             tabIndex={deletingImages ? -1 : 0}
                             onKeyDown={(e) => {
@@ -257,7 +252,7 @@ const UnusedTab = React.memo(function UnusedTab({
         isOpen={deleteConfirm !== null}
         onClose={() => setDeleteConfirm(null)}
         onConfirm={handleDeleteConfirm}
-        title="Delete Image?"
+        title="Delete image?"
         message={`Delete image ${deleteConfirm?.imageName || ""}? This action cannot be undone.`}
         confirmText="Delete"
         cancelText="Cancel"

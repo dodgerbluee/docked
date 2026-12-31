@@ -352,11 +352,6 @@ function LogsTab() {
               </span>
               {contextStr && <span className={styles.logContext}>{contextStr}</span>}
               <span className={styles.logMessage}>{message || ""}</span>
-              {hasExpandableContent && (
-                <span className={styles.expandHint}>
-                  {isExpanded ? " (click to collapse)" : " (click to expand)"}
-                </span>
-              )}
             </div>
             {isExpanded && metaKeys.length > 0 && (
               <div className={styles.logMetadata}>

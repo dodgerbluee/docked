@@ -4,10 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#005a9c" />
-    <meta
-      name="description"
-      content="See which Docker containers have updates, and update them."
-    />
+    <meta name="description" content="See which Docker containers have updates, and update them." />
     <link rel="icon" type="image/png" sizes="32x32" href="/img/logo.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/img/logo.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/img/home-icon-180.png" />
@@ -25,24 +22,7 @@
     <title>Docked</title>
   </head>
   <body>
-    <script>
-      // Paint the chosen theme before the app loads. Keep in step with applyTheme in useTheme.js.
-      (function () {
-        var theme = null;
-        try {
-          theme = localStorage.getItem("theme");
-          if (!theme && localStorage.getItem("darkMode") === "true") theme = "dark";
-        } catch (e) {}
-        var dark =
-          theme === "dark" ||
-          (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
-        document.documentElement.dataset.theme = dark ? "dark" : "light";
-        if (dark) {
-          document.body.classList.add("dark-mode");
-          document.querySelector('meta[name="theme-color"]').content = "#1a1a2e";
-        }
-      })();
-    </script>
+    <script src="/theme.js"></script>
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/index.jsx"></script>

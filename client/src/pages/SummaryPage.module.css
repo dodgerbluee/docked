@@ -117,7 +117,7 @@
 }
 
 .headerStat.updates .headerStatValue {
-  color: #f59e0b;
+  color: var(--text-warning);
 }
 
 .headerStatLabel {

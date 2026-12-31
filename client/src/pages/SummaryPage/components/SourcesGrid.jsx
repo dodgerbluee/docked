@@ -40,13 +40,21 @@ const SourcesGrid = ({ sourceStats, shouldShowEmptyState, onInstanceClick, onSta
                 key={instance.name}
                 className={styles.instanceCard}
                 onClick={() => onInstanceClick && onInstanceClick(instance.name)}
-                role="button"
-                tabIndex={0}
-                aria-label={`Open containers for ${instance.name}`}
-                onKeyDown={onActivate(() => onInstanceClick && onInstanceClick(instance.name))}
               >
                 <div className={styles.cardHeader}>
-                  <h4 className={styles.instanceName}>{instance.name}</h4>
+                  <h4 className={styles.instanceName}>
+                    <button
+                      type="button"
+                      className="card-name"
+                      aria-label={`Open containers for ${instance.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onInstanceClick?.(instance.name);
+                      }}
+                    >
+                      {instance.name}
+                    </button>
+                  </h4>
                 </div>
 
                 <div className={styles.instanceStats}>

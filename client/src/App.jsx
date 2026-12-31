@@ -91,7 +91,7 @@ function App() {
           width: "100vw",
         }}
       >
-        <LoadingSpinner size="md" message="Validating session..." />
+        <LoadingSpinner size="md" message="Validating session…" />
       </div>
     );
   }

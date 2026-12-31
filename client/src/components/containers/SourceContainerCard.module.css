@@ -85,7 +85,7 @@ body.dark-mode .currentCard:hover {
 }
 
 .upgradeIcon {
-  color: #f59e0b;
+  color: var(--text-warning);
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -102,7 +102,7 @@ body.dark-mode .currentCard:hover {
   height: 14px;
   border-radius: 50%;
   background: rgba(239, 62, 66, 0.15);
-  color: #ef3e42;
+  color: var(--text-danger);
   font-size: 0.8125rem;
   font-weight: bold;
   flex-shrink: 0;
@@ -116,7 +116,7 @@ body.dark-mode .currentCard:hover {
   height: 14px;
   border-radius: 50%;
   background: rgba(34, 197, 94, 0.15);
-  color: #22c55e;
+  color: var(--text-success);
   font-size: 0.8125rem;
   font-weight: bold;
   flex-shrink: 0;
@@ -547,7 +547,7 @@ body.dark-mode .rebuildButton:hover {
   padding: 4px 10px;
   font-size: 0.8125rem;
   font-weight: 500;
-  color: #f59e0b;
+  color: var(--text-warning);
   background: rgba(245, 158, 11, 0.1);
   border: 1px solid rgba(245, 158, 11, 0.3);
   border-radius: 4px;
@@ -558,7 +558,7 @@ body.dark-mode .rebuildButton:hover {
 }
 
 body.dark-mode .noDigestBadge {
-  color: #fbbf24;
+  color: var(--text-warning);
   background: rgba(251, 191, 36, 0.15);
   border-color: rgba(251, 191, 36, 0.4);
 }

@@ -1,7 +1,7 @@
 /**
  * AppsPage
  * Runner-centric applications page. Shows dockhand apps (each with multiple
- * named operations as inline buttons). Features a "All Apps" / "Updates" sub-tab,
+ * named operations as inline buttons). Features a "All apps" / "Updates" sub-tab,
  * a nav badge callback, and a sidebar for view/filter control.
  */
 
@@ -83,7 +83,7 @@ const RunnerUpdateCard = memo(function RunnerUpdateCard({ runner, onUpdate, upda
         title={`Update dockhand on ${runner.name} to ${runner.latest_version}`}
       >
         {updating ? <Loader size={12} className={styles.spinIcon} /> : <ArrowUpCircle size={12} />}
-        {updating ? "Updating..." : "Update"}
+        {updating ? "Updating…" : "Update"}
       </button>
     </div>
   );
@@ -121,9 +121,9 @@ const RunnerSectionHeader = memo(function RunnerSectionHeader({
       aria-label={`${runner.name} — ${isCollapsed ? "Expand" : "Collapse"}`}
     >
       <div className={styles.stackHeaderLeft}>
-        <button className={styles.stackToggle} aria-hidden="true" tabIndex={-1}>
+        <span className={styles.stackToggle} aria-hidden="true">
           {isCollapsed ? "▶" : "▼"}
-        </button>
+        </span>
         <h3 className={styles.stackName}>{runner.name}</h3>
         <span className={styles.runnerUrl}>{runner.url}</span>
         {runner.version && (
@@ -188,7 +188,7 @@ const AppsHeader = memo(function AppsHeader({
             <SearchInput
               value={searchQuery}
               onChange={onSearchChange}
-              placeholder="Search apps..."
+              placeholder="Search apps…"
               className={styles.searchInput}
             />
           </div>
@@ -201,12 +201,12 @@ const AppsHeader = memo(function AppsHeader({
               <Button
                 onClick={onRefresh}
                 disabled={refreshing}
-                title={refreshing ? "Refreshing..." : "Refresh apps"}
+                title={refreshing ? "Refreshing…" : "Refresh apps"}
                 variant="outline"
                 icon={RefreshCw}
                 size="sm"
               >
-                {refreshing ? "Refreshing..." : "Refresh"}
+                {refreshing ? "Refreshing…" : "Refresh"}
               </Button>
             </div>
           </div>
@@ -242,7 +242,7 @@ const AppsHeader = memo(function AppsHeader({
             <Button
               onClick={onRefresh}
               disabled={refreshing}
-              title={refreshing ? "Refreshing..." : "Refresh"}
+              title={refreshing ? "Refreshing…" : "Refresh"}
               aria-label="Refresh apps"
               variant="outline"
               icon={RefreshCw}
@@ -260,7 +260,7 @@ const AppsHeader = memo(function AppsHeader({
           <SearchInput
             value={searchQuery}
             onChange={onSearchChange}
-            placeholder="Search apps..."
+            placeholder="Search apps…"
             className={styles.mobileSearchInput}
             autoFocus
           />

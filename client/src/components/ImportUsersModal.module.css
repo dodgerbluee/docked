@@ -174,23 +174,23 @@ body.dark-mode .infoMessage strong {
 }
 
 .skipUserButton {
-  color: var(--dodger-red) !important;
+  color: var(--text-danger) !important;
   font-size: 0.9rem;
   padding: 8px 16px;
   white-space: nowrap;
 }
 
 .skipUserButton:hover:not(:disabled) {
-  color: var(--dodger-red) !important;
+  color: var(--text-danger) !important;
   background: rgba(239, 62, 66, 0.1) !important;
 }
 
 body.dark-mode .skipUserButton {
-  color: var(--dodger-red-light) !important;
+  color: var(--text-danger) !important;
 }
 
 body.dark-mode .skipUserButton:hover:not(:disabled) {
-  color: var(--dodger-red-light) !important;
+  color: var(--text-danger) !important;
   background: rgba(239, 62, 66, 0.15) !important;
 }
 

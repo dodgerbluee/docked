@@ -164,7 +164,7 @@ const ActivityFeed = ({ containers, trackedApps, recentRuns, latestRunsByJobType
       <div className={styles.header}>
         <div className={styles.headerContent}>
           <Clock size={20} className={styles.headerIcon} />
-          <h3 className={styles.title}>Recent Activity</h3>
+          <h3 className={styles.title}>Recent activity</h3>
         </div>
       </div>
 

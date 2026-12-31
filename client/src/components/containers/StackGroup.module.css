@@ -62,12 +62,12 @@ body.dark-mode .stackCount {
 }
 
 .updateCount {
-  color: var(--dodger-red);
+  color: var(--text-danger);
   font-weight: 600;
 }
 
 body.dark-mode .updateCount {
-  color: var(--dodger-red-light);
+  color: var(--text-danger);
 }
 
 .containersGrid {

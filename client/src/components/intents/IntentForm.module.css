@@ -285,7 +285,7 @@ body.dark-mode .tag {
 
 .tagRemove:hover {
   background: rgba(239, 62, 66, 0.1);
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 body.dark-mode .tagRemove {
@@ -294,7 +294,7 @@ body.dark-mode .tagRemove {
 
 body.dark-mode .tagRemove:hover {
   background: rgba(239, 62, 66, 0.2);
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 /* ── Schedule type buttons ── */
@@ -365,7 +365,7 @@ body.dark-mode .scheduleTypeActive {
 }
 
 .cronError {
-  color: var(--dodger-red) !important;
+  color: var(--text-danger) !important;
 }
 
 body.dark-mode .cronDescription {

@@ -112,11 +112,11 @@
 }
 
 .colorGreen {
-  color: #10b981;
+  color: var(--text-success);
 }
 
 .colorOrange {
-  color: #f59e0b;
+  color: var(--text-warning);
 }
 
 .colorPurple {

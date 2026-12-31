@@ -106,7 +106,7 @@ body.dark-mode .tabActive {
 
 .statusOnline {
   background: rgba(34, 197, 94, 0.12);
-  color: #22c55e;
+  color: var(--text-success);
 }
 
 body.dark-mode .statusOnline {
@@ -166,7 +166,7 @@ body.dark-mode .statusOffline {
 
 .dockerConnected {
   background: rgba(34, 197, 94, 0.12);
-  color: #22c55e;
+  color: var(--text-success);
 }
 
 body.dark-mode .dockerConnected {
@@ -212,7 +212,7 @@ body.dark-mode .dockerUnavailable {
   border: 1px solid rgba(245, 158, 11, 0.25);
   border-radius: 8px;
   font-size: 0.8125rem;
-  color: #f59e0b;
+  color: var(--text-warning);
   flex-wrap: wrap;
   margin-top: 4px;
 }
@@ -228,7 +228,7 @@ body.dark-mode .dockerUnavailable {
   background: rgba(245, 158, 11, 0.12);
   border: 1px solid rgba(245, 158, 11, 0.4);
   border-radius: 5px;
-  color: #f59e0b;
+  color: var(--text-warning);
   cursor: pointer;
   transition: background 0.15s;
   white-space: nowrap;

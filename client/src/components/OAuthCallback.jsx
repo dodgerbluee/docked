@@ -263,7 +263,7 @@ function OAuthCallback({ onLogin }) {
                   fontFamily: "inherit",
                 }}
               >
-                {linkLoading ? "Linking..." : "Link Account & Sign In"}
+                {linkLoading ? "Linking…" : "Link Account & Sign In"}
               </button>
             </div>
           </form>
@@ -303,7 +303,7 @@ function OAuthCallback({ onLogin }) {
           <span style={{ marginTop: "8px", display: "block" }}>{error}</span>
         </div>
         <span style={{ color: "var(--text-secondary, #888)", fontSize: "0.85rem" }}>
-          Redirecting to login...
+          Redirecting to login…
         </span>
       </div>
     );
@@ -319,7 +319,7 @@ function OAuthCallback({ onLogin }) {
         width: "100vw",
       }}
     >
-      <LoadingSpinner size="md" message="Completing sign-in..." />
+      <LoadingSpinner size="md" message="Completing sign-in…" />
     </div>
   );
 }

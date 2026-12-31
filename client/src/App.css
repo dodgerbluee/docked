@@ -161,7 +161,7 @@ body.dark-mode {
 .danger-button {
   background: rgba(239, 62, 66, 0.2) !important;
   border-color: var(--dodger-red) !important;
-  color: var(--dodger-red) !important;
+  color: var(--text-danger) !important;
 }
 
 .danger-button:hover:not(:disabled) {
@@ -943,7 +943,7 @@ body.dark-mode .instance-header a {
 }
 
 .instance-stat .stat-number.update {
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 .instance-stat .stat-number.current {
@@ -975,11 +975,11 @@ body.dark-mode .instance-stat .stat-number.current {
 }
 
 .stat-inline.update {
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 .stat-inline.update strong {
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 .pull-status-banner {
@@ -1066,7 +1066,7 @@ body.dark-mode .instance-stat .stat-number.current {
 }
 
 .error {
-  color: var(--dodger-red);
+  color: var(--text-danger);
   background: rgba(239, 62, 66, 0.1);
   border-radius: 8px;
   margin-bottom: 15px;
@@ -1175,7 +1175,7 @@ body.dark-mode .stack-toggle {
 
 .update-count {
   background: rgba(239, 62, 66, 0.2);
-  color: var(--dodger-red);
+  color: var(--text-danger);
   padding: 3px 10px;
   border-radius: 10px;
   font-weight: 600;
@@ -1646,7 +1646,7 @@ body.dark-mode .version-badge.current {
 
 .version-badge.new {
   background: none;
-  color: var(--dodger-red);
+  color: var(--text-danger);
   border: none;
 }
 
@@ -1675,11 +1675,11 @@ body.dark-mode .version-badge.current .digest-link {
 }
 
 .version-badge.new .digest-link {
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 body.dark-mode .version-badge.new .digest-link {
-  color: var(--dodger-red-light);
+  color: var(--text-danger);
 }
 
 .card-footer {

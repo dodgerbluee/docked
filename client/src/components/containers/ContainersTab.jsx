@@ -41,11 +41,7 @@ const ContainersTab = React.memo(function ContainersTab({
 }) {
   if (isLoading && !hasData) {
     return (
-      <LoadingSpinner
-        size="md"
-        message="Loading container data..."
-        className={styles.loadingState}
-      />
+      <LoadingSpinner size="md" message="Loading container data…" className={styles.loadingState} />
     );
   }
 
@@ -94,7 +90,7 @@ const ContainersTab = React.memo(function ContainersTab({
               const isCollapsed = collapsedStacks.has(stackKey);
               const displayName =
                 stack.stackName === STACK_NAMES.STANDALONE
-                  ? "Standalone Containers"
+                  ? "Standalone containers"
                   : `Stack: ${stack.stackName}`;
 
               return (
@@ -114,14 +110,9 @@ const ContainersTab = React.memo(function ContainersTab({
                     aria-label={`${displayName} - ${isCollapsed ? "Expand" : "Collapse"}`}
                   >
                     <div className={styles.stackHeaderLeft}>
-                      <button
-                        className={styles.stackToggle}
-                        aria-label={isCollapsed ? "Expand stack" : "Collapse stack"}
-                        aria-hidden="true"
-                        tabIndex={-1}
-                      >
+                      <span className={styles.stackToggle} aria-hidden="true">
                         {isCollapsed ? "▶" : "▼"}
-                      </button>
+                      </span>
                       <h3 className={styles.stackName}>{displayName}</h3>
                     </div>
                     <span className={styles.stackCount}>
@@ -251,14 +242,9 @@ const ContainersTab = React.memo(function ContainersTab({
               aria-label={`Updates - ${isUpdatesCollapsed ? "Expand" : "Collapse"}`}
             >
               <div className={styles.stackHeaderLeft}>
-                <button
-                  className={styles.stackToggle}
-                  aria-label={isUpdatesCollapsed ? "Expand updates" : "Collapse updates"}
-                  aria-hidden="true"
-                  tabIndex={-1}
-                >
+                <span className={styles.stackToggle} aria-hidden="true">
                   {isUpdatesCollapsed ? "▶" : "▼"}
-                </button>
+                </span>
                 <h3 className={styles.stackName}>Updates</h3>
               </div>
             </div>

@@ -21,12 +21,12 @@
 
 /* Icons */
 .warningIcon {
-  color: #10b981;
+  color: var(--text-success);
   animation: pulse 2s ease-in-out infinite;
 }
 
 .errorIcon {
-  color: #ef4444;
+  color: var(--text-danger);
   animation: shake 0.5s ease-out;
 }
 
@@ -159,7 +159,7 @@
 }
 
 .networkWarning .warning strong {
-  color: #ef4444;
+  color: var(--text-danger);
 }
 
 /* Green sidebar info notice (default upgrade message – no warning header) */
@@ -333,7 +333,7 @@
 }
 
 .checkIcon {
-  color: #10b981;
+  color: var(--text-success);
   animation: checkmarkPop 0.3s ease-out;
 }
 
@@ -418,7 +418,7 @@
 }
 
 .errorMessage {
-  color: #ef4444;
+  color: var(--text-danger);
   background: rgba(239, 68, 68, 0.1);
   border: 1px solid rgba(239, 68, 68, 0.2);
   border-radius: 8px;

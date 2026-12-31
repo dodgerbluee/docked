@@ -338,7 +338,7 @@ ConfigTab.propTypes = {
 
 function MatchesTab({ intent, previewData, loading, error, onRetry }) {
   if (loading) {
-    return <LoadingSpinner size="sm" message="Loading matches..." />;
+    return <LoadingSpinner size="sm" message="Loading matches…" />;
   }
 
   // A failed preview read leaves previewData null, and "no match data" is the
@@ -445,7 +445,7 @@ MatchesTab.propTypes = {
 
 function PreviewTab({ intent, previewData, loading, error, onRetry }) {
   if (loading) {
-    return <LoadingSpinner size="sm" message="Loading preview..." />;
+    return <LoadingSpinner size="sm" message="Loading preview…" />;
   }
 
   if (error) {
@@ -611,7 +611,7 @@ function HistoryTab({ intent, executions, loading, error, onRetry, fetchExecutio
   }, []);
 
   if (loading) {
-    return <LoadingSpinner size="sm" message="Loading executions..." />;
+    return <LoadingSpinner size="sm" message="Loading executions…" />;
   }
 
   // Detail view
@@ -625,7 +625,7 @@ function HistoryTab({ intent, executions, loading, error, onRetry, fetchExecutio
             <ChevronLeft size={16} />
             <span>Back to History</span>
           </button>
-          <LoadingSpinner size="sm" message="Loading execution detail..." />
+          <LoadingSpinner size="sm" message="Loading execution detail…" />
         </div>
       );
     }

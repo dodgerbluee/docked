@@ -323,7 +323,7 @@ body.dark-mode .checkbox:has(input[type="checkbox"]:focus-visible)::before {
 }
 
 .deleteIcon {
-  color: var(--dodger-red);
+  color: var(--text-danger);
   flex-shrink: 0;
   cursor: pointer;
   transition:
@@ -337,7 +337,7 @@ body.dark-mode .checkbox:has(input[type="checkbox"]:focus-visible)::before {
 }
 
 .deleteIcon:hover {
-  color: var(--dodger-red-light);
+  color: var(--text-danger);
   transform: scale(1.1);
 }
 
@@ -348,7 +348,7 @@ body.dark-mode .checkbox:has(input[type="checkbox"]:focus-visible)::before {
 
 .deleteIcon.disabled:hover {
   transform: none;
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 .portainerBadge {

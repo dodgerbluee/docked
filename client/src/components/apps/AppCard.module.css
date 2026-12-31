@@ -135,13 +135,13 @@
 
 .versionCurrent {
   background: rgba(16, 185, 129, 0.1);
-  color: #10b981;
+  color: var(--text-success);
   border: 1px solid rgba(16, 185, 129, 0.25);
 }
 
 .versionOutdated {
   background: rgba(245, 158, 11, 0.1);
-  color: #f59e0b;
+  color: var(--text-warning);
   border: 1px solid rgba(245, 158, 11, 0.25);
 }
 
@@ -162,7 +162,7 @@
   padding: 2px 7px;
   border-radius: 10px;
   background: rgba(245, 158, 11, 0.1);
-  color: #f59e0b;
+  color: var(--text-warning);
   border: 1px solid rgba(245, 158, 11, 0.25);
   white-space: nowrap;
 }
@@ -213,7 +213,7 @@ body.dark-mode .opBtn:hover:not(:disabled) {
 .opBtnActive {
   background: rgba(245, 158, 11, 0.08);
   border-color: rgba(245, 158, 11, 0.4);
-  color: #f59e0b;
+  color: var(--text-warning);
 }
 
 @keyframes opSpin {
@@ -249,7 +249,7 @@ body.dark-mode .opBtn:hover:not(:disabled) {
 
 .lastRunOk {
   background: rgba(16, 185, 129, 0.12);
-  color: #10b981;
+  color: var(--text-success);
 }
 
 .lastRunFail {

@@ -105,7 +105,7 @@ export function useTrackedApps(isAuthenticated, authToken) {
       }
       const gen = getSessionGeneration();
       try {
-        // Only show loading state if explicitly requested (e.g., user clicks "Check for Updates")
+        // Only show loading state if explicitly requested (e.g., user clicks "Check for updates")
         // Don't show loading on initial mount - just populate data when it arrives
         if (showLoading) {
           setIsLoading(true);
@@ -444,7 +444,7 @@ export function useTrackedApps(isAuthenticated, authToken) {
 
     try {
       // Create batch run record
-      log("Starting tracked apps batch check process...");
+      log("Starting tracked apps batch check process…");
       const runResult = await graphqlClient
         .mutation(CREATE_BATCH_RUN_MUTATION, { jobType: "TRACKED_APPS_CHECK" })
         .toPromise();
@@ -456,10 +456,10 @@ export function useTrackedApps(isAuthenticated, authToken) {
       log(`Batch run ${runId} created`);
 
       setCheckingUpdates(true);
-      log("🔄 Checking for tracked app updates...");
+      log("🔄 Checking for tracked app updates…");
 
       // Start the check operation
-      log("Initiating tracked apps update check...");
+      log("Initiating tracked apps update check…");
       const result = await graphqlClient.mutation(CHECK_TRACKED_APP_UPDATES_MUTATION).toPromise();
       if (isSessionStale(gen)) return;
 

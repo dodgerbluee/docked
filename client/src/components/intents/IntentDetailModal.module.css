@@ -128,7 +128,7 @@ body.dark-mode .editButton:hover .editButtonIcon {
 }
 
 .statusEnabled {
-  color: var(--success-green);
+  color: var(--text-success);
   background: rgba(34, 197, 94, 0.12);
 }
 
@@ -143,12 +143,12 @@ body.dark-mode .editButton:hover .editButtonIcon {
 }
 
 .statusScheduled {
-  color: #d97706;
+  color: var(--text-warning);
   background: rgba(245, 158, 11, 0.12);
 }
 
 .statusDryRun {
-  color: #d97706;
+  color: var(--text-warning);
   background: rgba(245, 158, 11, 0.12);
 }
 
@@ -159,7 +159,7 @@ body.dark-mode .statusEnabled {
 body.dark-mode .statusScheduled,
 body.dark-mode .statusDryRun {
   background: rgba(245, 158, 11, 0.18);
-  color: #fbbf24;
+  color: var(--text-warning);
 }
 
 .descriptionBlock {
@@ -191,7 +191,7 @@ body.dark-mode .statusDryRun {
 }
 
 .sectionTitleExclude {
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 .emptySection {
@@ -256,7 +256,7 @@ body.dark-mode .criteriaCardExclude:hover {
 
 .criteriaCountExclude {
   background: rgba(239, 62, 66, 0.1);
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 .criteriaValues {
@@ -391,7 +391,7 @@ body.dark-mode .containerCardExcluded:hover {
 }
 
 .excludedIcon {
-  color: var(--dodger-red);
+  color: var(--text-danger);
   flex-shrink: 0;
   opacity: 0.7;
 }
@@ -401,7 +401,7 @@ body.dark-mode .containerCardExcluded:hover {
   padding: 1px 7px;
   border-radius: 8px;
   background: rgba(239, 62, 66, 0.1);
-  color: var(--dodger-red);
+  color: var(--text-danger);
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
@@ -418,7 +418,7 @@ body.dark-mode .exclusionBadge {
   gap: 4px;
   font-size: 0.8125rem;
   font-weight: 500;
-  color: var(--dodger-red);
+  color: var(--text-danger);
   margin-left: 10px;
 }
 
@@ -492,7 +492,7 @@ body.dark-mode .exclusionBadge {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  color: var(--dodger-red);
+  color: var(--text-danger);
   font-size: 0.8125rem;
   margin-top: 2px;
 }
@@ -549,24 +549,24 @@ body.dark-mode .exclusionBadge {
 }
 
 .counterSuccess .counterNumber {
-  color: var(--success-green);
+  color: var(--text-success);
 }
 
 .counterFailed .counterNumber {
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 .counterSkipped .counterNumber {
-  color: #d97706;
+  color: var(--text-warning);
 }
 
 .counterDryRun .counterNumber {
-  color: #d97706;
+  color: var(--text-warning);
 }
 
 body.dark-mode .counterSkipped .counterNumber,
 body.dark-mode .counterDryRun .counterNumber {
-  color: #fbbf24;
+  color: var(--text-warning);
 }
 
 /* ==========================================
@@ -678,12 +678,12 @@ body.dark-mode .counterDryRun .counterNumber {
 
 .countSuccess {
   background: rgba(34, 197, 94, 0.12);
-  color: var(--success-green);
+  color: var(--text-success);
 }
 
 .countFailed {
   background: rgba(239, 62, 66, 0.12);
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 body.dark-mode .countSuccess {
@@ -792,7 +792,7 @@ body.dark-mode .backButton:hover {
   background: rgba(239, 62, 66, 0.08);
   border: 1px solid rgba(239, 62, 66, 0.2);
   border-radius: 8px;
-  color: var(--dodger-red);
+  color: var(--text-danger);
   font-size: 0.8125rem;
   margin-top: 4px;
 }
@@ -815,7 +815,7 @@ body.dark-mode .backButton:hover {
 
 .errorText {
   padding: 16px;
-  color: var(--dodger-red);
+  color: var(--text-danger);
   font-size: 0.85rem;
   text-align: center;
 }

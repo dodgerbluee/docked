@@ -13,7 +13,7 @@
   margin: 0 auto;
   border-radius: 50%;
   background: rgba(239, 68, 68, 0.1);
-  color: var(--dodger-red);
+  color: var(--text-danger);
 }
 
 .errorIcon svg {

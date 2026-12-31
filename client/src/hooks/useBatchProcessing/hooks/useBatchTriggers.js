@@ -136,7 +136,7 @@ export const useBatchTriggers = ({
     };
 
     try {
-      log("Starting tracked apps batch check process...");
+      log("Starting tracked apps batch check process…");
       const runResult = await graphqlClient
         .mutation(CREATE_BATCH_RUN_MUTATION, { jobType: "TRACKED_APPS_CHECK" })
         .toPromise();
@@ -147,8 +147,8 @@ export const useBatchTriggers = ({
       runId = runResult.data.createBatchRun.id;
       log(`Batch run ${runId} created`);
 
-      log("🔄 Checking for tracked app updates...");
-      log("Initiating tracked apps update check...");
+      log("🔄 Checking for tracked app updates…");
+      log("Initiating tracked apps update check…");
       const result = await graphqlClient.mutation(CHECK_TRACKED_APP_UPDATES_MUTATION).toPromise();
       if (stale()) return;
 

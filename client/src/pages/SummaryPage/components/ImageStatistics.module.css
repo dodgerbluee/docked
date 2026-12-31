@@ -94,7 +94,7 @@
 
 .chartAndStatsRow .statsGrid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 16px;
   flex: 1;
   margin-bottom: 0;
@@ -122,7 +122,7 @@
 }
 
 .statItem.success {
-  color: #10b981;
+  color: var(--text-success);
   border-color: rgba(16, 185, 129, 0.35);
   background: rgba(16, 185, 129, 0.06);
 }
@@ -157,7 +157,7 @@
 
 .statItem.success .statIcon svg {
   filter: none;
-  color: #10b981;
+  color: var(--text-success);
 }
 
 .statItem.warning .statIcon {
@@ -278,7 +278,7 @@
   }
 
   .chartAndStatsRow .statsGrid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   }
 }
 
@@ -290,7 +290,7 @@
   }
 
   .chartAndStatsRow .statsGrid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
     width: 100%;
   }
 
