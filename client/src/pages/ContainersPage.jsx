@@ -179,7 +179,7 @@ function ContainersPage({
     if (deleteData) {
       setBatchDeleteConfirm(true);
     }
-  }, [handleDeleteImages]);
+  }, [handleDeleteImages, setBatchDeleteConfirm]);
 
   const handleBatchDeleteConfirm = useCallback(async () => {
     const deleteData = handleDeleteImages();
@@ -187,7 +187,7 @@ function ContainersPage({
       await executeDeleteImages(deleteData.images);
       setBatchDeleteConfirm(false);
     }
-  }, [handleDeleteImages, executeDeleteImages]);
+  }, [handleDeleteImages, executeDeleteImages, setBatchDeleteConfirm]);
 
   const toolbarActions = (
     <ContainersToolbarActions
