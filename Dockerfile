@@ -8,7 +8,7 @@ COPY client/ ./
 RUN npm run build
 
 # Stage 2: build the Go server, cross-compiled for the target platform.
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS backend-builder
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS backend-builder
 WORKDIR /app/backend
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
@@ -21,7 +21,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
       -o /docked-graphql ./cmd/api
 
 # Stage 3: the server, the built web app and nothing else.
-FROM alpine:3.22
+FROM alpine:3.25
 # su-exec lets the entrypoint drop root after it has fixed file ownership. The
 # folders are open to every user, so a new volume also works with `user:` and
 # with `cap_drop: ALL`, where root may not write to the folder of someone else.

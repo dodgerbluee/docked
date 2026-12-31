@@ -1,0 +1,17 @@
+name: Merge updates
+
+# Merges Dependabot's small updates once CI passes, then publishes `dev`.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  merge:
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    uses: dodgerbluee/workflows/.github/workflows/merge-updates.yml@v2
