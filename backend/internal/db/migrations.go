@@ -1082,3 +1082,11 @@ func migrateRegistryPending(ctx context.Context, tx *sql.Tx) error {
 	_, err := tx.ExecContext(ctx, "UPDATE containers SET registry_pending=1 WHERE runner_id IS NOT NULL")
 	return err
 }
+
+// migrateAccounts adds a display name and a disabled flag to users.
+func migrateAccounts(ctx context.Context, tx *sql.Tx) error {
+	if err := txAddColumn(ctx, tx, "users", "name", "TEXT"); err != nil {
+		return err
+	}
+	return txAddColumn(ctx, tx, "users", "disabled", "INTEGER NOT NULL DEFAULT 0")
+}

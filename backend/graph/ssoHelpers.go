@@ -23,13 +23,6 @@ func isValidSSOSlug(name string) bool {
 	return ssoSlugRe.MatchString(name) && len(name) >= 2 && len(name) <= 50
 }
 
-func maskSSOSecret(secret string) string {
-	if len(secret) <= 4 {
-		return "****"
-	}
-	return "****" + secret[len(secret)-4:]
-}
-
 func validSSOProviderType(t string) bool {
 	return t == "authentik" || t == "generic_oidc"
 }
@@ -41,7 +34,7 @@ func ssoProviderToModel(r *db.OAuthProviderRow) *model.SSOProvider {
 		DisplayName:  r.DisplayName,
 		ProviderType: r.ProviderType,
 		ClientID:     r.ClientID,
-		ClientSecret: maskSSOSecret(r.ClientSecret),
+		ClientSecret: maskedSecret,
 		IssuerURL:    r.IssuerURL,
 		Scopes:       r.Scopes,
 		AutoRegister: r.AutoRegister == 1,

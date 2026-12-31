@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -29,26 +30,26 @@ type UserRow struct {
 	// lags the row, which evicts every existing session on password
 	// change (stateless JWTs alone could not be revoked before their exp).
 	TokenVersion int64
+	// Name is the display name; empty means the username is shown.
+	Name     sql.NullString
+	Disabled int
 }
 
-const userCols = `id, username, password_hash, role, password_changed, instance_admin, email, last_login, created_at, updated_at, oauth_provider, oauth_provider_id, token_version`
+const userCols = `id, username, password_hash, role, password_changed, instance_admin, email, last_login, created_at, updated_at, oauth_provider, oauth_provider_id, token_version, name, disabled`
 
 // GetUserByID fetches a single user by primary key.
 func GetUserByID(ctx context.Context, database *sql.DB, id int64) (*UserRow, error) {
 	row := database.QueryRowContext(ctx,
 		"SELECT "+userCols+" FROM users WHERE id = ?", id)
 
-	var u UserRow
-	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role,
-		&u.PasswordChanged, &u.InstanceAdmin, &u.Email, &u.LastLogin, &u.CreatedAt, &u.UpdatedAt,
-		&u.OAuthProvider, &u.OAuthProviderID, &u.TokenVersion)
+	u, err := scanUserRow(row.Scan)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("get user by id: %w", err)
 	}
-	return &u, nil
+	return u, nil
 }
 
 // GetUserByUsername fetches a single user by username.
@@ -56,17 +57,14 @@ func GetUserByUsername(ctx context.Context, database *sql.DB, username string) (
 	row := database.QueryRowContext(ctx,
 		"SELECT "+userCols+" FROM users WHERE username = ?", username)
 
-	var u UserRow
-	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role,
-		&u.PasswordChanged, &u.InstanceAdmin, &u.Email, &u.LastLogin, &u.CreatedAt, &u.UpdatedAt,
-		&u.OAuthProvider, &u.OAuthProviderID, &u.TokenVersion)
+	u, err := scanUserRow(row.Scan)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("get user by username: %w", err)
 	}
-	return &u, nil
+	return u, nil
 }
 
 // GetAllUsers returns all users (admin listing).
@@ -80,13 +78,11 @@ func GetAllUsers(ctx context.Context, database *sql.DB) ([]UserRow, error) {
 
 	var users []UserRow
 	for rows.Next() {
-		var u UserRow
-		if err := rows.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role,
-			&u.PasswordChanged, &u.InstanceAdmin, &u.Email, &u.LastLogin, &u.CreatedAt, &u.UpdatedAt,
-			&u.OAuthProvider, &u.OAuthProviderID, &u.TokenVersion); err != nil {
+		u, err := scanUserRow(rows.Scan)
+		if err != nil {
 			return nil, fmt.Errorf("scan user: %w", err)
 		}
-		users = append(users, u)
+		users = append(users, *u)
 	}
 	return users, rows.Err()
 }
@@ -247,18 +243,125 @@ func UpdateUsername(ctx context.Context, database *sql.DB, userID int64, newUser
 	return err
 }
 
-// SetUserRole updates a user's role.
-// SetUserRole updates a user's role and instance-admin flag (parity with Node's
-// updateUserRole, which always writes both columns).
-func SetUserRole(ctx context.Context, database *sql.DB, userID int64, role string, instanceAdmin bool) error {
-	ia := 0
-	if instanceAdmin {
-		ia = 1
-	}
+// ErrLastInstanceAdmin refuses a change that would leave nobody able to
+// manage the server.
+var ErrLastInstanceAdmin = errors.New("This is the only instance admin. Make someone else an instance admin first.")
+
+// RehashPassword replaces the stored hash of an unchanged password, so an
+// older hash format is upgraded without ending any session.
+func RehashPassword(ctx context.Context, database *sql.DB, userID int64, oldHash, newHash string) error {
 	_, err := database.ExecContext(ctx,
-		"UPDATE users SET role = ?, instance_admin = ?, updated_at = datetime('now') WHERE id = ?",
-		role, ia, userID)
+		"UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?", newHash, userID, oldHash)
 	return err
+}
+
+// UserChanges are the account fields an edit may set. Nil leaves a field as it is.
+type UserChanges struct {
+	Username      *string
+	Name          *string
+	Email         *string
+	PasswordHash  *string
+	Role          *string
+	InstanceAdmin *bool
+	Disabled      *bool
+}
+
+// UpdateUser applies an edit in one transaction. A new password, a role change
+// or disabling ends every session of the account. Removing the last enabled
+// instance admin is refused.
+func UpdateUser(ctx context.Context, database *sql.DB, userID int64, c UserChanges) error {
+	sets := []string{}
+	args := []any{}
+	set := func(column string, value any) {
+		sets = append(sets, column+" = ?")
+		args = append(args, value)
+	}
+	orNull := func(v string) any {
+		if v == "" {
+			return nil
+		}
+		return v
+	}
+	flag := func(v bool) int {
+		if v {
+			return 1
+		}
+		return 0
+	}
+
+	tx, err := database.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // no-op after commit
+	old, err := scanUserRow(tx.QueryRowContext(ctx, "SELECT "+userCols+" FROM users WHERE id = ?", userID).Scan)
+	if err != nil {
+		return err
+	}
+
+	endSessions := false
+	if c.Username != nil && *c.Username != old.Username {
+		set("username", *c.Username)
+	}
+	if c.Name != nil {
+		set("name", orNull(*c.Name))
+	}
+	if c.Email != nil {
+		set("email", orNull(*c.Email))
+	}
+	if c.PasswordHash != nil {
+		set("password_hash", *c.PasswordHash)
+		set("password_changed", 1)
+		endSessions = true
+	}
+	if c.Role != nil && *c.Role != old.Role {
+		set("role", *c.Role)
+		endSessions = true
+	}
+	if c.InstanceAdmin != nil && flag(*c.InstanceAdmin) != old.InstanceAdmin {
+		set("instance_admin", flag(*c.InstanceAdmin))
+		endSessions = true
+	}
+	if c.Disabled != nil && flag(*c.Disabled) != old.Disabled {
+		set("disabled", flag(*c.Disabled))
+		endSessions = true
+	}
+	if len(sets) == 0 {
+		return nil
+	}
+	if endSessions {
+		sets = append(sets, "token_version = token_version + 1")
+	}
+	sets = append(sets, "updated_at = CURRENT_TIMESTAMP")
+	args = append(args, userID)
+	if _, err := tx.ExecContext(ctx, "UPDATE users SET "+strings.Join(sets, ", ")+" WHERE id = ?", args...); err != nil {
+		return fmt.Errorf("update user: %w", err)
+	}
+	if old.InstanceAdmin == 1 && old.Disabled == 0 {
+		if err := requireInstanceAdmin(ctx, tx); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// requireInstanceAdmin fails when a transaction left no enabled instance admin.
+func requireInstanceAdmin(ctx context.Context, tx *sql.Tx) error {
+	var n int
+	if err := tx.QueryRowContext(ctx,
+		"SELECT COUNT(*) FROM users WHERE instance_admin = 1 AND disabled = 0").Scan(&n); err != nil {
+		return fmt.Errorf("count instance admins: %w", err)
+	}
+	if n == 0 {
+		return ErrLastInstanceAdmin
+	}
+	return nil
+}
+
+// SetUserRole updates a user's role and instance-admin flag. A change ends the
+// user's sessions; the last instance admin cannot be demoted.
+func SetUserRole(ctx context.Context, database *sql.DB, userID int64, role string, instanceAdmin bool) error {
+	return UpdateUser(ctx, database, userID, UserChanges{Role: &role, InstanceAdmin: &instanceAdmin})
 }
 
 // GetUserCount returns the total number of users.
@@ -400,6 +503,12 @@ func DeleteUser(ctx context.Context, database *sql.DB, userID int64) (int, error
 		"DELETE FROM pending_auth_tokens WHERE username = (SELECT username FROM users WHERE id = ?)", userID); err != nil {
 		return 0, fmt.Errorf("delete pending auth tokens for user: %w", err)
 	}
+	var wasAdmin int
+	err = tx.QueryRowContext(ctx,
+		"SELECT instance_admin = 1 AND disabled = 0 FROM users WHERE id = ?", userID).Scan(&wasAdmin)
+	if err != nil && err != sql.ErrNoRows {
+		return 0, fmt.Errorf("delete user: %w", err)
+	}
 	res, err := tx.ExecContext(ctx, "DELETE FROM users WHERE id = ?", userID)
 	if err != nil {
 		return 0, fmt.Errorf("delete user: %w", err)
@@ -407,6 +516,11 @@ func DeleteUser(ctx context.Context, database *sql.DB, userID int64) (int, error
 	changes, err := res.RowsAffected()
 	if err != nil {
 		return 0, err
+	}
+	if wasAdmin == 1 {
+		if err := requireInstanceAdmin(ctx, tx); err != nil {
+			return 0, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, fmt.Errorf("commit delete user: %w", err)

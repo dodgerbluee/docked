@@ -168,8 +168,15 @@ type User {
   id: ID!
   username: String!
   role: Role!
+  # Display name; null when only the username is known.
+  name: String
   passwordChanged: Boolean!
   instanceAdmin: Boolean!
+  # A disabled account cannot sign in. Its data stays.
+  disabled: Boolean!
+  hasPassword: Boolean!
+  # Slug of the connected SSO provider, if any.
+  ssoProvider: String
   email: String
   lastLogin: DateTime
   createdAt: DateTime!
@@ -633,6 +640,7 @@ type SSOProvider {
   displayName: String!
   providerType: String!
   clientId: String!
+  # Never the secret itself: a fixed mask.
   clientSecret: String!
   issuerUrl: String!
   scopes: String!
@@ -645,6 +653,8 @@ type SSOProvider {
 
 type SSOSettings {
   allowLocalLogin: Boolean!
+  # Whether visitors may create their own account. Off unless turned on.
+  allowRegistration: Boolean!
 }
 
 type OIDCDiscoveryEndpoints {
@@ -867,6 +877,35 @@ input UpdatePasswordInput {
   newPassword: String!
 }
 
+input UpdateProfileInput {
+  username: String
+  # An empty value clears the field.
+  name: String
+  email: String
+  currentPassword: String
+}
+
+input CreateUserInput {
+  username: String!
+  name: String
+  email: String
+  password: String!
+  role: Role
+  instanceAdmin: Boolean
+}
+
+# Fields left out stay as they are.
+input UpdateUserInput {
+  username: String
+  name: String
+  email: String
+  # Setting a password signs the user out everywhere.
+  password: String
+  role: Role
+  instanceAdmin: Boolean
+  disabled: Boolean
+}
+
 input UpdateUsernameInput {
   newUsername: String!
   # Required at runtime: matches the REST contract, which verifies the
@@ -1080,6 +1119,8 @@ type Query {
   users: [User!]!                          # admin only
   user(id: ID!): User                      # admin only
   registrationCodeRequired: Boolean!
+  # True when a visitor may create an account (the first one, or open sign-up).
+  registrationOpen: Boolean!
   registrationCodeStatus: RegistrationCodeStatus!
   userExists(username: String!): Boolean!
 
@@ -1247,7 +1288,14 @@ type Mutation {
   regenerateInstanceAdminToken(username: String!): InstanceAdminTokenResult!
   verifyInstanceAdminToken(username: String!, token: String!): BootstrapResult!
 
+  # Own account. A new username or email needs the current password.
+  updateProfile(input: UpdateProfileInput!): UpdateUsernameResult!
+  deleteAccount(currentPassword: String!): SuccessResult!
+  disconnectSSO: SuccessResult!
+
   # Admin user management
+  createUser(input: CreateUserInput!): User!
+  updateUser(id: ID!, input: UpdateUserInput!): User!
   setUserPassword(userId: ID!, newPassword: String!): SuccessResult!
   setUserRole(userId: ID!, role: Role!, instanceAdmin: Boolean): SuccessResult!
   deleteUser(userId: ID!): SuccessResult!
@@ -1333,6 +1381,7 @@ type Mutation {
   deleteSSOProvider(id: ID!): SuccessResult!
   testSSOProvider(issuerUrl: String!): SSOProviderTestResult!
   setSSOSettings(allowLocalLogin: Boolean!): SuccessResult!
+  setAllowRegistration(allowed: Boolean!): SuccessResult!
 
   # ── Avatars ───────────────────────────────────────────────────────────────
   uploadAvatar(file: Upload!): SuccessResult!

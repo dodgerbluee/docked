@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 // TestTokenAudienceExpiryAndSeparation guards the token security boundary:
@@ -24,10 +26,11 @@ import (
 func TestBcryptTruncatesTo72Bytes(t *testing.T) {
 	long := "x" + strings.Repeat("y", 100) // 101 bytes, well past the 72-byte cap
 
-	hash, err := HashPassword(long)
+	raw, err := bcrypt.GenerateFromPassword([]byte(long[:72]), bcrypt.MinCost)
 	if err != nil {
-		t.Fatalf("HashPassword(>72 bytes): %v", err)
+		t.Fatalf("make a bcrypt hash: %v", err)
 	}
+	hash := string(raw)
 	if !CheckPassword(hash, long) {
 		t.Fatal("CheckPassword must accept the same long password")
 	}
@@ -41,6 +44,29 @@ func TestBcryptTruncatesTo72Bytes(t *testing.T) {
 	// And a password differing within the first 72 bytes must not.
 	if CheckPassword(hash, "z"+long[1:72]) {
 		t.Fatal("password differing within first 72 bytes must not match")
+	}
+}
+
+// New hashes are argon2id and use the whole password.
+func TestArgon2idHash(t *testing.T) {
+	long := strings.Repeat("y", 100)
+	hash, err := HashPassword(long)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(hash, "$argon2id$v=19$m=19456,t=2,p=1$") {
+		t.Fatalf("hash = %q", hash)
+	}
+	if !CheckPassword(hash, long) || CheckPassword(hash, long[:99]+"z") {
+		t.Fatal("argon2id must check every byte")
+	}
+	if NeedsRehash(hash) || !NeedsRehash("$2b$10$abc") {
+		t.Fatal("only older hashes need a rehash")
+	}
+	for _, bad := range []string{"", "$argon2id$", "$argon2id$v=19$m=1,t=0,p=1$AA$AA", "$argon2id$v=19$m=19456,t=2,p=1$!!$AA"} {
+		if CheckPassword(bad, long) {
+			t.Fatalf("broken hash %q accepted", bad)
+		}
 	}
 }
 

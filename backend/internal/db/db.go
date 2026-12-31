@@ -102,6 +102,11 @@ func Open(path string) (*sql.DB, error) {
 		!strings.Contains(err.Error(), "duplicate column name") {
 		return nil, closeOnErr(fmt.Errorf("ensure oauth states provider_name: %w", err))
 	}
+	// Set while a signed-in user is connecting their account to a provider.
+	if _, err := database.Exec(`ALTER TABLE oauth_states ADD COLUMN link_user_id INTEGER`); err != nil &&
+		!strings.Contains(err.Error(), "duplicate column name") {
+		return nil, closeOnErr(fmt.Errorf("ensure oauth states link_user_id: %w", err))
+	}
 	if _, err := database.Exec(`CREATE INDEX IF NOT EXISTS idx_oauth_states_created_at ON oauth_states(created_at)`); err != nil {
 		return nil, closeOnErr(fmt.Errorf("ensure oauth states index: %w", err))
 	}

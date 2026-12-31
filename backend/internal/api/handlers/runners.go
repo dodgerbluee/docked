@@ -67,7 +67,6 @@ func runnerRowJSON(row db.RunnerRow) map[string]any {
 		"user_id":             row.UserID,
 		"name":                row.Name,
 		"url":                 row.URL,
-		"api_key":             row.APIKey,
 		"enabled":             boolInt(row.Enabled),
 		"version":             nullStr(row.Version),
 		"latest_version":      nullStr(row.LatestVersion),

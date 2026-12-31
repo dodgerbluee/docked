@@ -25,6 +25,9 @@ import (
 
 func main() {
 	cfg := config.Load()
+	if len(os.Args) > 1 {
+		os.Exit(runCommand(cfg, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+	}
 
 	logLevel := slog.LevelInfo
 	if cfg.Debug {

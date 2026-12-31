@@ -114,7 +114,8 @@ func internalFail(w http.ResponseWriter) {
 func Login(database *sql.DB, registry *oauth.Registry) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// oauth_allow_local_login is a server-side door, not just a client
-		// form hint: refuse password login here too when SSO-only mode is on.
+		// form hint. Instance admins are exempt (see auth.SignIn).
+		passwordAllowed := true
 		if registry != nil {
 			registry.EnsureFresh(r.Context())
 			// Fail closed while the provider set is unknown: a storage failure
@@ -127,14 +128,9 @@ func Login(database *sql.DB, registry *oauth.Registry) http.HandlerFunc {
 				return
 			}
 			if registry.Enabled() {
-				allow := registry.AllowLocalLoginDefault()
+				passwordAllowed = registry.AllowLocalLoginDefault()
 				if v, err := db.GetSystemSetting(r.Context(), database, "oauth_allow_local_login"); err == nil && v != nil {
-					allow = *v != "false"
-				}
-				if !allow {
-					runnerFail(w, http.StatusForbidden,
-						"Local login is disabled. Please sign in with single sign-on.")
-					return
+					passwordAllowed = *v != "false"
 				}
 			}
 		}
@@ -162,25 +158,20 @@ func Login(database *sql.DB, registry *oauth.Registry) http.HandlerFunc {
 		username := asString(body["username"])
 		password := asString(body["password"])
 
-		user, err := db.GetUserByUsername(r.Context(), database, username)
-		if err != nil {
+		user, err := auth.SignIn(r.Context(), database, username, password, passwordAllowed)
+		switch {
+		case errors.Is(err, auth.ErrBadCredentials):
+			runnerFail(w, http.StatusUnauthorized, err.Error())
+			return
+		case errors.Is(err, auth.ErrPasswordSignInOff):
+			runnerFail(w, http.StatusForbidden, err.Error())
+			return
+		case errors.Is(err, auth.ErrTooManyAttempts):
+			runnerFail(w, http.StatusTooManyRequests, err.Error())
+			return
+		case err != nil:
+			slog.Error("login failed", "error", err.Error())
 			internalFail(w)
-			return
-		}
-		if user == nil {
-			runnerFail(w, http.StatusUnauthorized, "Invalid username or password")
-			return
-		}
-
-		// OAuth-only accounts (no password set) get a helpful SSO message.
-		if !nullStrTruthy(user.PasswordHash) && nullStrTruthy(user.OAuthProvider) {
-			runnerFail(w, http.StatusUnauthorized,
-				"This account uses SSO. Please sign in with "+user.OAuthProvider.String+".")
-			return
-		}
-
-		if !auth.CheckPassword(user.PasswordHash.String, password) {
-			runnerFail(w, http.StatusUnauthorized, "Invalid username or password")
 			return
 		}
 
@@ -189,11 +180,6 @@ func Login(database *sql.DB, registry *oauth.Registry) http.HandlerFunc {
 			slog.Error("login: token generation failed", "error", err.Error())
 			internalFail(w)
 			return
-		}
-
-		// Non-blocking: a last_login failure must not fail the login.
-		if err := db.UpdateLastLogin(r.Context(), database, username); err != nil {
-			slog.Warn("login: last_login update failed", "error", err.Error())
 		}
 
 		runnerOK(w, http.StatusOK, map[string]any{
@@ -252,10 +238,15 @@ func VerifyToken(database *sql.DB, secret string) http.HandlerFunc {
 			return
 		}
 
+		var expiresAt any
+		if t, ok := auth.TokenExpiry(token); ok {
+			expiresAt = t.UTC()
+		}
 		runnerOK(w, http.StatusOK, map[string]any{
 			"username":      user.Username,
 			"role":          user.Role,
 			"instanceAdmin": user.InstanceAdmin == 1,
+			"expiresAt":     expiresAt,
 		})
 	}
 }
@@ -354,8 +345,8 @@ func CreateUserWithConfig(database *sql.DB, secret string) http.HandlerFunc {
 			runnerFail(w, http.StatusBadRequest, `Username "`+username+`" must be at least 3 characters long`)
 			return
 		}
-		if jsLen(password) < 8 {
-			runnerFail(w, http.StatusBadRequest, `Password for "`+username+`" must be at least 8 characters long`)
+		if jsLen(password) < auth.MinPasswordLength {
+			runnerFail(w, http.StatusBadRequest, fmt.Sprintf(`Password for "%s" must be at least %d characters long`, username, auth.MinPasswordLength))
 			return
 		}
 		if strings.TrimSpace(email) != "" && !isValidEmail(strings.TrimSpace(email)) {

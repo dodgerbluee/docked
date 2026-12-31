@@ -153,6 +153,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 	r.Use(apimiddleware.RealIPFrom(cfg.TrustedProxies))
 	r.Use(apimiddleware.Logger)
 	r.Use(middleware.Recoverer)
+	r.Use(auth.CookieSessions)
 
 	// Edge surface (phase 8b): helmet + cors ports, applied globally like
 	// Node's server.js. Gated behind EDGE_SERVE because during the
@@ -227,6 +228,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 				return ctx, nil, errors.New(msg)
 			}
 			token, _ := initPayload["token"].(string)
+			token = auth.ResolveSocketToken(ctx, token)
 			if token == "" {
 				return reject("authentication required")
 			}
@@ -583,6 +585,12 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 			r.Get("/auth/export-users", handlers.ExportUsers(database))
 			r.Get("/user/export-config", handlers.ExportUserConfig(database))
 			r.Post("/auth/logout", handlers.Logout(database, cfg.JWTSecret))
+
+			// The web app's cookie session (see auth.CookieSessions).
+			r.Post("/auth/session", handlers.StartSession())
+			r.Delete("/auth/session", handlers.EndSession(database, cfg.JWTSecret))
+			r.With(apimiddleware.RateLimit(oauthLimiter, apimiddleware.RESTTooManyRequests)).
+				Post("/auth/oauth/connect", handlers.OAuthConnect(oauthRegistry, database))
 
 			// Avatar serving routes (limiter after auth, like Node).
 			r.Group(func(r chi.Router) {

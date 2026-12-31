@@ -332,7 +332,6 @@ func exportUserEntry(ctx context.Context, database *sql.DB, u db.UserRow) (map[s
 			"image_name":                   nullStrVal(app.ImageName),
 			"github_repo":                  nullStrOrEmptyNull(app.GithubRepo),
 			"source_type":                  orStr2(app.SourceType, "docker"),
-			"gitlab_token":                 nullStrOrEmptyNull(app.GitlabToken),
 			"current_version":              nullStrOrEmptyNull(app.CurrentVersion),
 			"current_digest":               nullStrOrEmptyNull(app.CurrentDigest),
 			"latest_version":               nullStrOrEmptyNull(app.LatestVersion),

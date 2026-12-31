@@ -172,6 +172,7 @@ func newOAuthRouter(database *sql.DB, cfg config.OAuthConfig) http.Handler {
 	r.Get("/auth/oauth/login", OAuthLogin(registry, cfg, database))
 	r.Get("/auth/oauth/callback", OAuthCallback(registry, cfg, database, authTestSecret))
 	r.Post("/auth/oauth/link", OAuthLink(database, authTestSecret))
+	r.With(auth.StrictMiddleware(authTestSecret, database)).Post("/auth/oauth/connect", OAuthConnect(registry, database))
 	return r
 }
 
@@ -372,7 +373,7 @@ func TestOAuthCallbackAutoRegisterFirstUser(t *testing.T) {
 	for _, c := range resp.Cookies() {
 		cookies[c.Name] = c
 	}
-	for _, name := range []string{"authToken", "refreshToken", "username", "userRole", "instanceAdmin"} {
+	for _, name := range []string{"authToken", "username", "userRole", "instanceAdmin"} {
 		if cookies[name] == nil {
 			t.Fatalf("missing cookie %q", name)
 		}
@@ -386,7 +387,16 @@ func TestOAuthCallbackAutoRegisterFirstUser(t *testing.T) {
 	}
 
 	// Token payload must match the docked scheme.
-	claims := decodeJWTClaims(t, cookies["authToken"].Value)
+	// The token itself is only in the HttpOnly cookie the marker names.
+	id, isMarker := strings.CutPrefix(cookies["authToken"].Value, "session.")
+	session := cookies["docked_session_"+id]
+	if !isMarker || session == nil || !session.HttpOnly {
+		t.Fatalf("session cookie for %q = %+v", cookies["authToken"].Value, session)
+	}
+	if cookies["refreshToken"] != nil {
+		t.Fatal("no refresh token may reach the page")
+	}
+	claims := decodeJWTClaims(t, session.Value)
 	if claims["username"] != "ssouser" || claims["iss"] != "docked" {
 		t.Fatalf("claims = %v", claims)
 	}
@@ -799,4 +809,67 @@ func decodeJWTClaims(t *testing.T, raw string) jwt.MapClaims {
 		t.Fatalf("parse: %v", err)
 	}
 	return tok.Claims.(jwt.MapClaims)
+}
+
+// A signed-in user connects their account: the identity is linked to them, not
+// matched by name or email, and an identity that someone else uses is refused.
+func TestOAuthConnectWhileSignedIn(t *testing.T) {
+	database := newOAuthTestDB(t)
+	idp := newFakeIdP(t)
+	insertOAuthProvider(t, database, "myidp", idp.srv.URL, 0)
+	h := newOAuthRouter(database, config.OAuthConfig{})
+	auth.SetSecret(authTestSecret)
+	alice := seedUser(t, database, "alice", "password123", 1)
+	bob := seedUser(t, database, "bob", "password123", 0)
+
+	connect := func(userID int64, username string) *url.URL {
+		t.Helper()
+		token, _, err := auth.GenerateTokens(userID, username, "Administrator", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodPost, "/auth/oauth/connect", strings.NewReader(`{"provider":"myidp"}`))
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("connect: %d %s", rec.Code, rec.Body)
+		}
+		var body struct{ URL string }
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		start, _ := url.Parse(body.URL)
+		idp.nonce = start.Query().Get("nonce")
+		resp := doOAuthGet(t, h, "/auth/oauth/callback?code=c&state="+start.Query().Get("state"),
+			map[string]string{"Cookie": strings.Split(rec.Header().Get("Set-Cookie"), ";")[0]})
+		loc, _ := url.Parse(resp.Header.Get("Location"))
+		return loc
+	}
+
+	if loc := connect(alice, "alice"); loc.Path != "/settings/account" || loc.Query().Get("sso") != "connected" {
+		t.Fatalf("connect ended at %v", loc)
+	}
+	user, err := db.GetUserByOAuthID(t.Context(), database, "myidp", "oidc-sub-1")
+	if err != nil || user == nil || user.ID != alice {
+		t.Fatalf("linked user = %+v, %v", user, err)
+	}
+	if loc := connect(bob, "bob"); loc.Query().Get("ssoError") != "That identity already belongs to another account." {
+		t.Fatalf("a taken identity ended at %v", loc)
+	}
+	if status, _ := doJSON(t, h, http.MethodPost, "/auth/oauth/connect", map[string]any{"provider": "myidp"}, ""); status != http.StatusUnauthorized {
+		t.Fatalf("connect without a session = %d", status)
+	}
+
+	// A disabled account cannot come back in through SSO.
+	if _, err := database.Exec("UPDATE users SET disabled = 1 WHERE id = ?", alice); err != nil {
+		t.Fatal(err)
+	}
+	state, nonce, _, cookie := startFlow(t, h, database, "myidp")
+	idp.nonce = nonce
+	resp := doOAuthGet(t, h, "/auth/oauth/callback?code=c&state="+state, map[string]string{"Cookie": cookie})
+	loc, _ := url.Parse(resp.Header.Get("Location"))
+	if loc.Query().Get("error") != errAccountDisabled.Error() {
+		t.Fatalf("disabled account ended at %v", loc)
+	}
 }
