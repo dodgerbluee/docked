@@ -10,6 +10,7 @@ import { DISALLOWED_CONTAINERS_QUERY } from "../../graphql/queries";
 import cronstrue from "cronstrue";
 import { Plus, X, Box, LaptopMinimalCheck, Layers, Globe, Zap, Clock, Server } from "lucide-react";
 import Button from "../ui/Button";
+import ModalActions from "../ui/ModalActions";
 import Alert from "../ui/Alert";
 import Input from "../ui/Input";
 import {
@@ -323,6 +324,7 @@ const OptionsDropdown = React.memo(function OptionsDropdown({
         <button
           key={item}
           type="button"
+          data-edits
           className={styles.dropdownItem}
           onMouseDown={(e) => {
             e.preventDefault();
@@ -483,6 +485,7 @@ const MatchCriteriaInput = React.memo(function MatchCriteriaInput({
             />
             <button
               type="button"
+              data-edits
               className={styles.tagAddButton}
               onClick={() => addTag()}
               disabled={!inputValue.trim()}
@@ -514,6 +517,7 @@ const MatchCriteriaInput = React.memo(function MatchCriteriaInput({
                   {val}
                   <button
                     type="button"
+                    data-edits
                     className={styles.tagRemove}
                     onClick={() => removeTag(i)}
                     aria-label={`Remove ${val}`}
@@ -840,7 +844,6 @@ const IntentForm = React.memo(function IntentForm({
 
   return (
     <form onSubmit={handleSubmit} className={styles.form}>
-      {formError && <div className={styles.formError}>{formError}</div>}
       {droppedDimensions.length > 0 && (
         <div className={styles.formWarning} role="alert">
           Switching the criterion will remove {droppedDimensions.join(", ")} from this intent. Those
@@ -869,7 +872,7 @@ const IntentForm = React.memo(function IntentForm({
 
       {/* Match criteria */}
       <div className={styles.formGroup}>
-        <label className={styles.label}>Match Criteria</label>
+        <label className={styles.label}>Upgrade</label>
         <span className={styles.helperText}>
           Select a match type and add entries to filter which containers this intent applies to.
         </span>
@@ -884,7 +887,7 @@ const IntentForm = React.memo(function IntentForm({
 
       {/* Exclusion criteria */}
       <div className={styles.formGroup}>
-        <label className={styles.label}>Exclusion Criteria</label>
+        <label className={styles.label}>Except</label>
         <span className={styles.helperText}>
           Optionally exclude specific containers, images, or stacks from matching.
         </span>
@@ -899,7 +902,7 @@ const IntentForm = React.memo(function IntentForm({
         />
       </div>
       <div className={styles.formGroup}>
-        <label className={styles.label}>Schedule Type</label>
+        <label className={styles.label}>When</label>
         <div className={styles.scheduleTypeButtons}>
           {Object.entries(SCHEDULE_TYPE_LABELS).map(([value, label]) => {
             const Icon = SCHEDULE_TYPE_ICONS[value];
@@ -920,20 +923,19 @@ const IntentForm = React.memo(function IntentForm({
         </div>
         {formData.scheduleType === SCHEDULE_TYPES.IMMEDIATE && (
           <span className={styles.helperText}>
-            When an update is detected during a scan, matched containers will be upgraded
-            automatically.
+            Matching containers are upgraded as soon as a scan finds an update.
           </span>
         )}
         {formData.scheduleType === SCHEDULE_TYPES.SCHEDULED && (
           <span className={styles.helperText}>
-            Matched containers will be checked and upgraded on the specified cron schedule.
+            Matching containers are checked and upgraded at these times.
           </span>
         )}
       </div>
 
       {formData.scheduleType === SCHEDULE_TYPES.SCHEDULED && (
         <div className={styles.formGroup}>
-          <label className={styles.label}>Cron Expression</label>
+          <label className={styles.label}>Cron schedule</label>
           <div className={styles.cronRow}>
             <Input
               value={formData.scheduleCron}
@@ -956,6 +958,7 @@ const IntentForm = React.memo(function IntentForm({
               <button
                 key={preset.value}
                 type="button"
+                data-edits
                 className={`${styles.presetButton} ${
                   formData.scheduleCron === preset.value ? styles.presetButtonActive : ""
                 }`}
@@ -981,33 +984,14 @@ const IntentForm = React.memo(function IntentForm({
           <span className={styles.toggleTrack} aria-hidden="true">
             <span className={styles.toggleKnob} />
           </span>
-          <span>Dry Run Mode</span>
+          <span>Dry run</span>
         </label>
         <span className={styles.helperText}>
-          When enabled, matched containers will be logged but not actually upgraded
+          Records what would be upgraded and changes nothing.
         </span>
       </div>
 
-      {/* Actions */}
-      <div className={styles.actions}>
-        <Button type="button" variant="ghost" onClick={onCancel} disabled={isSubmitting}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          variant="outline"
-          disabled={isSubmitting}
-          className={styles.submitButton}
-        >
-          {isSubmitting
-            ? isEditing
-              ? "Updating..."
-              : "Creating..."
-            : isEditing
-              ? "Update Intent"
-              : "Create Intent"}
-        </Button>
-      </div>
+      <ModalActions error={formError} submitLabel={isEditing ? "Save" : "Add intent"} />
     </form>
   );
 });

@@ -2,7 +2,7 @@ import React from "react";
 import PropTypes from "prop-types";
 import { AlertCircle } from "lucide-react";
 import Modal from "./ui/Modal";
-import Button from "./ui/Button";
+import ModalActions from "./ui/ModalActions";
 import styles from "./ErrorModal.module.css";
 
 /**
@@ -13,13 +13,7 @@ function ErrorModal({ isOpen, onClose, title, message, containerName, details })
   if (!isOpen) return null;
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={title || "Error"}
-      size="lg"
-      showCloseButton={true}
-    >
+    <Modal isOpen={isOpen} onClose={onClose} title={title || "Error"} size="md">
       <div className={styles.errorContent}>
         <div className={styles.errorIcon}>
           <AlertCircle size={48} />
@@ -42,16 +36,12 @@ function ErrorModal({ isOpen, onClose, title, message, containerName, details })
 
         {details && (
           <details className={styles.errorDetails}>
-            <summary className={styles.detailsSummary}>Technical Details</summary>
+            <summary className={styles.detailsSummary}>Technical details</summary>
             <pre className={styles.detailsContent}>{details}</pre>
           </details>
         )}
 
-        <div className={styles.actions}>
-          <Button variant="primary" onClick={onClose} className={styles.closeButton}>
-            Close
-          </Button>
-        </div>
+        <ModalActions cancelLabel="Close" />
       </div>
     </Modal>
   );

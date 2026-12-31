@@ -15,15 +15,6 @@
   margin-bottom: 0 !important;
 }
 
-.formError {
-  background: rgba(239, 62, 66, 0.1);
-  border: 1px solid rgba(239, 62, 66, 0.3);
-  color: var(--dodger-red);
-  padding: 10px 14px;
-  border-radius: 8px;
-  font-size: 0.875rem;
-}
-
 .formWarning {
   background: rgba(245, 166, 35, 0.1);
   border: 1px solid rgba(245, 166, 35, 0.35);
@@ -306,27 +297,6 @@ body.dark-mode .tagRemove:hover {
   color: var(--dodger-red);
 }
 
-/* ── Exclusion Criteria ── */
-
-.exclusionSections {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.exclusionSection {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.exclusionLabel {
-  display: block;
-  font-weight: 500;
-  color: var(--text-primary);
-  font-size: 0.9rem;
-}
-
 /* ── Schedule type buttons ── */
 
 .scheduleTypeButtons {
@@ -551,41 +521,6 @@ body.dark-mode .toggleCheckbox:checked + .toggleTrack {
 .toggleCheckbox:focus-visible + .toggleTrack {
   outline: 2px solid var(--dodger-blue);
   outline-offset: 2px;
-}
-
-/* ── Actions bar ── */
-
-.actions {
-  display: flex;
-  gap: 12px;
-  justify-content: flex-end;
-  margin-top: 8px;
-  padding-top: 24px;
-  border-top: 1px solid var(--border-color);
-}
-
-.submitButton {
-  background: var(--bg-primary) !important;
-  color: var(--dodger-blue) !important;
-  border-color: var(--dodger-blue) !important;
-}
-
-.submitButton:hover:not(:disabled) {
-  background: rgba(30, 144, 255, 0.1) !important;
-  border-color: var(--dodger-blue) !important;
-  color: var(--dodger-blue) !important;
-}
-
-body.dark-mode .submitButton {
-  background: var(--bg-primary) !important;
-  color: var(--dodger-blue-light) !important;
-  border-color: var(--dodger-blue-light) !important;
-}
-
-body.dark-mode .submitButton:hover:not(:disabled) {
-  background: rgba(30, 136, 229, 0.15) !important;
-  border-color: var(--dodger-blue-light) !important;
-  color: var(--dodger-blue-light) !important;
 }
 
 /* ── Mobile optimizations ── */

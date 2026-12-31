@@ -51,7 +51,7 @@ function UpgradeHistoryDetailModal({ upgrade, isOpen, onClose }) {
   if (!upgrade) return null;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Upgrade Details" size="large">
+    <Modal isOpen={isOpen} onClose={onClose} title="Upgrade details" size="lg">
       <div className={styles.modalContent}>
         {/* Status Header */}
         <div

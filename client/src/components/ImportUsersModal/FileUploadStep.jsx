@@ -1,7 +1,7 @@
 import React from "react";
 import PropTypes from "prop-types";
 import Button from "../ui/Button";
-import Alert from "../ui/Alert";
+import ModalActions from "../ui/ModalActions";
 import ImportSummaryCard from "./ImportSummaryCard";
 import { Upload, File } from "lucide-react";
 import styles from "../ImportUsersModal.module.css";
@@ -20,7 +20,6 @@ function FileUploadStep({
   onFileChange,
   onFileButtonClick,
   onStartImport,
-  onClose,
 }) {
   return (
     <div className={styles.form}>
@@ -60,20 +59,13 @@ function FileUploadStep({
         />
       )}
 
-      {error && (
-        <Alert variant="error" className={styles.alert}>
-          {error}
-        </Alert>
-      )}
-
-      <div className={styles.actions}>
-        <Button variant="secondary" onClick={onClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button variant="primary" onClick={onStartImport} disabled={!file || !usersData || loading}>
-          {usersData && usersData.users.length === 0 ? "Finish" : "Start Import"}
-        </Button>
-      </div>
+      <ModalActions
+        error={error}
+        onSubmit={onStartImport}
+        submitDisabled={!file || !usersData || loading}
+        submitLabel={usersData && usersData.users.length === 0 ? "Finish" : "Start import"}
+        busyLabel="Reading the file…"
+      />
     </div>
   );
 }
@@ -88,7 +80,6 @@ FileUploadStep.propTypes = {
   onFileChange: PropTypes.func.isRequired,
   onFileButtonClick: PropTypes.func.isRequired,
   onStartImport: PropTypes.func.isRequired,
-  onClose: PropTypes.func.isRequired,
 };
 
 export default FileUploadStep;

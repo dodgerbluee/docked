@@ -3,6 +3,7 @@ import PropTypes from "prop-types";
 import { CheckCircle2, Loader2, AlertCircle, Wifi, Square } from "lucide-react";
 import Modal from "./Modal";
 import Button from "./Button";
+import ModalActions from "./ModalActions";
 import { fetchContainersGraphql } from "../../graphql/containers";
 import { MODAL_STAGES } from "../../constants/modalStages";
 import { TIMING } from "../../constants/timing";
@@ -337,7 +338,7 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
               containerName?.toLowerCase().includes("npm") ||
               container.image?.toLowerCase().includes("nginx-proxy-manager")) ? (
               <div className={styles.networkWarning}>
-                <p className={styles.warningHeader}>⚠️ Warning:</p>
+                <p className={styles.warningHeader}>Warning</p>
                 <p className={styles.warning}>
                   If this nginx-proxy-manager instance handles URL or DNS resolution for Docked or
                   your runners, the upgrade can fail after the old container is removed and may
@@ -346,7 +347,7 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
               </div>
             ) : container?.providesNetwork ? (
               <div className={styles.networkWarning}>
-                <p className={styles.warningHeader}>⚠️ Warning:</p>
+                <p className={styles.warningHeader}>Warning</p>
                 <p className={styles.warning}>
                   This container provides network access for other containers (network_mode). After
                   upgrading, all containers that depend on this network will be recreated to
@@ -356,7 +357,7 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
               </div>
             ) : container?.usesNetworkMode ? (
               <div className={styles.networkWarning}>
-                <p className={styles.warningHeader}>⚠️ Warning:</p>
+                <p className={styles.warningHeader}>Warning</p>
                 <p className={styles.warning}>
                   This container uses a shared network configuration (network_mode). The network
                   container and all containers using the same network will be restarted to ensure
@@ -367,43 +368,23 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
               container && (
                 <div className={styles.infoNotice}>
                   <p className={styles.infoNoticeText}>
-                    The container will be stopped, removed, and recreated with the latest image.
-                    This may cause a brief service interruption.
+                    The container is stopped, removed and created again from the newest image. It is
+                    offline for a moment. Its volumes and settings stay.
                   </p>
                 </div>
               )
             )}
-            <p className={styles.message}>
-              {container?.repull ? (
-                <>
-                  Pull the newest image for <strong>{container.image}</strong>, recreate{" "}
-                  <strong>{containerName}</strong>, and start it?
-                </>
-              ) : (
-                <>
-                  Are you sure you want to upgrade <strong>{containerName}</strong>?
-                </>
-              )}
-            </p>
-            <div className={styles.actions}>
-              <Button variant="outline" onClick={handleClose} className={styles.cancelButton}>
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  if (showProgressInPage && onConfirmForBanner && container) {
-                    onClose();
-                    onConfirmForBanner(container);
-                  } else {
-                    handleConfirm();
-                  }
-                }}
-                className={styles.confirmButton}
-              >
-                {container?.repull ? "Repull & Start" : "Yes, Upgrade"}
-              </Button>
-            </div>
+            <ModalActions
+              onSubmit={() => {
+                if (showProgressInPage && onConfirmForBanner && container) {
+                  onClose();
+                  onConfirmForBanner(container);
+                } else {
+                  handleConfirm();
+                }
+              }}
+              submitLabel={container?.repull ? "Pull and recreate" : "Upgrade"}
+            />
           </div>
         )}
 

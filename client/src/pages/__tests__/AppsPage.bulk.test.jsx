@@ -161,7 +161,7 @@ it("creates a dry-run app intent from the reviewed runner and app pairs only", a
   expect(screen.getByLabelText("Dry run mode")).toBeChecked();
   fireEvent.click(button("Review intent"));
   expect(graphqlClient.mutation).not.toHaveBeenCalled();
-  fireEvent.click(button("Create dry-run intent"));
+  fireEvent.click(button("Add dry-run intent"));
   await screen.findByText("Created Nightly updates in Intents.");
   expect(graphqlClient.mutation.mock.calls[0][1].input).toMatchObject({
     dryRun: true,

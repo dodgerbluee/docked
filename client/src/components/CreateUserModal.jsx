@@ -7,6 +7,7 @@
 import React, { useState } from "react";
 import PropTypes from "prop-types";
 import Modal from "./ui/Modal";
+import ModalActions from "./ui/ModalActions";
 import Button from "./ui/Button";
 import Alert from "./ui/Alert";
 import RegistrationCodeStep from "./CreateUserModal/RegistrationCodeStep";
@@ -188,7 +189,7 @@ function CreateUserModal({ isOpen, onClose, onSuccess }) {
     if (checkingCode) {
       return (
         <div className={styles.checkingCode}>
-          <p>Checking if registration code is required...</p>
+          <p>Checking whether a registration code is needed…</p>
         </div>
       );
     }
@@ -197,11 +198,6 @@ function CreateUserModal({ isOpen, onClose, onSuccess }) {
     if (currentStep === STEP_TYPES.REGISTRATION_CODE && requiresCode) {
       return (
         <div className={styles.stepContainer}>
-          {error && (
-            <Alert variant="error" className={styles.alert}>
-              {error}
-            </Alert>
-          )}
           <RegistrationCodeStep
             codeGenerated={codeGenerated}
             onGenerate={handleGenerate}
@@ -212,32 +208,13 @@ function CreateUserModal({ isOpen, onClose, onSuccess }) {
             generating={generating}
             verified={verified}
           />
-          <div className={styles.actions}>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onClose}
-              disabled={loading || verifying || generating || regenerating}
-              className={styles.cancelButton}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                handleNext();
-              }}
-              disabled={
-                loading || verifying || generating || regenerating || !formData.registrationCode
-              }
-              className={styles.submitButton}
-            >
-              {verifying ? "Verifying..." : "Next"}
-            </Button>
-          </div>
+          <ModalActions
+            error={error}
+            onSubmit={handleNext}
+            submitLabel="Next"
+            busyLabel="Checking…"
+            submitDisabled={loading || generating || regenerating || !formData.registrationCode}
+          />
         </div>
       );
     }
@@ -249,7 +226,6 @@ function CreateUserModal({ isOpen, onClose, onSuccess }) {
         onChange={handleFieldChange}
         onSubmit={handleSubmit}
         onBack={goToPreviousStep}
-        onCancel={onClose}
         loading={loading}
         error={error}
         requiresCode={requiresCode}

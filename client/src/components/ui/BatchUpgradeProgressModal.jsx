@@ -60,19 +60,13 @@ const BatchUpgradeProgressModal = React.memo(function BatchUpgradeProgressModal(
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
-      size="lg"
-      showCloseButton={stage !== "progress" && stage !== "confirm"}
+      title={`${stage === "confirm" ? "Upgrade" : "Upgrading"} ${totalCount} container${totalCount === 1 ? "" : "s"}${stage === "confirm" ? "?" : ""}`}
+      size="md"
+      isBusy={stage === "progress"}
       className={styles.modal}
     >
       <div className={styles.content}>
-        {stage === "confirm" && (
-          <ConfirmStage
-            totalCount={totalCount}
-            containers={containers}
-            onConfirm={confirmHandler}
-            onCancel={handleClose}
-          />
-        )}
+        {stage === "confirm" && <ConfirmStage containers={containers} onConfirm={confirmHandler} />}
 
         {stage === "progress" && (
           <ProgressStage

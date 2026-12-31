@@ -3,6 +3,7 @@ import PropTypes from "prop-types";
 import { graphqlClient } from "../../graphql/client";
 import { PREVIEW_APP_INTENT_QUERY, RUNNERS_QUERY } from "../../graphql/queries";
 import Button from "../ui/Button";
+import ModalActions from "../ui/ModalActions";
 import styles from "./AppIntent.module.css";
 
 const defaults = {
@@ -40,7 +41,7 @@ export function AppResults({ items }) {
 }
 AppResults.propTypes = { items: PropTypes.array.isRequired };
 
-export default function AppIntentForm({ initialData, onSubmit, onCancel, isSubmitting }) {
+export default function AppIntentForm({ initialData, onSubmit, isSubmitting }) {
   const [policy, setPolicy] = useState({ ...defaults, ...initialData?.appPolicy });
   const [name, setName] = useState(initialData?.name || "");
   const [dryRun, setDry] = useState(initialData?.dryRun ?? true);
@@ -134,7 +135,7 @@ export default function AppIntentForm({ initialData, onSubmit, onCancel, isSubmi
         scheduleCron: scheduleType === "SCHEDULED" ? cron.trim() : "",
         scheduleTimezone: zone.trim(),
       });
-      if (!result?.success) setError(result?.error || "Unable to save intent");
+      if (!result?.success) setError(result?.error || "The intent could not be saved.");
     } catch (e) {
       setError(e.message);
     }
@@ -198,7 +199,7 @@ export default function AppIntentForm({ initialData, onSubmit, onCancel, isSubmi
                 </button>
               ))}
             </div>
-            <strong>Runners</strong>
+            <strong>Sources</strong>
             <div className={styles.choices}>
               {[
                 ...hosts,
@@ -215,7 +216,7 @@ export default function AppIntentForm({ initialData, onSubmit, onCancel, isSubmi
                   {r.name}
                 </label>
               ))}
-              {!hosts.length && <small>No enabled runners loaded</small>}
+              {!hosts.length && <small>No enabled sources</small>}
             </div>
             <label>
               Target apps
@@ -312,9 +313,9 @@ export default function AppIntentForm({ initialData, onSubmit, onCancel, isSubmi
         <aside className={styles.preview} aria-live="polite">
           <strong>Execution preview</strong>
           {!runnerIds.length ? (
-            <p>Select runners to see matching apps.</p>
+            <p>Choose sources to see matching apps.</p>
           ) : !ready ? (
-            <p>Checking runners…</p>
+            <p>Checking sources…</p>
           ) : snapshot.error ? (
             <p role="alert">{snapshot.error}</p>
           ) : (
@@ -328,39 +329,36 @@ export default function AppIntentForm({ initialData, onSubmit, onCancel, isSubmi
           )}
         </aside>
       </div>
-      {error && <p role="alert">{error}</p>}
-      <div className={styles.buttons}>
-        <Button
-          disabled={isSubmitting}
-          variant="outline"
-          onClick={() => (review ? setReview(false) : onCancel())}
-        >
-          {review ? "Back" : "Cancel"}
-        </Button>
-        {!review && (
-          <Button
-            variant="outline"
-            disabled={!runnerIds.length}
-            onClick={() => setRefresh(refresh + 1)}
-          >
-            Test dry run
-          </Button>
-        )}
-        <Button
-          disabled={!valid || isSubmitting}
-          onClick={() => (review ? save() : setReview(true))}
-        >
-          {review
-            ? (initialData?.id ? "Save" : "Create") + (dryRun ? " dry-run intent" : " live intent")
-            : "Review intent"}
-        </Button>
-      </div>
+      <ModalActions
+        error={error}
+        extra={
+          review ? (
+            <Button variant="outline" disabled={isSubmitting} onClick={() => setReview(false)}>
+              Back
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              disabled={!runnerIds.length}
+              onClick={() => setRefresh(refresh + 1)}
+            >
+              Test dry run
+            </Button>
+          )
+        }
+        submitDisabled={!valid || isSubmitting}
+        onSubmit={() => (review ? save() : setReview(true))}
+        submitLabel={
+          review
+            ? (initialData?.id ? "Save" : "Add") + (dryRun ? " dry-run intent" : " live intent")
+            : "Review intent"
+        }
+      />
     </div>
   );
 }
 AppIntentForm.propTypes = {
   initialData: PropTypes.object,
   onSubmit: PropTypes.func.isRequired,
-  onCancel: PropTypes.func.isRequired,
   isSubmitting: PropTypes.bool,
 };

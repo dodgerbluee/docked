@@ -6,7 +6,7 @@ import React from "react";
 import PropTypes from "prop-types";
 import Input from "../../ui/Input";
 import Button from "../../ui/Button";
-import Alert from "../../ui/Alert";
+import ModalActions from "../../ui/ModalActions";
 import { MIN_PASSWORD_LENGTH, PASSWORD_HINT } from "../../../utils/validation";
 import styles from "../../CreateUserModal.module.css";
 
@@ -28,7 +28,6 @@ const UserFormStep = ({
   onChange,
   onSubmit,
   onBack,
-  onCancel,
   loading,
   error,
   requiresCode,
@@ -36,12 +35,6 @@ const UserFormStep = ({
 }) => {
   return (
     <form onSubmit={onSubmit} className={styles.form} noValidate>
-      {error && (
-        <Alert variant="error" className={styles.alert}>
-          {error}
-        </Alert>
-      )}
-
       <div className={styles.formFields}>
         <Input
           id="username"
@@ -98,33 +91,20 @@ const UserFormStep = ({
         />
       </div>
 
-      <div className={styles.actions}>
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => {
-            if (requiresCode && currentStep === "user_form") {
-              onBack();
-            } else {
-              onCancel();
-            }
-          }}
-          disabled={loading}
-          className={styles.cancelButton}
-        >
-          {requiresCode && currentStep === "user_form" ? "Back" : "Cancel"}
-        </Button>
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={
-            loading || !formData.username || !formData.password || !formData.confirmPassword
-          }
-          className={styles.submitButton}
-        >
-          {loading ? "Creating…" : "Create account"}
-        </Button>
-      </div>
+      <ModalActions
+        error={error}
+        extra={
+          requiresCode &&
+          currentStep === "user_form" && (
+            <Button variant="outline" onClick={onBack} disabled={loading}>
+              Back
+            </Button>
+          )
+        }
+        submitLabel="Create account"
+        busyLabel="Creating…"
+        submitDisabled={!formData.username || !formData.password || !formData.confirmPassword}
+      />
     </form>
   );
 };
@@ -134,7 +114,6 @@ UserFormStep.propTypes = {
   onChange: PropTypes.func.isRequired,
   onSubmit: PropTypes.func.isRequired,
   onBack: PropTypes.func.isRequired,
-  onCancel: PropTypes.func.isRequired,
   loading: PropTypes.bool.isRequired,
   error: PropTypes.string,
   requiresCode: PropTypes.bool.isRequired,

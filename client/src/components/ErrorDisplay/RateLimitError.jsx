@@ -32,7 +32,7 @@ const RateLimitError = ({ error, onDismiss, onRetry, pulling, loading }) => {
 
   // Rate limit error - show as modal overlay
   return (
-    <Modal isOpen={true} onClose={onDismiss} title="⚠️ Docker Hub Rate Limit Exceeded" size="md">
+    <Modal isOpen={true} onClose={onDismiss} title="Docker Hub limit reached" size="md">
       <div className={rateLimitStyles.rateLimitContent}>
         <p className={rateLimitStyles.rateLimitMessage}>{error}</p>
         <p className={rateLimitStyles.rateLimitHint}>
