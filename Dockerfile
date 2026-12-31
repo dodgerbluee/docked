@@ -1,6 +1,6 @@
 # Multi-stage build for Docked
 # Stage 1: Build React frontend
-FROM node:25-alpine AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:25-alpine AS frontend-builder
 
 WORKDIR /app/client
 
@@ -18,7 +18,7 @@ COPY client/ ./
 RUN npm run build
 
 # Stage 2: Build Go GraphQL backend
-FROM golang:1.26-alpine AS backend-builder
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS backend-builder
 
 WORKDIR /app/backend
 
@@ -27,7 +27,8 @@ RUN go mod download
 
 COPY backend/ ./
 
-RUN CGO_ENABLED=0 go build -o /docked-graphql ./cmd/api
+ARG TARGETOS TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -o /docked-graphql ./cmd/api
 
 # Stage 3: Final image — Go binary only (Node fully retired in phase 8d;
 # Node above is build-time only)
@@ -44,6 +45,8 @@ COPY --from=backend-builder /docked-graphql /usr/local/bin/docked-graphql
 
 # Copy root package.json (version info served by /api/version)
 COPY package.json ./
+ARG VERSION=0.0.0-dev
+RUN sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$VERSION\"/" package.json && mkdir -p /data
 
 # Copy built frontend from builder stage
 COPY --from=frontend-builder /app/client/build ./public
