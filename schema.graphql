@@ -899,6 +899,8 @@ input CreateUserInput {
   password: String!
   role: Role
   instanceAdmin: Boolean
+  # The caller's own password, required to create an instance admin.
+  currentPassword: String
 }
 
 # Fields left out stay as they are.
@@ -911,6 +913,9 @@ input UpdateUserInput {
   role: Role
   instanceAdmin: Boolean
   disabled: Boolean
+  # The caller's own password, required to set a password or to make someone an
+  # instance admin.
+  currentPassword: String
 }
 
 input UpdateUsernameInput {
@@ -1303,8 +1308,15 @@ type Mutation {
   # Admin user management
   createUser(input: CreateUserInput!): User!
   updateUser(id: ID!, input: UpdateUserInput!): User!
-  setUserPassword(userId: ID!, newPassword: String!): SuccessResult!
-  setUserRole(userId: ID!, role: Role!, instanceAdmin: Boolean): SuccessResult!
+  # currentPassword is the caller's own. Setting a password always needs it, a
+  # role only when it makes someone an instance admin.
+  setUserPassword(userId: ID!, newPassword: String!, currentPassword: String): SuccessResult!
+  setUserRole(
+    userId: ID!
+    role: Role!
+    instanceAdmin: Boolean
+    currentPassword: String
+  ): SuccessResult!
   deleteUser(userId: ID!): SuccessResult!
 
   # ── Containers ────────────────────────────────────────────────────────────

@@ -45,7 +45,7 @@ func TestContainerSourceResolvesTheWholeRunner(t *testing.T) {
 
 	if _, err := database.ExecContext(ctx,
 		`INSERT INTO runners (user_id, name, url, api_key, enabled, docker_enabled, version)
-		 VALUES (1, 'toybox', 'http://toybox:4001', 'k', 1, 1, '3.31.0')`); err != nil {
+		 VALUES (1, 'attic', 'http://attic:4001', 'k', 1, 1, '3.31.0')`); err != nil {
 		t.Fatal(err)
 	}
 	var runnerID int64
@@ -72,7 +72,7 @@ func TestContainerSourceResolvesTheWholeRunner(t *testing.T) {
 	if !ok {
 		t.Fatalf("source = %T, want *model.Runner", got)
 	}
-	if runner.URL != "http://toybox:4001" {
+	if runner.URL != "http://attic:4001" {
 		t.Errorf("url = %q, want the runner's real url", runner.URL)
 	}
 	if !runner.Enabled {
@@ -84,7 +84,7 @@ func TestContainerSourceResolvesTheWholeRunner(t *testing.T) {
 	if runner.CreatedAt.Equal(time.Time{}) {
 		t.Error("createdAt is the zero time, want the runner's real row")
 	}
-	if runner.Name != "toybox" {
+	if runner.Name != "attic" {
 		t.Errorf("name = %q, want the full row rather than the seeded identity", runner.Name)
 	}
 }
@@ -121,7 +121,7 @@ func TestContainerUpgradeHistorySurvivesRecreate(t *testing.T) {
 	ctx := auth.ContextWithUserID(context.Background(), 1)
 
 	if _, err := database.ExecContext(ctx,
-		`INSERT INTO runners (user_id, name, url, api_key, enabled) VALUES (1, 'toybox', 'http://t:4001', 'k', 1)`); err != nil {
+		`INSERT INTO runners (user_id, name, url, api_key, enabled) VALUES (1, 'attic', 'http://t:4001', 'k', 1)`); err != nil {
 		t.Fatal(err)
 	}
 	var runnerID int64

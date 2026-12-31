@@ -528,7 +528,7 @@ func TestAPasswordChangeEndsWhatIsPending(t *testing.T) {
 	}
 	id := strconv.FormatInt(env.memberID, 10)
 	for _, change := range []struct{ name, mutation string }{
-		{"password by an admin", `mutation { updateUser(id: "` + id + `", input: {password: "a new long password"}) { id } }`},
+		{"password by an admin", `mutation { updateUser(id: "` + id + `", input: {password: "a new long password", currentPassword: "adminpass"}) { id } }`},
 		{"role", `mutation { updateUser(id: "` + id + `", input: {role: ADMINISTRATOR}) { id } }`},
 		{"disabled", `mutation { updateUser(id: "` + id + `", input: {disabled: true}) { id } }`},
 		{"own password", ""},
@@ -704,3 +704,197 @@ func TestLargeQueriesAreNotKept(t *testing.T) {
 		t.Error("a large query is kept")
 	}
 }
+
+// adminRoutes are all the ways to make an instance admin or to set someone's
+// password. own is the JSON of the acting admin's password, or empty.
+var adminRoutes = map[string]func(env *testEnv, own string) (query string){
+	"createUser": func(_ *testEnv, own string) string {
+		return `mutation { createUser(input: {username: "second", password: "a long password", instanceAdmin: true` + own + `}) { id } }`
+	},
+	"updateUser, admin": func(env *testEnv, own string) string {
+		return fmt.Sprintf(`mutation { updateUser(id: %d, input: {name: "Changed", instanceAdmin: true%s}) { id } }`, env.memberID, own)
+	},
+	"updateUser, password": func(env *testEnv, own string) string {
+		return fmt.Sprintf(`mutation { updateUser(id: %d, input: {name: "Changed", password: "a long password"%s}) { id } }`, env.memberID, own)
+	},
+	"updateUser, own password": func(env *testEnv, own string) string {
+		return fmt.Sprintf(`mutation { updateUser(id: %d, input: {name: "Changed", password: "a long password"%s}) { id } }`, env.adminID, own)
+	},
+	"setUserPassword": func(env *testEnv, own string) string {
+		return fmt.Sprintf(`mutation { setUserPassword(userId: %d, newPassword: "a long password"%s) { success } }`, env.memberID, own)
+	},
+	"setUserRole": func(env *testEnv, own string) string {
+		return fmt.Sprintf(`mutation { setUserRole(userId: %d, role: ADMINISTRATOR, instanceAdmin: true%s) { success } }`, env.memberID, own)
+	},
+}
+
+// accounts is everything in the users table, to see that nothing has changed.
+func (env *testEnv) accounts(t *testing.T) string {
+	t.Helper()
+	rows, err := env.database.Query("SELECT id, username, COALESCE(name, ''), COALESCE(password_hash, ''), role, instance_admin, disabled, token_version FROM users ORDER BY id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var all strings.Builder
+	for rows.Next() {
+		var id, admin, disabled, version int64
+		var username, name, hash, role string
+		if err := rows.Scan(&id, &username, &name, &hash, &role, &admin, &disabled, &version); err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintln(&all, id, username, name, hash, role, admin, disabled, version)
+	}
+	return all.String()
+}
+
+func TestAdminsConfirmWithTheirPassword(t *testing.T) {
+	for name, route := range adminRoutes {
+		t.Run(name, func(t *testing.T) {
+			env := newTestEnv(t, true)
+			auth.ResetLimits()
+			admin := env.token(t, env.adminID, "admin")
+			before := env.accounts(t)
+			refused := func(token, own, text string) {
+				t.Helper()
+				wantGQLError(t, env.gql(t, token, route(env, own), nil), text)
+				if after := env.accounts(t); after != before {
+					t.Fatalf("a refusal changed accounts:\n%s\nbefore:\n%s", after, before)
+				}
+			}
+			refused(admin, "", "Enter your own current password")
+			refused(admin, `, currentPassword: ""`, "Enter your own current password")
+			refused(admin, `, currentPassword: "memberpass"`, "current password is incorrect")
+			for range 19 {
+				refused(admin, `, currentPassword: "nope"`, "current password is incorrect")
+			}
+			refused(admin, `, currentPassword: "adminpass"`, "Too many")
+			// The limit is per session, so another one of the admin still works.
+			other := env.token(t, env.adminID, "admin")
+			withPassword := before
+			var hash string
+			if err := env.database.QueryRow("SELECT password_hash FROM users WHERE id = ?", env.adminID).Scan(&hash); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := env.database.Exec("UPDATE users SET password_hash = NULL WHERE id = ?", env.adminID); err != nil {
+				t.Fatal(err)
+			}
+			before = env.accounts(t)
+			refused(other, "", "Your account has no password")
+			refused(other, `, currentPassword: "adminpass"`, "Ask another admin")
+			if _, err := env.database.Exec("UPDATE users SET password_hash = ? WHERE id = ?", hash, env.adminID); err != nil {
+				t.Fatal(err)
+			}
+			mustGQL(t, env.gql(t, other, route(env, `, currentPassword: "adminpass"`), nil))
+			if env.accounts(t) == withPassword {
+				t.Fatal("the right password changed nothing")
+			}
+		})
+	}
+}
+
+func TestOrdinaryAccountChangesNeedNoPassword(t *testing.T) {
+	env := newTestEnv(t, true)
+	admin := env.token(t, env.adminID, "admin")
+	for _, q := range []string{
+		`mutation { createUser(input: {username: "plain", password: "a long password", instanceAdmin: false}) { id } }`,
+		`mutation { createUser(input: {username: "plain2", password: "a long password", role: ADMINISTRATOR}) { id } }`,
+		fmt.Sprintf(`mutation { a: updateUser(id: %d, input: {disabled: true}) { id } b: updateUser(id: %d, input: {disabled: false}) { id } }`, env.memberID, env.memberID),
+		// The form sends every field, so an admin stays one without a password.
+		fmt.Sprintf(`mutation { updateUser(id: %d, input: {name: "Admin", role: ADMINISTRATOR, instanceAdmin: true, password: ""}) { id } }`, env.adminID),
+		fmt.Sprintf(`mutation { setUserRole(userId: %d, role: ADMINISTRATOR, instanceAdmin: true) { success } }`, env.adminID),
+		fmt.Sprintf(`mutation { updateUser(id: %d, input: {instanceAdmin: true, currentPassword: "adminpass"}) { id } }`, env.memberID),
+		fmt.Sprintf(`mutation { updateUser(id: %d, input: {instanceAdmin: false}) { id } }`, env.memberID),
+		fmt.Sprintf(`mutation { setUserRole(userId: %d, role: MEMBER) { success } }`, env.memberID),
+	} {
+		mustGQL(t, env.gql(t, admin, q, nil))
+	}
+}
+
+func TestOneConfirmedAdminChangePerRequest(t *testing.T) {
+	env := newTestEnv(t, true)
+	admin := env.token(t, env.adminID, "admin")
+	before := env.accounts(t)
+	twice := fmt.Sprintf(`mutation($in: UpdateUserInput!, $own: String) {
+		a: updateUser(id: %d, input: $in) { id }
+		b: setUserPassword(userId: %d, newPassword: "a long password", currentPassword: $own) { success } }`, env.memberID, env.memberID)
+	wantGQLError(t, env.gql(t, admin, twice, map[string]any{
+		"in": map[string]any{"instanceAdmin": true, "currentPassword": "x"}, "own": "x"}), "only one operation that takes a password")
+	if env.accounts(t) != before {
+		t.Fatal("something ran")
+	}
+}
+
+func TestImportingAnAdminAsksForThePassword(t *testing.T) {
+	env := newTestEnv(t, true)
+	auth.ResetLimits()
+	post := func(token, own string, admin bool) (int, string) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]any{
+			"userData":          map[string]any{"username": "second", "password": "a long password", "instanceAdmin": admin},
+			"verificationToken": "CODE-FROM-LOG", "currentPassword": own,
+		})
+		req, _ := http.NewRequest(http.MethodPost, env.ts.URL+"/api/auth/create-user-with-config", strings.NewReader(string(body)))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+token)
+		// Not the limit per address of this route, but the one per session.
+		importsFrom++
+		req.Header.Set("X-Forwarded-For", fmt.Sprintf("198.51.100.%d", importsFrom))
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		text, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(text)
+	}
+	if err := db.SetPendingToken(context.Background(), env.database, "instance_admin", "second", "CODE-FROM-LOG"); err != nil {
+		t.Fatal(err)
+	}
+	before := env.accounts(t)
+	token := env.token(t, env.adminID, "admin")
+	refused := func(own string, status int, text string) {
+		t.Helper()
+		if got, body := post(token, own, true); got != status || !strings.Contains(body, text) {
+			t.Fatalf("%d %s, want %d %q", got, body, status, text)
+		}
+		if env.accounts(t) != before {
+			t.Fatal("a refusal changed accounts")
+		}
+	}
+	refused("", 400, "Enter your own current password")
+	for range 20 {
+		refused("nope", 403, "current password is incorrect")
+	}
+	refused("adminpass", 429, "Too many tries")
+
+	token = env.token(t, env.adminID, "admin")
+	var hash string
+	if err := env.database.QueryRow("SELECT password_hash FROM users WHERE id = ?", env.adminID).Scan(&hash); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.database.Exec("UPDATE users SET password_hash = NULL WHERE id = ?", env.adminID); err != nil {
+		t.Fatal(err)
+	}
+	before = env.accounts(t)
+	refused("adminpass", 403, "Your account has no password")
+	if _, err := env.database.Exec("UPDATE users SET password_hash = ? WHERE id = ?", hash, env.adminID); err != nil {
+		t.Fatal(err)
+	}
+	// The refusals did not use up the code.
+	if got, body := post(token, "adminpass", true); got != 200 {
+		t.Fatalf("the right password: %d %s", got, body)
+	}
+	u, err := db.GetUserByUsername(context.Background(), env.database, "second")
+	if err != nil || u == nil || u.InstanceAdmin != 1 {
+		t.Fatalf("imported admin = %+v, %v", u, err)
+	}
+	if _, err := env.database.Exec("DELETE FROM users WHERE username = 'second'"); err != nil {
+		t.Fatal(err)
+	}
+	if got, body := post(token, "", false); got != 200 {
+		t.Fatalf("an ordinary account: %d %s", got, body)
+	}
+}
+
+var importsFrom int

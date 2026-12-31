@@ -47,7 +47,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-function setup() {
+function setup(extra = {}) {
   const currentUser = { username: "owner", instanceAdmin: true };
   return renderHook(() =>
     useUserCreation({
@@ -62,6 +62,7 @@ function setup() {
       setImportedUsers: vi.fn(),
       setImportErrors: vi.fn(),
       setVerificationTokens: vi.fn(),
+      ...extra,
     })
   );
 }
@@ -144,5 +145,44 @@ describe("useUserCreation bootstrap login", () => {
 
     expect(loginPostMock).not.toHaveBeenCalled();
     expect(localStorage.getItem("authToken")).toBe("EXISTING");
+  });
+});
+
+describe("confirming an instance admin", () => {
+  beforeEach(() => {
+    createPostMock.mockReset();
+    localStorage.setItem("authToken", "session.a");
+  });
+
+  it("asks for the own password before anything is sent", async () => {
+    const setError = vi.fn();
+    const { result } = setup({ ownPassword: "", setError });
+    await act(() => result.current.createUserWithConfig());
+    expect(createPostMock).not.toHaveBeenCalled();
+    expect(setError).toHaveBeenLastCalledWith("Enter your own current password.");
+  });
+
+  it("sends it, and a refusal can be corrected", async () => {
+    const setError = vi.fn();
+    const setImportErrors = vi.fn();
+    createPostMock.mockRejectedValue({
+      response: { status: 403, data: { error: "The current password is incorrect." } },
+    });
+    const { result } = setup({ ownPassword: "mine", setError, setImportErrors });
+    let outcome;
+    await act(async () => {
+      outcome = await result.current.createUserWithConfig();
+    });
+    expect(createPostMock.mock.calls[0][1].currentPassword).toBe("mine");
+    expect(outcome.success).toBe(false);
+    expect(setError).toHaveBeenLastCalledWith("The current password is incorrect.");
+    expect(setImportErrors).not.toHaveBeenCalled();
+  });
+
+  it("does not send it for an ordinary account", async () => {
+    createPostMock.mockResolvedValue({ data: { success: true } });
+    const { result } = setup({ ownPassword: "mine", verificationStatus: {} });
+    await act(() => result.current.createUserWithConfig());
+    expect(createPostMock.mock.calls[0][1]).not.toHaveProperty("currentPassword");
   });
 });

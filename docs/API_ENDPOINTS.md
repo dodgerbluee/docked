@@ -275,17 +275,16 @@ Endpoints marked as **Public** do not require authentication.
 
 **Public** - Create user with full configuration (admin only)
 
+To create an instance admin, an instance admin sends the code from the server log as `verificationToken` and their own password as `currentPassword`. Without any account yet, the code alone is enough.
+
 **Request Body:**
 
 ```json
 {
-  "username": "newuser",
-  "password": "password123",
-  "role": "user",
-  "portainerInstances": [...],
-  "discordWebhooks": [...],
-  "trackedApps": [...],
-  "batchConfig": {...}
+  "userData": { "username": "newuser", "password": "a long password", "instanceAdmin": true },
+  "verificationToken": "CODE-FROM-LOG",
+  "currentPassword": "your own password",
+  "configData": { "discordWebhooks": [...], "trackedApps": [...] }
 }
 ```
 

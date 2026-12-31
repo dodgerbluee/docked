@@ -100,7 +100,23 @@ func hashNewPassword(password string) (string, error) {
 	return auth.HashPassword(password)
 }
 
-func (r *Resolver) createAccount(ctx context.Context, in model.CreateUserInput) (*model.User, error) {
+// confirmAdmin checks the acting admin's own password. Call it before anything is
+// changed or hashed.
+func (r *Resolver) confirmAdmin(ctx context.Context, adminID int64, password *string) error {
+	admin, err := db.GetUserByID(ctx, r.DB, adminID)
+	if err != nil {
+		return err
+	}
+	if admin == nil {
+		return errors.New("user not found")
+	}
+	if password == nil {
+		return auth.ConfirmAdmin(ctx, admin, "")
+	}
+	return auth.ConfirmAdmin(ctx, admin, *password)
+}
+
+func (r *Resolver) createAccount(ctx context.Context, adminID int64, in model.CreateUserInput) (*model.User, error) {
 	if err := r.checkAccountFields(ctx, 0, &in.Username, in.Name, in.Email); err != nil {
 		return nil, err
 	}
@@ -111,6 +127,9 @@ func (r *Resolver) createAccount(ctx context.Context, in model.CreateUserInput) 
 	admin := 0
 	if in.InstanceAdmin != nil && *in.InstanceAdmin {
 		role, admin = "Administrator", 1
+		if err := r.confirmAdmin(ctx, adminID, in.CurrentPassword); err != nil {
+			return nil, err
+		}
 	}
 	hash, err := hashNewPassword(in.Password)
 	if err != nil {
@@ -143,7 +162,7 @@ func (r *Resolver) loadUser(ctx context.Context, id int64) (*model.User, error) 
 	return userRowToModel(u), nil
 }
 
-func (r *Resolver) editAccount(ctx context.Context, id int64, in model.UpdateUserInput) (*model.User, error) {
+func (r *Resolver) editAccount(ctx context.Context, adminID, id int64, in model.UpdateUserInput) (*model.User, error) {
 	old, err := db.GetUserByID(ctx, r.DB, id)
 	if err != nil {
 		return nil, err
@@ -171,7 +190,16 @@ func (r *Resolver) editAccount(ctx context.Context, id int64, in model.UpdateUse
 		role := "Administrator"
 		c.Role = &role
 	}
-	if in.Password != nil && *in.Password != "" {
+	if c.InstanceAdmin != nil && *c.InstanceAdmin == (old.InstanceAdmin == 1) {
+		c.InstanceAdmin = nil // unchanged, so nothing to confirm or to write
+	}
+	newPassword := in.Password != nil && *in.Password != ""
+	if newPassword || (c.InstanceAdmin != nil && *c.InstanceAdmin) {
+		if err := r.confirmAdmin(ctx, adminID, in.CurrentPassword); err != nil {
+			return nil, err
+		}
+	}
+	if newPassword {
 		hash, err := hashNewPassword(*in.Password)
 		if err != nil {
 			return nil, err

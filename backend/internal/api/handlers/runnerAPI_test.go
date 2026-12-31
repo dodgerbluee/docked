@@ -185,7 +185,7 @@ func TestRegisterRunner(t *testing.T) {
 	}
 
 	status, body := postJSON(t, h, "/api/runners/register", map[string]any{
-		"token": token, "name": " toybox ", "url": "http://10.0.0.5:7777/", "apiKey": "key-1",
+		"token": token, "name": " attic ", "url": "http://10.0.0.5:7777/", "apiKey": "key-1",
 	}, "")
 	if status != http.StatusCreated {
 		t.Fatalf("register: got %d %v", status, body)
@@ -202,7 +202,7 @@ func TestRegisterRunner(t *testing.T) {
 	if err != nil || rn == nil {
 		t.Fatalf("runner row missing: %v", err)
 	}
-	if rn.Name != "toybox" {
+	if rn.Name != "attic" {
 		t.Fatalf("name not trimmed: %q", rn.Name)
 	}
 	if rn.URL != "http://10.0.0.5:7777" {

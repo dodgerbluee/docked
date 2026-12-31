@@ -308,31 +308,53 @@ func Logout(database *sql.DB, secret string) http.HandlerFunc {
 // to an instance-admin user. Node verified signatures only, but the Go
 // stack enforces revocation + token versioning everywhere else; the import
 // endpoint creates users, so a stolen-but-revoked (or password-evicted)
-// admin token must not keep authorizing it.
-func resolveInstanceAdminCaller(ctx context.Context, database *sql.DB, secret string, r *http.Request) *db.UserRow {
+// admin token must not keep authorizing it. The context it returns carries the
+// token, so password checks count per session.
+func resolveInstanceAdminCaller(ctx context.Context, database *sql.DB, secret string, r *http.Request) (*db.UserRow, context.Context) {
 	header := r.Header.Get("Authorization")
 	var token string
 	if strings.HasPrefix(header, "Bearer ") {
 		token = header[len("Bearer "):]
 	}
 	if token == "" {
-		return nil
+		return nil, ctx
 	}
 	userID, tokenVersion, _, err := auth.ValidateTokenWithVersion(token, secret)
 	if err != nil {
-		return nil
+		return nil, ctx
 	}
 	if revoked, err := db.IsTokenRevoked(ctx, database, token); err != nil || revoked {
-		return nil
+		return nil, ctx
 	}
 	user, err := db.GetUserByID(ctx, database, userID)
 	if err != nil || user == nil {
-		return nil
+		return nil, ctx
 	}
 	if user.InstanceAdmin != 1 || tokenVersion != user.TokenVersion {
-		return nil
+		return nil, ctx
 	}
-	return user
+	return user, auth.ContextWithRawToken(ctx, token)
+}
+
+// confirmedAdmin checks the acting admin's own password and answers when it is
+// refused. Never with 401, which would tell the web app that the session ended.
+func confirmedAdmin(w http.ResponseWriter, ctx context.Context, admin *db.UserRow, password string) bool {
+	err := auth.ConfirmAdmin(ctx, admin, password)
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, auth.ErrPasswordNeeded):
+		runnerFail(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, auth.ErrNoOwnPassword):
+		runnerFail(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, auth.ErrTooManyAttempts):
+		runnerFail(w, http.StatusTooManyRequests, "Too many tries. Try again in a few minutes.")
+	case errors.Is(err, auth.ErrBusy):
+		runnerFail(w, http.StatusTooManyRequests, err.Error())
+	default:
+		runnerFail(w, http.StatusForbidden, "The current password is incorrect.")
+	}
+	return false
 }
 
 const errImportNeedsAdmin = "Creating users requires an authenticated instance admin"
@@ -347,7 +369,8 @@ func CreateUserWithConfig(database *sql.DB, secret string) http.HandlerFunc {
 		// without any instance admin among them are the exception: an instance
 		// admin can still be added with the code from the server log.
 		needsCode := false
-		if resolveInstanceAdminCaller(r.Context(), database, secret, r) == nil {
+		caller, callerCtx := resolveInstanceAdminCaller(r.Context(), database, secret, r)
+		if caller == nil {
 			users, err := db.GetUserCount(r.Context(), database)
 			if err != nil {
 				internalFail(w)
@@ -453,6 +476,11 @@ func CreateUserWithConfig(database *sql.DB, secret string) http.HandlerFunc {
 			}
 			if !matched {
 				runnerFail(w, http.StatusForbidden, "A valid verification token is required to create an instance admin")
+				return
+			}
+			// Admins can read the code in the server log, so a stolen session
+			// could too. Without a caller this is the first-time setup.
+			if caller != nil && !confirmedAdmin(w, callerCtx, caller, asString(body["currentPassword"])) {
 				return
 			}
 		}

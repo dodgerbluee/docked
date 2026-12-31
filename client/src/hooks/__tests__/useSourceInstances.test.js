@@ -15,7 +15,7 @@ const container = (over = {}) => ({
   name: "svc",
   source: "runner",
   runnerId: 3,
-  runnerName: "toybox",
+  runnerName: "attic",
   hasUpdate: false,
   ...over,
 });
@@ -25,13 +25,13 @@ describe("useSourceInstances", () => {
     const { result } = renderHook(() =>
       useSourceInstances({
         containers: [],
-        runners: [{ id: "3", name: "toybox", dockerEnabled: true }],
+        runners: [{ id: "3", name: "attic", dockerEnabled: true }],
       })
     );
 
     expect(result.current.sourceInstances).toEqual([
       {
-        name: "toybox",
+        name: "attic",
         url: "runner:3",
         isRunner: true,
         runnerId: 3,
@@ -71,7 +71,7 @@ describe("useSourceInstances", () => {
     const { result } = renderHook(() =>
       useSourceInstances({
         containers: [container({ id: "a", hasUpdate: true }), container({ id: "b" })],
-        runners: [{ id: 3, name: "toybox" }],
+        runners: [{ id: 3, name: "attic" }],
       })
     );
 

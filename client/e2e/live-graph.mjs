@@ -1,12 +1,12 @@
 // Live production GraphQL verification harness.
-// Opens https://docked.dbluee.net, waits for the user to log in, then runs a
+// Opens E2E_BASE (default http://localhost:3001), waits for the user to log in, then runs a
 // full battery of GraphQL queries/mutations exercising every resolver and enum
 // field added in the recent work, with automated enum-contract validation.
 //
 // Run: node e2e/live-graph.mjs
 import { chromium } from "@playwright/test";
 
-const BASE = "https://docked.dbluee.net";
+const BASE = process.env.E2E_BASE || "http://localhost:3001";
 const LOGIN_TIMEOUT_MS = 300000; // 5 min for the user to log in
 
 // ---- Enum contracts (post-fix) ---------------------------------------------
