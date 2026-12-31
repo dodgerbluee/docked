@@ -25,7 +25,7 @@ FROM alpine:3.25
 # su-exec lets the entrypoint drop root after it has fixed file ownership. The
 # folders are open to every user, so a new volume also works with `user:` and
 # with `cap_drop: ALL`, where root may not write to the folder of someone else.
-RUN apk add --no-cache tzdata ca-certificates su-exec \
+RUN apk upgrade --no-cache && apk add --no-cache tzdata ca-certificates su-exec \
   && adduser -D -H -u 10001 docked \
   && mkdir -p /data /app/logs \
   && chmod 1777 /data /app/logs
