@@ -87,17 +87,33 @@ func GetAllUsers(ctx context.Context, database *sql.DB) ([]UserRow, error) {
 	return users, rows.Err()
 }
 
-// UserExists checks if a username is taken.
-func UserExists(ctx context.Context, database *sql.DB, username string) (bool, error) {
-	var count int
-	err := database.QueryRowContext(ctx, "SELECT 1 FROM users WHERE username = ?", username).Scan(&count)
-	if err == sql.ErrNoRows {
-		return false, nil
-	}
+// SimilarUsername returns the name of another account that is the same apart from
+// upper and lower case, or "". exceptID is the account being renamed, 0 for a new
+// one. Only new names are held to it: accounts that already differ in case alone
+// stay as they are.
+func SimilarUsername(ctx context.Context, database *sql.DB, username string, exceptID int64) (string, error) {
+	rows, err := database.QueryContext(ctx, "SELECT username FROM users WHERE id != ? ORDER BY username != ?", exceptID, username)
 	if err != nil {
-		return false, fmt.Errorf("user exists: %w", err)
+		return "", fmt.Errorf("check username: %w", err)
 	}
-	return true, nil
+	defer rows.Close()
+	for rows.Next() {
+		var other string
+		if err := rows.Scan(&other); err != nil {
+			return "", fmt.Errorf("check username: %w", err)
+		}
+		if strings.EqualFold(other, username) {
+			return other, nil
+		}
+	}
+	return "", rows.Err()
+}
+
+// UsernameTaken reports whether another account has this name in any mix of
+// upper and lower case.
+func UsernameTaken(ctx context.Context, database *sql.DB, username string, exceptID int64) (bool, error) {
+	other, err := SimilarUsername(ctx, database, username, exceptID)
+	return other != "", err
 }
 
 // CreateUser inserts a new user and returns the new ID.
@@ -475,7 +491,7 @@ func DeleteUser(ctx context.Context, database *sql.DB, userID int64) (int, error
 		"batch_runs", "discord_notifications_sent", "docker_hub_credentials",
 		"intents", "intent_executions", "registry_image_versions",
 		"repository_access_tokens", "runner_enrollment_tokens", "runners",
-		"tracked_app_upgrade_history", "upgrade_history",
+		"tracked_app_upgrade_history", "upgrade_history", "known_addresses",
 	}
 	tx, err := database.BeginTx(ctx, nil)
 	if err != nil {

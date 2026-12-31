@@ -850,7 +850,7 @@ func TestOAuthConnectWhileSignedIn(t *testing.T) {
 	if loc := connect(alice, "alice"); loc.Path != "/settings/account" || loc.Query().Get("sso") != "connected" {
 		t.Fatalf("connect ended at %v", loc)
 	}
-	user, err := db.GetUserByOAuthID(t.Context(), database, "myidp", "oidc-sub-1")
+	user, err := db.GetUserByOAuthID(t.Context(), database, "myidp", idp.srv.URL, "oidc-sub-1")
 	if err != nil || user == nil || user.ID != alice {
 		t.Fatalf("linked user = %+v, %v", user, err)
 	}

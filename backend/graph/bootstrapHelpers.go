@@ -22,24 +22,34 @@ import (
 // counted request, and authenticated callers are exempt from the public
 // budget. Every resolver execution consumes budget regardless of auth or
 // aliasing, so neither trick works.
-var publicOpLimiter = middleware.NewRateLimiter(20, 15*time.Minute, 10000)
+var publicOpLimiter = middleware.NewRateLimiter(20, 15*time.Minute)
 
 const tooManyRequestsMsg = "Too many requests; please try again later"
 
 func allowPublicOp(ctx context.Context, op string) bool {
-	ip := middleware.ClientIP(ctx)
-	if ip == "" {
-		ip = "unknown"
+	return publicOpLimiter.AllowFrom(ctx, op)
+}
+
+// requireAdminAfterSetup lets anyone in while there are no accounts, and only
+// an instance admin after that.
+func (r *Resolver) requireAdminAfterSetup(ctx context.Context) error {
+	count, err := db.GetUserCount(ctx, r.DB)
+	if err != nil {
+		return err
 	}
-	return publicOpLimiter.Allow(op + "|" + ip)
+	if count == 0 {
+		return nil
+	}
+	_, err = requireAdmin(ctx, r.DB)
+	return err
 }
 
 // Bootstrap secrets (first-user registration codes and instance-admin import
-// tokens) use the same alphabets and XXXX-XXXX-XXXX format as Node's nanoid
-// generators. Confusing characters (0 O I 1 l) are excluded.
+// tokens) are written as XXXX-XXXX-XXXX. Confusing characters (0 O I 1 l) are
+// left out, and so is &, which the JSON log shows as \u0026.
 const (
-	registrationCodeAlphabet   = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%&*+=?"
-	instanceAdminTokenAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%&*+-=?"
+	registrationCodeAlphabet   = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%*+=?"
+	instanceAdminTokenAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%*+-=?"
 
 	bootstrapSecretLen = 12
 )

@@ -32,12 +32,14 @@ type Config struct {
 	// Debug enables verbose debug logging (set DEBUG=true).
 	Debug bool
 
-	// TrustedProxies are the socket-peer networks whose X-Forwarded-For /
-	// X-Real-IP headers we believe (TRUSTED_PROXIES, comma-separated CIDRs
-	// or plain IPs). Requests from anywhere else keep their true peer
-	// address for rate-limit identity, so a directly-exposed instance
-	// cannot be spoofed with forged forwarding headers.
+	// TrustedProxies are the proxies whose X-Forwarded-For / X-Real-IP headers
+	// are believed: TRUSTED_PROXIES, comma-separated addresses or CIDRs.
 	TrustedProxies []*net.IPNet
+
+	// LikelyProxies are the private networks. They are used while
+	// TRUSTED_PROXIES is empty, and only to tell clients apart; see
+	// middleware.RealIPFrom.
+	LikelyProxies []*net.IPNet
 
 	// OAuth holds the env-var SSO provider fallback (parity with Node's
 	// config.oauth). DB-configured providers take precedence; these values
@@ -84,15 +86,17 @@ type EdgeConfig struct {
 
 // OAuthConfig mirrors Node's config.oauth env block.
 type OAuthConfig struct {
-	Enabled         bool
-	Provider        string // also the provider type: "authentik" or "generic_oidc"
-	ClientID        string
-	ClientSecret    string
-	IssuerURL       string
-	Scopes          []string
-	AutoRegister    bool
-	DefaultRole     string
-	AllowLocalLogin bool
+	Enabled      bool
+	Provider     string // also the provider type: "authentik" or "generic_oidc"
+	ClientID     string
+	ClientSecret string
+	IssuerURL    string
+	// PreviousIssuerURL is set by an admin whose provider moved to IssuerURL.
+	PreviousIssuerURL string
+	Scopes            []string
+	AutoRegister      bool
+	DefaultRole       string
+	AllowLocalLogin   bool
 }
 
 // Load reads configuration from environment variables, falling back to
@@ -101,22 +105,29 @@ type OAuthConfig struct {
 // both processes see identical secrets and paths in .env-based deployments.
 func Load() *Config {
 	loadDotenv()
+	trusted := trustedProxies()
+	var likely []*net.IPNet
+	if len(trusted) == 0 {
+		likely = PrivateNetworks()
+	}
 	return &Config{
 		Addr:           addr(),
 		DBPath:         dbPath(),
 		JWTSecret:      jwtSecret(),
 		DockedURL:      env("DOCKED_URL", ""),
 		Debug:          os.Getenv("DEBUG") == "true",
-		TrustedProxies: trustedProxies(),
+		TrustedProxies: trusted,
+		LikelyProxies:  likely,
 		OAuth: OAuthConfig{
-			Enabled:      os.Getenv("OAUTH_PROVIDER") != "",
-			Provider:     os.Getenv("OAUTH_PROVIDER"),
-			ClientID:     os.Getenv("OAUTH_CLIENT_ID"),
-			ClientSecret: os.Getenv("OAUTH_CLIENT_SECRET"),
-			IssuerURL:    os.Getenv("OAUTH_ISSUER_URL"),
-			Scopes:       splitScopes(os.Getenv("OAUTH_SCOPES")),
-			AutoRegister: os.Getenv("OAUTH_AUTO_REGISTER") != "false",
-			DefaultRole:  envOr(os.Getenv("OAUTH_DEFAULT_ROLE"), "Administrator"),
+			Enabled:           os.Getenv("OAUTH_PROVIDER") != "",
+			Provider:          os.Getenv("OAUTH_PROVIDER"),
+			ClientID:          os.Getenv("OAUTH_CLIENT_ID"),
+			ClientSecret:      os.Getenv("OAUTH_CLIENT_SECRET"),
+			IssuerURL:         os.Getenv("OAUTH_ISSUER_URL"),
+			PreviousIssuerURL: os.Getenv("OAUTH_PREVIOUS_ISSUER_URL"),
+			Scopes:            splitScopes(os.Getenv("OAUTH_SCOPES")),
+			AutoRegister:      os.Getenv("OAUTH_AUTO_REGISTER") != "false",
+			DefaultRole:       envOr(os.Getenv("OAUTH_DEFAULT_ROLE"), "Administrator"),
 			// Node treats any value except the literal "false" as enabled.
 			AllowLocalLogin: os.Getenv("OAUTH_ALLOW_LOCAL_LOGIN") != "false",
 		},
@@ -249,9 +260,6 @@ func jwtSecret() string {
 }
 
 // trustedProxies parses TRUSTED_PROXIES (comma-separated CIDRs or plain IPs).
-// Default when unset: loopback + RFC1918 + link-local + ULA, which covers the
-// usual sidecar/LAN reverse-proxy topology while internet-routable peers
-// (the spoofable, directly-exposed case) never get their XFF honored.
 func trustedProxies() []*net.IPNet {
 	var out []*net.IPNet
 	if raw := os.Getenv("TRUSTED_PROXIES"); raw != "" {
@@ -272,16 +280,12 @@ func trustedProxies() []*net.IPNet {
 			log.Printf("WARNING: ignoring invalid TRUSTED_PROXIES entry %q", s)
 		}
 	}
-	if len(out) == 0 {
-		out = DefaultTrustedProxies()
-	}
 	return out
 }
 
-// DefaultTrustedProxies: loopback + RFC1918 + link-local + ULA — the usual
-// sidecar/LAN reverse-proxy topology. Internet-routable peers (the
-// spoofable, directly-exposed case) are never included.
-func DefaultTrustedProxies() []*net.IPNet {
+// PrivateNetworks are the ones a reverse proxy on the same machine or network
+// usually connects from.
+func PrivateNetworks() []*net.IPNet {
 	var out []*net.IPNet
 	for _, c := range []string{
 		"127.0.0.0/8", "::1/128",

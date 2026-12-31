@@ -785,6 +785,7 @@ type UpdateSSOProviderInput struct {
 	ClientID     *string `json:"clientId,omitempty"`
 	ClientSecret *string `json:"clientSecret,omitempty"`
 	IssuerURL    *string `json:"issuerUrl,omitempty"`
+	SameProvider *bool   `json:"sameProvider,omitempty"`
 	Scopes       *string `json:"scopes,omitempty"`
 	AutoRegister *bool   `json:"autoRegister,omitempty"`
 	DefaultRole  *string `json:"defaultRole,omitempty"`

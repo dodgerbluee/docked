@@ -22,8 +22,11 @@ func Open(path string) (*sql.DB, error) {
 	// turn every insert into those tables into an error. Cascade deletes are
 	// therefore done explicitly (DeleteUser / DeleteRunner). ensureSchema
 	// repairs the orphans the unenforced era accumulated.
+	//
+	// secure_delete overwrites what is deleted or replaced, so an old value of a
+	// credential does not stay in the file.
 	dsn := fmt.Sprintf(
-		"file:%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=cache_size(-8000)",
+		"file:%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=cache_size(-8000)&_pragma=secure_delete(ON)",
 		path,
 	)
 

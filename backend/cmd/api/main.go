@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -19,6 +20,7 @@ import (
 	"github.com/dockedapp/backend/internal/db"
 	"github.com/dockedapp/backend/internal/events"
 	"github.com/dockedapp/backend/internal/imagesync"
+	"github.com/dockedapp/backend/internal/oauth"
 	"github.com/dockedapp/backend/internal/runner"
 	"github.com/dockedapp/backend/internal/scheduler"
 )
@@ -61,6 +63,10 @@ func main() {
 	if err := prepareDatabase(context.Background(), database, cfg.DBPath); err != nil {
 		slog.Error("failed to prepare the database", "path", cfg.DBPath, "error", err)
 		os.Exit(1)
+	}
+
+	if err := oauth.PrepareLinks(context.Background(), database, cfg.OAuth); err != nil {
+		slog.Error("could not check the accounts connected to single sign-on", "error", err)
 	}
 
 	// Event hub shared by subscription resolvers, the Node bridge, and the
@@ -140,9 +146,16 @@ func main() {
 		IdleTimeout:  60 * time.Second,
 	}
 
+	listener, err := net.Listen("tcp", cfg.Addr)
+	if err != nil {
+		slog.Error("server error", "error", err)
+		os.Exit(1)
+	}
+	slog.Info("server listening", "addr", cfg.Addr)
+	// The upgrade worked, so older copies of the database can go.
+	db.PruneBackups(cfg.DBPath)
 	go func() {
-		slog.Info("server listening", "addr", cfg.Addr)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("server error", "error", err)
 			os.Exit(1)
 		}

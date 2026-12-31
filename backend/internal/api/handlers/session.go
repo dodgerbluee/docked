@@ -13,7 +13,7 @@ import (
 // names the cookie. auth.StrictMiddleware has already checked the token.
 func StartSession() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		marker, expires, ok := auth.StartCookieSession(w, auth.RawTokenFromContext(r.Context()), requestProtocol(r) == "https")
+		marker, expires, ok := auth.StartCookieSession(w, r, auth.RawTokenFromContext(r.Context()))
 		if !ok {
 			runnerFail(w, http.StatusBadRequest, "This session is too old. Sign in again.")
 			return
@@ -32,7 +32,7 @@ func EndSession(database *sql.DB, jwtSecret string) http.HandlerFunc {
 		if err == nil {
 			err = db.RevokeToken(r.Context(), database, raw, userID, exp)
 		}
-		auth.EndCookieSession(w, raw, requestProtocol(r) == "https")
+		auth.EndCookieSession(w, raw, auth.SecureRequest(r))
 		if err != nil {
 			runnerFail(w, http.StatusInternalServerError, "The session could not be ended on the server")
 			return

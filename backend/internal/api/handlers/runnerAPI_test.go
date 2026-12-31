@@ -88,8 +88,8 @@ func newRunnerTestDB(t *testing.T) *sql.DB {
 }
 
 func newRunnerTestRouter(database *sql.DB) http.Handler {
-	agentLimiter := middleware.NewRateLimiter(1000, time.Hour, 100)
-	writeLimiter := middleware.NewRateLimiter(1000, time.Hour, 100)
+	agentLimiter := middleware.NewRateLimiter(1000, time.Hour)
+	writeLimiter := middleware.NewRateLimiter(1000, time.Hour)
 
 	r := chi.NewRouter()
 	r.Route("/api", func(r chi.Router) {

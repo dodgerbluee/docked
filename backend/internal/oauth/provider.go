@@ -345,6 +345,19 @@ func (p *Provider) GetUserInfo(ctx context.Context, accessToken string) map[stri
 // difference between the two provider classes is the fallback username
 // prefix and the missing-sub error wording.
 func (p *Provider) NormalizeUserInfo(userInfo map[string]any, idTokenClaims jwt.MapClaims) (*NormalizedUser, error) {
+	// The answer of the userinfo address is not signed, so it has to be about
+	// the person the ID token names. Without a subject it cannot be tied to
+	// anyone and is left out.
+	if subject := claimString(idTokenClaims["sub"]); subject != "" && len(userInfo) > 0 {
+		switch claimString(userInfo["sub"]) {
+		case subject:
+		case "":
+			slog.Warn("the provider's userinfo answer has no subject, so it is not used", "provider", p.Name)
+			userInfo = nil
+		default:
+			return nil, errors.New("ID token validation failed: the userinfo answer is about someone else")
+		}
+	}
 	merged := map[string]any{}
 	for k, v := range idTokenClaims {
 		merged[k] = v
