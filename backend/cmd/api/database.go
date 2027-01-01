@@ -11,6 +11,31 @@ import (
 	"github.com/dockedapp/backend/internal/secret"
 )
 
+// openDatabase brings the database up to date and opens it for the server, with
+// foreign keys enforced. The migrations need them off, so it is opened twice.
+func openDatabase(ctx context.Context, path string) (*sql.DB, error) {
+	database, err := db.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	sound := false
+	if err = prepareDatabase(ctx, database, path); err == nil {
+		sound, err = db.ForeignKeysSound(ctx, database)
+	}
+	if err != nil {
+		_ = database.Close()
+		return nil, err
+	}
+	if !sound {
+		slog.Warn("the database has rows or tables that point at something missing, so it runs without checking such references, as earlier releases did")
+		return database, nil
+	}
+	if err := database.Close(); err != nil {
+		return nil, err
+	}
+	return db.OpenEnforced(path)
+}
+
 // prepareDatabase backs up an existing database that is about to change, runs
 // the pending migrations and encrypts credentials that are still plain text.
 func prepareDatabase(ctx context.Context, database *sql.DB, path string) error {

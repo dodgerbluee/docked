@@ -248,3 +248,32 @@ func TestAWrongKeyIsReported(t *testing.T) {
 		t.Fatalf("log = %s", logged.String())
 	}
 }
+
+func TestTheServerEnforcesForeignKeys(t *testing.T) {
+	t.Cleanup(secret.Reset)
+	t.Setenv(secret.KeyEnv, "")
+	path := filepath.Join(t.TempDir(), "users.db")
+	insert := `INSERT INTO runners (user_id, name, url, api_key) VALUES (404, 'shed', 'http://runner.example.com', 'k')`
+	database, err := openDatabase(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.Exec(insert); err == nil {
+		t.Fatal("a runner of nobody was accepted")
+	}
+	database.Close()
+
+	// A database that cannot be checked still opens, as before.
+	plain := openAt(t, path)
+	if _, err := plain.Exec(`CREATE TABLE extra (id INTEGER PRIMARY KEY, other INTEGER REFERENCES nowhere(id))`); err != nil {
+		t.Fatal(err)
+	}
+	plain.Close()
+	if database, err = openDatabase(t.Context(), path); err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	if _, err := database.Exec(insert); err != nil {
+		t.Fatalf("references are checked although one leads nowhere: %v", err)
+	}
+}

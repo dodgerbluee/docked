@@ -178,9 +178,8 @@ func joinStrings(parts []string, sep string) string {
 // DeleteRunner removes a runner.
 // DeleteRunner removes a runner and everything hanging off it. The schema
 // declares ON DELETE CASCADE / SET NULL for runner_events, containers and
-// upgrade_history, but foreign-key enforcement is OFF (Node parity — see
-// db.Open), so the cascades never fire on their own and must be issued
-// explicitly, in one transaction. Enrollment tokens are user-scoped, so
+// upgrade_history, which only fire where foreign keys are enforced (see
+// OpenEnforced), so they are also issued explicitly, in one transaction. Enrollment tokens are user-scoped, so
 // DeleteUser already covers them.
 func DeleteRunner(ctx context.Context, database *sql.DB, id, userID int64) error {
 	tx, err := database.BeginTx(ctx, nil)
