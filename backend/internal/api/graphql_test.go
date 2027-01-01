@@ -12,9 +12,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/textproto"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -2040,6 +2044,52 @@ func TestUploadAvatarRequiresMultipartTransport(t *testing.T) {
 		map[string]any{"f": map[string]any{"filename": "x.png"}})
 	if !r.hasErrorContaining("multipart") {
 		t.Fatalf("JSON upload attempt must explain the multipart requirement, got: %+v", r)
+	}
+}
+
+func TestUploadAvatarChecksThePicture(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("DATA_DIR", dir)
+	env := newTestEnv(t, true)
+	token := env.token(t, env.memberID, "member")
+	upload := func(data []byte) string {
+		t.Helper()
+		var body bytes.Buffer
+		form := multipart.NewWriter(&body)
+		_ = form.WriteField("operations", `{"query":"mutation($f: Upload!) { uploadAvatar(file: $f) { success } }","variables":{"f":null}}`)
+		_ = form.WriteField("map", `{"0":["variables.f"]}`)
+		part, err := form.CreatePart(textproto.MIMEHeader{
+			"Content-Disposition": {`form-data; name="0"; filename="a.png"`}, "Content-Type": {"image/png"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = part.Write(data)
+		form.Close()
+		req, _ := http.NewRequest(http.MethodPost, env.ts.URL+"/graphql", &body)
+		req.Header.Set("Content-Type", form.FormDataContentType())
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		answer, _ := io.ReadAll(resp.Body)
+		return string(answer)
+	}
+	picture := func(width, height int) []byte {
+		var b bytes.Buffer
+		if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, width, height))); err != nil {
+			t.Fatal(err)
+		}
+		return b.Bytes()
+	}
+	if got := upload(picture(128, 128)); !strings.Contains(got, `"success":true`) {
+		t.Fatalf("a normal picture = %s", got)
+	}
+	for name, data := range map[string][]byte{"too wide": picture(513, 1), "too high": picture(1, 20000), "no picture": []byte("<svg/>")} {
+		if got := upload(data); !strings.Contains(got, "the picture must be") {
+			t.Errorf("%s = %s", name, got)
+		}
 	}
 }
 
