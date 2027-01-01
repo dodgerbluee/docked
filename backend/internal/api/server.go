@@ -645,9 +645,12 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 		r.With(apimiddleware.RateLimit(oauthLimiter, apimiddleware.RESTTooManyRequests)).
 			Get("/auth/oauth/login", handlers.OAuthLogin(oauthRegistry, cfg.OAuth, database))
 		r.With(apimiddleware.RateLimit(oauthLimiter, apimiddleware.RESTTooManyRequests)).
-			Get("/auth/oauth/callback", handlers.OAuthCallback(oauthRegistry, cfg.OAuth, database, cfg.JWTSecret))
+			Get("/auth/oauth/callback", handlers.OAuthCallback(oauthRegistry, cfg.OAuth, database))
 		r.With(apimiddleware.RateLimit(oauthLimiter, apimiddleware.RESTTooManyRequests)).
-			Post("/auth/oauth/link", handlers.OAuthLink(database, cfg.JWTSecret))
+			Post("/auth/oauth/link", handlers.OAuthLink(oauthRegistry, database))
+		// Both only look up the browser's own random token.
+		r.Get("/auth/oauth/link", handlers.OAuthPendingLink(oauthRegistry, database))
+		r.Delete("/auth/oauth/link", handlers.OAuthCancelLink(database))
 
 		// Browser-facing enrollment endpoints behind the strict auth twin of
 		// Node's authenticate (signature + user exists + not revoked), plus

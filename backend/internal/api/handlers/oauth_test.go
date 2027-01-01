@@ -170,8 +170,10 @@ func newOAuthRouter(database *sql.DB, cfg config.OAuthConfig) http.Handler {
 	r := chi.NewRouter()
 	r.Get("/auth/oauth/providers", GetOAuthProviders(registry, database))
 	r.Get("/auth/oauth/login", OAuthLogin(registry, cfg, database))
-	r.Get("/auth/oauth/callback", OAuthCallback(registry, cfg, database, authTestSecret))
-	r.Post("/auth/oauth/link", OAuthLink(database, authTestSecret))
+	r.Get("/auth/oauth/callback", OAuthCallback(registry, cfg, database))
+	r.Get("/auth/oauth/link", OAuthPendingLink(registry, database))
+	r.Post("/auth/oauth/link", OAuthLink(registry, database))
+	r.Delete("/auth/oauth/link", OAuthCancelLink(database))
 	r.With(auth.StrictMiddleware(authTestSecret, database)).Post("/auth/oauth/connect", OAuthConnect(registry, database))
 	return r
 }
@@ -479,7 +481,7 @@ func TestOAuthCallbackAutoRegisterDisabled(t *testing.T) {
 
 	resp := doOAuthGet(t, h, "/auth/oauth/callback?code=thecode&state="+state, map[string]string{"Cookie": cookie})
 	loc, _ := url.Parse(resp.Header.Get("Location"))
-	if got := loc.Query().Get("error"); got != "Authentication failed. Please try again or contact your administrator." {
+	if got := loc.Query().Get("error"); got != "You have no account here yet. Ask an admin to create one." {
 		t.Fatalf("error = %q", got)
 	}
 	var count int
@@ -491,109 +493,238 @@ func TestOAuthCallbackAutoRegisterDisabled(t *testing.T) {
 	}
 }
 
-func TestOAuthCallbackLinkRequiredThenLink(t *testing.T) {
-	database := newOAuthTestDB(t)
-	idp := newFakeIdP(t)
+// linkSetup has an account "localuser" whose email the identity at the provider
+// shares. browser signs in there and returns the cookie of the pending connection.
+func linkSetup(t *testing.T) (h http.Handler, database *sql.DB, idp *fakeIdP, browser func() string) {
+	t.Helper()
+	database = newOAuthTestDB(t)
+	idp = newFakeIdP(t)
 	insertOAuthProvider(t, database, "myidp", idp.srv.URL, 1)
-	h := newOAuthRouter(database, config.OAuthConfig{})
-
-	hash, err := auth.HashPassword("Str0ngPass!")
-	if err != nil {
-		t.Fatalf("hash: %v", err)
+	h = newOAuthRouter(database, config.OAuthConfig{})
+	auth.SetSecret(authTestSecret)
+	auth.ResetLimits()
+	t.Cleanup(auth.ResetLimits)
+	seedUser(t, database, "localuser", "Str0ngPass!", 1)
+	if _, err := database.Exec("UPDATE users SET email = 'sso@example.com'"); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := database.Exec(
-		`INSERT INTO users (username, password_hash, email, role, password_changed, instance_admin)
-		 VALUES ('localuser', ?, 'sso@example.com', 'Administrator', 1, 1)`, hash); err != nil {
-		t.Fatalf("insert user: %v", err)
+	return h, database, idp, func() string {
+		t.Helper()
+		state, nonce, _, cookie := startFlow(t, h, database, "myidp")
+		idp.nonce = nonce
+		resp := doOAuthGet(t, h, "/auth/oauth/callback?code=thecode&state="+state, map[string]string{"Cookie": cookie})
+		if loc, _ := url.Parse(resp.Header.Get("Location")); loc.Path != oauthRedirectTarget || loc.RawQuery != "" || loc.Fragment != "" {
+			t.Fatalf("the address says something about the pending connection: %v", loc)
+		}
+		for _, c := range resp.Cookies() {
+			if c.Name == oauthLinkCookieName {
+				if !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || c.MaxAge != 600 || c.Path != "/api/auth/oauth" {
+					t.Fatalf("cookie = %+v", c)
+				}
+				return c.Name + "=" + c.Value
+			}
+		}
+		t.Fatal("no cookie for the pending connection")
+		return ""
+	}
+}
+
+// link sends a request to /auth/oauth/link with the cookies of a browser.
+func link(t *testing.T, h http.Handler, method, cookie, password string) (int, map[string]any) {
+	t.Helper()
+	body := ""
+	if method == http.MethodPost {
+		raw, _ := json.Marshal(map[string]any{"password": password})
+		body = string(raw)
+	}
+	req := httptest.NewRequest(method, "/auth/oauth/link", strings.NewReader(body))
+	if cookie != "" {
+		req.Header.Set("Cookie", cookie)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	out := map[string]any{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	return rec.Code, out
+}
+
+func linkedSubject(t *testing.T, database *sql.DB) string {
+	t.Helper()
+	var subject sql.NullString
+	if err := database.QueryRow("SELECT oauth_provider_id FROM users WHERE username = 'localuser'").Scan(&subject); err != nil {
+		t.Fatal(err)
+	}
+	return subject.String
+}
+
+func TestOAuthConnectByPassword(t *testing.T) {
+	h, database, idp, browser := linkSetup(t)
+	cookie := browser()
+
+	status, body := link(t, h, http.MethodGet, cookie, "")
+	if status != http.StatusOK || body["username"] != "localuser" || body["provider"] != "SSO Test" {
+		t.Fatalf("pending = %d %v", status, body)
+	}
+	if status, _ = link(t, h, http.MethodPost, cookie, ""); status != http.StatusBadRequest {
+		t.Fatalf("no password = %d", status)
+	}
+	if status, _ = link(t, h, http.MethodPost, cookie, "wrong"); status != http.StatusUnauthorized {
+		t.Fatalf("wrong password = %d", status)
+	}
+	// Another browser has nothing to finish, even with the right password.
+	for _, other := range []string{"", oauthLinkCookieName + "=", oauthLinkCookieName + "=guess"} {
+		for _, method := range []string{http.MethodGet, http.MethodPost} {
+			if status, body = link(t, h, method, other, "Str0ngPass!"); status != http.StatusBadRequest {
+				t.Fatalf("%s from another browser (%q) = %d %v", method, other, status, body)
+			}
+		}
+	}
+	if got := linkedSubject(t, database); got != "" {
+		t.Fatalf("connected to %q too early", got)
 	}
 
-	state, nonce, _, cookie := startFlow(t, h, database, "myidp")
+	status, body = link(t, h, http.MethodPost, cookie, "Str0ngPass!")
+	if status != http.StatusOK || body["username"] != "localuser" || body["instanceAdmin"] != true {
+		t.Fatalf("connect = %d %v", status, body)
+	}
+	token, _ := body["token"].(string)
+	if claims := decodeJWTClaims(t, token); claims["username"] != "localuser" {
+		t.Fatalf("token claims = %v", claims)
+	}
+	if got := linkedSubject(t, database); got != "oidc-sub-1" {
+		t.Fatalf("connected to %q", got)
+	}
+	// It works once.
+	if _, err := database.Exec("UPDATE users SET oauth_provider = NULL, oauth_provider_id = NULL, oauth_issuer = NULL"); err != nil {
+		t.Fatal(err)
+	}
+	if status, _ = link(t, h, http.MethodPost, cookie, "Str0ngPass!"); status != http.StatusBadRequest || linkedSubject(t, database) != "" {
+		t.Fatalf("used twice = %d", status)
+	}
+
+	// Once connected, the identity signs in by itself.
+	if status, _ = link(t, h, http.MethodPost, browser(), "Str0ngPass!"); status != http.StatusOK {
+		t.Fatalf("connect again = %d", status)
+	}
+	state, nonce, _, stateCookie := startFlow(t, h, database, "myidp")
 	idp.nonce = nonce
+	resp := doOAuthGet(t, h, "/auth/oauth/callback?code=thecode&state="+state, map[string]string{"Cookie": stateCookie})
+	signedIn := false
+	for _, c := range resp.Cookies() {
+		signedIn = signedIn || (c.Name == "username" && c.Value == "localuser")
+	}
+	if !signedIn {
+		t.Fatalf("sign-in with the connected identity: %v", resp.Header)
+	}
+}
 
-	resp := doOAuthGet(t, h, "/auth/oauth/callback?code=thecode&state="+state, map[string]string{"Cookie": cookie})
-	loc, _ := url.Parse(resp.Header.Get("Location"))
-	q := loc.Query()
-	if q.Get("linkRequired") != "true" || q.Get("linkToken") == "" || q.Get("username") != "localuser" {
-		t.Fatalf("location = %q", resp.Header.Get("Location"))
+// A pending connection ends with time, when cancelled, and with anything that
+// changes the account or the provider.
+func TestOAuthPendingConnectionEnds(t *testing.T) {
+	for _, end := range []struct{ name, sql string }{
+		{"expired", "UPDATE oauth_pending_links SET expires_at = expires_at - 601"},
+		{"password changed", "UPDATE users SET token_version = token_version + 1"},
+		{"disabled", "UPDATE users SET disabled = 1"},
+		{"password removed", "UPDATE users SET password_hash = NULL"},
+		{"deleted", "DELETE FROM users"},
+		{"provider moved", "UPDATE oauth_providers SET issuer_url = 'https://other.example.com'"},
+		{"provider turned off", "UPDATE oauth_providers SET enabled = 0"},
+		{"connected to another identity", "UPDATE users SET oauth_provider = 'myidp', oauth_provider_id = 'first', oauth_issuer = (SELECT issuer_url FROM oauth_providers)"},
+		{"cancelled", ""},
+	} {
+		t.Run(end.name, func(t *testing.T) {
+			_, database, _, browser := linkSetup(t)
+			cookie := browser()
+			if end.sql != "" {
+				if _, err := database.Exec(end.sql); err != nil {
+					t.Fatal(err)
+				}
+			}
+			h := newOAuthRouter(database, config.OAuthConfig{}) // reads the providers again
+			if end.sql == "" {
+				if status, _ := link(t, h, http.MethodDelete, cookie, ""); status != http.StatusOK {
+					t.Fatalf("cancel = %d", status)
+				}
+			}
+			if status, body := link(t, h, http.MethodPost, cookie, "Str0ngPass!"); status != http.StatusBadRequest {
+				t.Fatalf("connect = %d %v", status, body)
+			}
+			var linked int
+			if err := database.QueryRow("SELECT COUNT(*) FROM users WHERE oauth_provider_id = 'oidc-sub-1'").Scan(&linked); err != nil || linked != 0 {
+				t.Fatalf("connected anyway: %d, %v", linked, err)
+			}
+		})
 	}
-	linkToken := q.Get("linkToken")
+}
 
-	// Missing fields → 400.
-	status, body := doJSON(t, h, http.MethodPost, "/auth/oauth/link", map[string]any{}, "")
-	if status != http.StatusBadRequest || body["error"] != "Link token and password are required" {
-		t.Fatalf("missing fields: %d %v", status, body)
-	}
-	// Invalid token → 400.
-	status, body = doJSON(t, h, http.MethodPost, "/auth/oauth/link",
-		map[string]any{"linkToken": "garbage", "password": "Str0ngPass!"}, "")
-	if status != http.StatusBadRequest ||
-		body["error"] != "Invalid linking session. Please try signing in with SSO again." {
-		t.Fatalf("bad token: %d %v", status, body)
-	}
-	// Wrong password → 401.
-	status, body = doJSON(t, h, http.MethodPost, "/auth/oauth/link",
-		map[string]any{"linkToken": linkToken, "password": "wrong"}, "")
-	if status != http.StatusUnauthorized || body["error"] != "Incorrect password" {
-		t.Fatalf("wrong password: %d %v", status, body)
-	}
-	// Another identity that claims the account has tries of its own, so it
-	// cannot keep the owner from connecting theirs.
-	other, err := signOAuthLinkToken(authTestSecret, "myidp", idp.srv.URL, &oauth.NormalizedUser{ID: "someone-else"},
-		&oauthResolvedUser{existingUserID: 1, existingUsername: "localuser"})
-	if err != nil {
+// Another identity that claims the account has tries of its own, so it cannot
+// keep the owner from connecting theirs.
+func TestOAuthConnectTriesAreLimited(t *testing.T) {
+	h, database, _, browser := linkSetup(t)
+	other := "someone-else"
+	if err := db.CreatePendingLink(t.Context(), database, other, db.PendingLink{UserID: 1, Provider: "myidp", Issuer: providerAddress(t, database), Subject: other}); err != nil {
 		t.Fatal(err)
 	}
 	for i := range 21 {
-		status, body = doJSON(t, h, http.MethodPost, "/auth/oauth/link", map[string]any{"linkToken": other, "password": "wrong"}, "")
+		status, body := link(t, h, http.MethodPost, oauthLinkCookieName+"="+other, "wrong")
 		if want := map[bool]int{true: http.StatusUnauthorized, false: http.StatusTooManyRequests}[i < 20]; status != want {
-			t.Fatalf("try %d of the other identity: %d %v", i+1, status, body)
+			t.Fatalf("try %d = %d %v", i+1, status, body)
 		}
 	}
-	// Not once the password changed after the redirect.
-	bump := func(by int) {
-		if _, err := database.Exec("UPDATE users SET token_version = token_version + ? WHERE username = 'localuser'", by); err != nil {
-			t.Fatal(err)
-		}
+	if status, body := link(t, h, http.MethodPost, browser(), "Str0ngPass!"); status != http.StatusOK {
+		t.Fatalf("the owner = %d %v", status, body)
 	}
-	bump(1)
-	status, _ = doJSON(t, h, http.MethodPost, "/auth/oauth/link",
-		map[string]any{"linkToken": linkToken, "password": "Str0ngPass!"}, "")
-	if status != http.StatusBadRequest {
-		t.Fatalf("link from before a password change: %d", status)
-	}
-	bump(-1)
-	// Correct password → link + tokens.
-	status, body = doJSON(t, h, http.MethodPost, "/auth/oauth/link",
-		map[string]any{"linkToken": linkToken, "password": "Str0ngPass!"}, "")
-	if status != http.StatusOK || body["success"] != true {
-		t.Fatalf("link: %d %v", status, body)
-	}
-	if body["username"] != "localuser" || body["instanceAdmin"] != true {
-		t.Fatalf("link body = %v", body)
-	}
-	token, _ := body["token"].(string)
-	claims := decodeJWTClaims(t, token)
-	if claims["username"] != "localuser" {
-		t.Fatalf("token claims = %v", claims)
-	}
+}
 
-	var provider sql.NullString
-	if err := database.QueryRow("SELECT oauth_provider FROM users WHERE username = 'localuser'").Scan(&provider); err != nil {
-		t.Fatalf("user row: %v", err)
+func providerAddress(t *testing.T, database *sql.DB) (address string) {
+	t.Helper()
+	if err := database.QueryRow("SELECT issuer_url FROM oauth_providers").Scan(&address); err != nil {
+		t.Fatal(err)
 	}
-	if provider.String != "myidp" {
-		t.Fatalf("provider = %q", provider.String)
-	}
+	return address
+}
 
-	// Reusing the link token after success still works (Node has no replay
-	// guard either) but a second callback for the same identity resolves the
-	// linked account directly.
-	state2, nonce2, _, cookie2 := startFlow(t, h, database, "myidp")
-	idp.nonce = nonce2
-	resp2 := doOAuthGet(t, h, "/auth/oauth/callback?code=thecode&state="+state2, map[string]string{"Cookie": cookie2})
-	loc2, _ := url.Parse(resp2.Header.Get("Location"))
-	if loc2.Query().Get("linkRequired") != "" || loc2.Query().Get("error") != "" {
-		t.Fatalf("second callback = %q", resp2.Header.Get("Location"))
+// An account that is connected already is never connected to someone else by its
+// name or email, unless its provider is gone for good.
+func TestOAuthConnectRefusesAConnectedAccount(t *testing.T) {
+	for _, c := range []struct {
+		name, provider, issuer string
+		match                  string
+		refused                bool
+	}{
+		{"same provider, by email", "myidp", "", "email = 'sso@example.com'", true},
+		{"same provider, by username", "myidp", "", "username = 'ssouser', email = NULL", true},
+		{"another provider that is turned off", "paused", "https://paused.example.com", "email = 'sso@example.com'", true},
+		{"a provider that was removed", "removed", "https://removed.example.com", "email = 'sso@example.com'", false},
+		{"an earlier provider with this name", "myidp", "https://earlier.example.com", "email = 'sso@example.com'", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, database, idp, _ := linkSetup(t)
+			insertOAuthProvider(t, database, "paused", "https://paused.example.com", 1)
+			issuer := c.issuer
+			if issuer == "" {
+				issuer = idp.srv.URL
+			}
+			if _, err := database.Exec("UPDATE oauth_providers SET enabled = 0 WHERE name = 'paused'"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := database.Exec("UPDATE users SET oauth_provider = ?, oauth_provider_id = 'mine', oauth_issuer = ?, "+c.match, c.provider, issuer); err != nil {
+				t.Fatal(err)
+			}
+			state, nonce, _, cookie := startFlow(t, h, database, "myidp")
+			idp.nonce = nonce
+			resp := doOAuthGet(t, h, "/auth/oauth/callback?code=thecode&state="+state, map[string]string{"Cookie": cookie})
+			loc, _ := url.Parse(resp.Header.Get("Location"))
+			if got := strings.Contains(loc.Query().Get("error"), "already exists and is connected to another single sign-on account"); got != c.refused {
+				t.Fatalf("ended at %v", loc)
+			}
+			var pending int
+			if err := database.QueryRow("SELECT COUNT(*) FROM oauth_pending_links").Scan(&pending); err != nil || (pending == 0) != c.refused {
+				t.Fatalf("%d pending, %v", pending, err)
+			}
+		})
 	}
 }
 
@@ -614,7 +745,7 @@ func TestOAuthCallbackEmailLinkedToOtherProviderRejected(t *testing.T) {
 
 	resp := doOAuthGet(t, h, "/auth/oauth/callback?code=thecode&state="+state, map[string]string{"Cookie": cookie})
 	loc, _ := url.Parse(resp.Header.Get("Location"))
-	if got := loc.Query().Get("error"); got != "Authentication failed. Please try again or contact your administrator." {
+	if got := loc.Query().Get("error"); got != "An account named otheruser already exists, but it has no password to confirm that it is yours. Ask an admin to set one." {
 		t.Fatalf("error = %q", got)
 	}
 }
@@ -752,7 +883,7 @@ func TestOAuthCallbackPasswordlessEmailMatchRejected(t *testing.T) {
 
 	resp := doOAuthGet(t, h, "/auth/oauth/callback?code=thecode&state="+state, map[string]string{"Cookie": cookie})
 	loc, _ := url.Parse(resp.Header.Get("Location"))
-	if got := loc.Query().Get("error"); got != "Authentication failed. Please try again or contact your administrator." {
+	if got := loc.Query().Get("error"); got != "An account named ssouser already exists and is connected to another single sign-on account. Ask an admin for help." {
 		t.Fatalf("error = %q", got)
 	}
 	var linked int
@@ -790,7 +921,7 @@ func TestOAuthCallbackPasswordlessUsernameCollisionRejected(t *testing.T) {
 
 	resp := doOAuthGet(t, h, "/auth/oauth/callback?code=thecode&state="+state, map[string]string{"Cookie": cookie})
 	loc, _ := url.Parse(resp.Header.Get("Location"))
-	if got := loc.Query().Get("error"); got != "Authentication failed. Please try again or contact your administrator." {
+	if got := loc.Query().Get("error"); got != "An account named ssouser already exists, but it has no password to confirm that it is yours. Ask an admin to set one." {
 		t.Fatalf("error = %q", got)
 	}
 	var linked int
@@ -800,28 +931,6 @@ func TestOAuthCallbackPasswordlessUsernameCollisionRejected(t *testing.T) {
 	}
 	if linked != 1 {
 		t.Fatalf("passwordless account was auto-linked")
-	}
-}
-
-func TestOAuthLinkExpiredToken(t *testing.T) {
-	database := newOAuthTestDB(t)
-	h := newOAuthRouter(database, config.OAuthConfig{})
-
-	// Mint an already-expired link token.
-	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"purpose": "oauth_link", "iss": "docked", "aud": "docked-oauth-link",
-		"iat": time.Now().Add(-time.Hour).Unix(), "exp": time.Now().Add(-time.Minute).Unix(),
-	})
-	raw, err := tok.SignedString([]byte(authTestSecret))
-	if err != nil {
-		t.Fatalf("sign expired: %v", err)
-	}
-
-	status, body := doJSON(t, h, http.MethodPost, "/auth/oauth/link",
-		map[string]any{"linkToken": raw, "password": "x"}, "")
-	if status != http.StatusBadRequest ||
-		body["error"] != "This linking session has expired. Please try signing in with SSO again." {
-		t.Fatalf("expired: %d %v", status, body)
 	}
 }
 

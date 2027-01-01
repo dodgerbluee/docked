@@ -79,7 +79,7 @@ func TestUpgradeRecordsTheIssuerOfEachLink(t *testing.T) {
 	database, _ := backupFixture(t)
 	for _, stmt := range []string{
 		"DROP INDEX idx_users_oauth_provider_id", "ALTER TABLE users DROP COLUMN oauth_issuer", "DROP TABLE known_addresses",
-		"DELETE FROM schema_migrations WHERE version = 21",
+		"DELETE FROM schema_migrations WHERE version >= 21",
 		"CREATE UNIQUE INDEX idx_users_oauth_provider_id ON users(oauth_provider, oauth_provider_id)",
 		`INSERT INTO oauth_providers (name, display_name, provider_type, client_id, client_secret, issuer_url) VALUES ('sso', 'SSO', 'generic_oidc', 'c', 's', 'https://idp.example.com/')`,
 		`INSERT INTO users (username, oauth_provider, oauth_provider_id) VALUES ('robin', 'sso', '1'), ('sam', 'from-env', '1')`,

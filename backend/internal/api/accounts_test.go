@@ -536,7 +536,7 @@ func TestAPasswordChangeEndsWhatIsPending(t *testing.T) {
 	admin := env.token(t, env.adminID, "admin")
 	pending := func() (n int) {
 		if err := env.database.QueryRow(`SELECT (SELECT COUNT(*) FROM runner_enrollment_tokens WHERE user_id = ?1 AND used = 0)
-			+ (SELECT COUNT(*) FROM oauth_states WHERE link_user_id = ?1) + (SELECT COUNT(*) FROM known_addresses WHERE user_id = ?1)`,
+			+ (SELECT COUNT(*) FROM oauth_pending_links WHERE user_id = ?1) + (SELECT COUNT(*) FROM oauth_states WHERE link_user_id = ?1) + (SELECT COUNT(*) FROM known_addresses WHERE user_id = ?1)`,
 			env.memberID).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
@@ -558,10 +558,13 @@ func TestAPasswordChangeEndsWhatIsPending(t *testing.T) {
 		if err := db.CreateOAuthLinkState(t.Context(), env.database, change.name, "v", "n", nil, &name, env.memberID, 0); err != nil {
 			t.Fatal(err)
 		}
+		if err := db.CreatePendingLink(t.Context(), env.database, change.name, db.PendingLink{UserID: env.memberID, Provider: name, Subject: "1"}); err != nil {
+			t.Fatal(err)
+		}
 		if err := db.RememberAddress(t.Context(), env.database, env.memberID, "x"); err != nil {
 			t.Fatal(err)
 		}
-		if n := pending(); n != 3 {
+		if n := pending(); n != 4 {
 			t.Fatalf("%s: %d pending before", change.name, n)
 		}
 		if change.mutation != "" {

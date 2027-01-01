@@ -49,6 +49,7 @@ CREATE TABLE users (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE oauth_pending_links (browser_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, token_version INTEGER NOT NULL, provider TEXT NOT NULL, issuer TEXT NOT NULL, subject TEXT NOT NULL, expires_at INTEGER NOT NULL);
 CREATE TABLE known_addresses (
   user_id INTEGER NOT NULL, address_hash TEXT NOT NULL,
   last_used DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (user_id, address_hash)

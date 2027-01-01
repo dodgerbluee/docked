@@ -99,6 +99,9 @@ func main() {
 			} else if n > 0 {
 				slog.Info("cleaned expired oauth states", "count", n)
 			}
+			if _, err := db.CleanExpiredPendingLinks(ctx, database); err != nil {
+				slog.Error("failed to clean expired connections", "error", err)
+			}
 		}
 		sweep()
 		ticker := time.NewTicker(time.Hour)

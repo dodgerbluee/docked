@@ -8,6 +8,7 @@ package handlers
 // must match Node exactly.
 
 import (
+	"context"
 	"crypto/subtle"
 	"database/sql"
 	"errors"
@@ -18,8 +19,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/golang-jwt/jwt/v5"
 
 	"github.com/dockedapp/backend/internal/auth"
 	"github.com/dockedapp/backend/internal/config"
@@ -282,7 +281,7 @@ func finishConnect(r *http.Request, database *sql.DB, state *db.OAuthStateRow, p
 // OAuthCallback handles the IdP redirect-back: state consumption, code
 // exchange, ID-token validation, account resolution, and the cookie handoff
 // to the client landing page.
-func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *sql.DB, secret string) http.HandlerFunc {
+func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		registry.EnsureFresh(r.Context())
 
@@ -401,18 +400,21 @@ func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *s
 			return
 		}
 
-		if result.linkRequired {
-			linkToken, terr := signOAuthLinkToken(secret, providerName, provider.IssuerURL, normalizedUser, result)
+		if result.link != nil {
+			// Nothing about the pending connection goes into the address: a link
+			// that carried it could be sent to someone else, whose password would
+			// then connect the sender's identity to their account.
+			linkToken, terr := oauth.GenerateHexRandom()
+			if terr == nil {
+				terr = db.CreatePendingLink(r.Context(), database, linkToken, *result.link)
+			}
 			if terr != nil {
 				slog.Error("OAuth callback failed", "error", terr.Error())
 				redirectErr("Authentication failed. Please try again or contact your administrator.")
 				return
 			}
-			params := url.Values{}
-			params.Set("linkRequired", "true")
-			params.Set("linkToken", linkToken)
-			params.Set("username", result.existingUsername)
-			http.Redirect(w, r, frontendBase+oauthRedirectTarget+"?"+params.Encode(), http.StatusFound)
+			setLinkCookie(w, r, linkToken)
+			http.Redirect(w, r, frontendBase+oauthRedirectTarget, http.StatusFound)
 			return
 		}
 
@@ -457,89 +459,121 @@ func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *s
 	}
 }
 
-// OAuthLink completes account linking after password confirmation.
-func OAuthLink(database *sql.DB, secret string) http.HandlerFunc {
+// oauthLinkCookieName holds the token of a pending connection. Only the browser
+// that signed in at the provider has it: no page can read it, and no other site
+// can make the browser send it.
+const oauthLinkCookieName = "docked_oauth_link"
+
+func setLinkCookie(w http.ResponseWriter, r *http.Request, value string) {
+	age := int(db.PendingLinkLifetime / time.Second)
+	if value == "" {
+		age = -1
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     oauthLinkCookieName,
+		Value:    value,
+		Path:     "/api/auth/oauth",
+		MaxAge:   age,
+		HttpOnly: true,
+		Secure:   auth.SecureRequest(r),
+		SameSite: http.SameSiteStrictMode,
+	})
+}
+
+// pendingLink finds the connection this browser may finish. Its provider must
+// still be the one the identity came from.
+func pendingLink(r *http.Request, registry *oauth.Registry, database *sql.DB) (token string, link *db.PendingLink, user *db.UserRow, provider *oauth.Provider, err error) {
+	cookie, err := r.Cookie(oauthLinkCookieName)
+	if err != nil || cookie.Value == "" {
+		return "", nil, nil, nil, db.ErrPendingLinkGone
+	}
+	link, user, err = db.GetPendingLink(r.Context(), database, cookie.Value)
+	if err != nil {
+		return "", nil, nil, nil, err
+	}
+	registry.EnsureFresh(r.Context())
+	provider = registry.GetProvider(link.Provider)
+	if provider == nil || db.NormalizeIssuer(provider.IssuerURL) != link.Issuer {
+		return "", nil, nil, nil, db.ErrPendingLinkGone
+	}
+	return cookie.Value, link, user, provider, nil
+}
+
+// linkFailed answers a pending connection that cannot go on, and drops the
+// cookie of one that is over.
+func linkFailed(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, db.ErrPendingLinkGone) {
+		setLinkCookie(w, r, "")
+		runnerFail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	slog.Error("Account linking failed", "error", err.Error())
+	runnerFail(w, http.StatusInternalServerError, "Account linking failed")
+}
+
+// OAuthPendingLink tells the landing page which account waits for its password.
+func OAuthPendingLink(registry *oauth.Registry, database *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		_, _, user, provider, err := pendingLink(r, registry, database)
+		if err != nil {
+			linkFailed(w, r, err)
+			return
+		}
+		runnerOK(w, http.StatusOK, map[string]any{"username": user.Username, "provider": provider.DisplayName})
+	}
+}
+
+// OAuthCancelLink forgets the pending connection of this browser.
+func OAuthCancelLink(database *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if cookie, err := r.Cookie(oauthLinkCookieName); err == nil {
+			if err := db.CancelPendingLink(r.Context(), database, cookie.Value); err != nil {
+				linkFailed(w, r, err)
+				return
+			}
+			setLinkCookie(w, r, "")
+		}
+		runnerOK(w, http.StatusOK, map[string]any{})
+	}
+}
+
+// OAuthLink connects the pending identity of this browser to its account, when
+// given the account's password, and signs in. A wrong password leaves it pending;
+// auth.ConfirmPassword limits the tries.
+func OAuthLink(registry *oauth.Registry, database *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
 		body, ok := decodeJSONUpTo(w, r, signInBodyBytes)
 		if !ok {
 			return
 		}
-
-		if !jsTruthy(body["linkToken"]) || !jsTruthy(body["password"]) {
-			runnerFail(w, http.StatusBadRequest, "Link token and password are required")
+		password := asString(body["password"])
+		if password == "" {
+			runnerFail(w, http.StatusBadRequest, "Enter the password of the account.")
 			return
 		}
-		linkToken, _ := body["linkToken"].(string)
-		password, _ := body["password"].(string)
-
-		parser := jwt.NewParser(
-			jwt.WithIssuer("docked"),
-			jwt.WithAudience("docked-oauth-link"),
-			jwt.WithStrictDecoding(), // canonical form only (see auth parsers)
-		)
-		token, err := parser.Parse(linkToken, func(t *jwt.Token) (any, error) {
-			if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-				return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
-			}
-			return []byte(secret), nil
-		})
+		linkToken, link, user, _, err := pendingLink(r, registry, database)
 		if err != nil {
-			msg := "Invalid linking session. Please try signing in with SSO again."
-			if errors.Is(err, jwt.ErrTokenExpired) {
-				msg = "This linking session has expired. Please try signing in with SSO again."
-			}
-			runnerFail(w, http.StatusBadRequest, msg)
+			linkFailed(w, r, err)
 			return
 		}
-		claims, _ := token.Claims.(jwt.MapClaims)
-
-		if claims["purpose"] != "oauth_link" {
-			runnerFail(w, http.StatusBadRequest, "Invalid link token")
-			return
-		}
-
-		targetUsername, _ := claims["targetUsername"].(string)
-		targetUserID, _ := claims["targetUserId"].(float64)
-
-		user, err := db.GetUserByUsername(r.Context(), database, targetUsername)
-		if err != nil {
-			slog.Error("Account linking failed", "error", err.Error())
-			runnerFail(w, http.StatusInternalServerError, "Account linking failed")
-			return
-		}
-		if user == nil || user.ID != int64(targetUserID) {
-			runnerFail(w, http.StatusBadRequest, "User account not found")
-			return
-		}
-		if version, ok := claims["targetTokenVersion"].(float64); !ok || int64(version) != user.TokenVersion {
-			runnerFail(w, http.StatusBadRequest, "Invalid linking session. Please try signing in with SSO again.")
-			return
-		}
-
-		if user.Disabled == 1 {
-			runnerFail(w, http.StatusForbidden, errAccountDisabled.Error())
-			return
-		}
-		providerName, _ := claims["providerName"].(string)
-		oauthID, _ := claims["oauthId"].(string)
-		issuer, _ := claims["issuer"].(string)
-		ctx := auth.WithIdentity(r.Context(), fmt.Sprintf("%q %q %q", providerName, issuer, oauthID))
+		ctx := auth.WithIdentity(r.Context(), fmt.Sprintf("%q %q %q", link.Provider, link.Issuer, link.Subject))
 		if err := auth.ConfirmPassword(ctx, user, password); err != nil {
 			if errors.Is(err, auth.ErrTooManyAttempts) || errors.Is(err, auth.ErrBusy) {
 				runnerFail(w, http.StatusTooManyRequests, err.Error())
 			} else {
+				slog.Warn("wrong password while connecting single sign-on", "user", user.Username, "provider", link.Provider)
 				runnerFail(w, http.StatusUnauthorized, "Incorrect password")
 			}
 			return
 		}
-
-		if err := db.LinkOAuthToUser(r.Context(), database, user.ID, user.TokenVersion, providerName, issuer, oauthID); err != nil {
-			slog.Error("Account linking failed", "error", err.Error())
-			runnerFail(w, http.StatusInternalServerError, "Account linking failed")
+		if err := db.FinishPendingLink(r.Context(), database, linkToken, registry.EnvProvider()); err != nil {
+			linkFailed(w, r, err)
 			return
 		}
-		slog.Info("Linked OAuth identity to existing user with password confirmation",
-			"provider", providerName, "username", user.Username)
+		setLinkCookie(w, r, "")
+		slog.Info("single sign-on connected", "user", user.Username, "provider", link.Provider)
 
 		accessToken, refreshToken, terr := auth.GenerateTokens(user.ID, user.Username, user.Role, user.TokenVersion)
 		if terr != nil {
@@ -564,23 +598,28 @@ func OAuthLink(database *sql.DB, secret string) http.HandlerFunc {
 }
 
 // errAccountDisabled refuses SSO for an account an admin has disabled.
-var errAccountDisabled = errors.New("This account is disabled. Ask an admin for help.")
+var errAccountDisabled = signInRefusal("This account is disabled. Ask an admin for help.")
+
+// signInRefusal is a reason the person signing in can do something about, so the
+// landing page shows it as it is. Any other error only says that it failed.
+type signInRefusal string
+
+func (e signInRefusal) Error() string { return string(e) }
 
 // oauthResolvedUser is the outcome of account resolution: either a resolved
-// local account or a "link required" marker with the colliding user.
+// local account or the connection that waits for the password of the account
+// that has the name or email already.
 type oauthResolvedUser struct {
-	ID               int64
-	Username         string
-	Role             string
-	InstanceAdmin    bool
-	TokenVersion     int64
-	linkRequired     bool
-	existingUserID   int64
-	existingUsername string
+	ID            int64
+	Username      string
+	Role          string
+	InstanceAdmin bool
+	TokenVersion  int64
+	link          *db.PendingLink
 }
 
 // resolveOAuthUser ports oauthController.resolveOAuthUser: linked identity →
-// email match (link or linkRequired) → username collision → auto-register.
+// email match → username collision (either may offer to connect) → auto-register.
 func resolveOAuthUser(r *http.Request, registry *oauth.Registry, database *sql.DB,
 	provider *oauth.Provider, user *oauth.NormalizedUser) (*oauthResolvedUser, error) {
 	ctx := r.Context()
@@ -611,22 +650,7 @@ func resolveOAuthUser(r *http.Request, registry *oauth.Registry, database *sql.D
 			return nil, err
 		}
 		if byEmail != nil {
-			if byEmail.OAuthProvider.Valid && byEmail.OAuthProvider.String != "" &&
-				byEmail.OAuthProvider.String != providerName {
-				return nil, fmt.Errorf(
-					"This email is already linked to a different SSO provider (%s). Please sign in with that provider instead.",
-					byEmail.OAuthProvider.String)
-			}
-			if byEmail.PasswordHash.Valid && byEmail.PasswordHash.String != "" {
-				return &oauthResolvedUser{linkRequired: true, TokenVersion: byEmail.TokenVersion,
-					existingUserID: byEmail.ID, existingUsername: byEmail.Username}, nil
-			}
-			// Passwordless account: auto-linking on an email (or username)
-			// match hands the account to whoever presents a matching IdP
-			// identity, with nothing to confirm prior ownership. Reject and
-			// let an administrator resolve it.
-			return nil, errors.New(
-				"This account exists but is linked to a different SSO identity. Please contact your administrator.")
+			return offerLink(ctx, registry, database, provider, user, byEmail)
 		}
 	}
 
@@ -647,12 +671,7 @@ func resolveOAuthUser(r *http.Request, registry *oauth.Registry, database *sql.D
 		}
 	}
 	if byName != nil {
-		if byName.PasswordHash.Valid && byName.PasswordHash.String != "" {
-			return &oauthResolvedUser{linkRequired: true, TokenVersion: byName.TokenVersion,
-				existingUserID: byName.ID, existingUsername: byName.Username}, nil
-		}
-		return nil, errors.New(
-			"An account with this username already exists and is linked to a different SSO identity. Please contact your administrator.")
+		return offerLink(ctx, registry, database, provider, user, byName)
 	}
 
 	// 4. Auto-register. The first-user privilege is decided atomically by
@@ -660,7 +679,7 @@ func resolveOAuthUser(r *http.Request, registry *oauth.Registry, database *sql.D
 	// first logins could both become instance admin).
 	settings := registry.ProviderSettings(providerName)
 	if !settings.AutoRegister {
-		return nil, errors.New("No account found for this identity. Please contact your administrator to create an account.")
+		return nil, signInRefusal("You have no account here yet. Ask an admin to create one.")
 	}
 
 	var emailArg *string
@@ -679,32 +698,26 @@ func resolveOAuthUser(r *http.Request, registry *oauth.Registry, database *sql.D
 	}, nil
 }
 
-// signOAuthLinkToken mints the short-lived link JWT (Node: HS256, 5m,
-// issuer "docked", audience "docked-oauth-link" written as a string).
-func signOAuthLinkToken(secret, providerName, issuer string, user *oauth.NormalizedUser,
-	target *oauthResolvedUser) (string, error) {
-	now := time.Now()
-	var emailArg any
-	if user.Email != "" {
-		emailArg = user.Email
+// offerLink answers a first sign-in whose email or username belongs to an
+// account. A match proves nothing, so the account's password has to connect the
+// two; without that possibility an admin has to help.
+func offerLink(ctx context.Context, registry *oauth.Registry, database *sql.DB, provider *oauth.Provider,
+	identity *oauth.NormalizedUser, account *db.UserRow) (*oauthResolvedUser, error) {
+	if account.Disabled == 1 {
+		return nil, errAccountDisabled
 	}
-	claims := jwt.MapClaims{
-		"purpose":        "oauth_link",
-		"providerName":   providerName,
-		"issuer":         issuer,
-		"oauthId":        user.ID,
-		"oauthUsername":  user.Username,
-		"oauthEmail":     emailArg,
-		"targetUserId":   target.existingUserID,
-		"targetUsername": target.existingUsername,
-		// A password change in the meantime ends this link too.
-		"targetTokenVersion": target.TokenVersion,
-		"iss":                "docked",
-		"aud":                "docked-oauth-link",
-		"iat":                now.Unix(),
-		"exp":                now.Add(5 * time.Minute).Unix(),
+	connected, err := db.HasIdentity(ctx, database, account.ID, registry.EnvProvider())
+	if err != nil {
+		return nil, err
 	}
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
+	if connected {
+		return nil, signInRefusal(fmt.Sprintf("An account named %s already exists and is connected to another single sign-on account. Ask an admin for help.", account.Username))
+	}
+	if account.PasswordHash.String == "" {
+		return nil, signInRefusal(fmt.Sprintf("An account named %s already exists, but it has no password to confirm that it is yours. Ask an admin to set one.", account.Username))
+	}
+	return &oauthResolvedUser{link: &db.PendingLink{UserID: account.ID, TokenVersion: account.TokenVersion,
+		Provider: provider.Name, Issuer: provider.IssuerURL, Subject: identity.ID}}, nil
 }
 
 // oauthProviderErrorMessage maps provider callback error codes to user
@@ -727,8 +740,9 @@ func oauthProviderErrorMessage(oauthError string) string {
 // catchAllRedirectMessage mirrors the callback catch-block message mapping.
 func catchAllRedirectMessage(err error) string {
 	msg := err.Error()
+	var refusal signInRefusal
 	switch {
-	case errors.Is(err, errAccountDisabled):
+	case errors.As(err, &refusal):
 		return msg
 	case strings.Contains(msg, "Token exchange failed"):
 		return "Unable to complete sign-in. The sign-in service may be experiencing issues. Please try again."

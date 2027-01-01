@@ -262,6 +262,14 @@ func PrepareLinks(ctx context.Context, database *sql.DB, cfg config.OAuthConfig)
 	return err
 }
 
+// EnvProvider is the provider set in the environment, if any.
+func (r *Registry) EnvProvider() db.EnvProvider {
+	if !r.cfg.Enabled {
+		return db.EnvProvider{}
+	}
+	return db.EnvProvider{Name: r.cfg.Provider, IssuerURL: r.cfg.IssuerURL}
+}
+
 // GetProvider returns a registered provider or nil.
 func (r *Registry) GetProvider(name string) *Provider {
 	r.mu.Lock()

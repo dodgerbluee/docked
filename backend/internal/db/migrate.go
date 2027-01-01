@@ -572,6 +572,7 @@ var migrations = []migration{
 	{19, "Require registry verification after an image change", migrateRegistryPending},
 	{20, "Add account names and disabled accounts", migrateAccounts},
 	{21, "Remember the issuer of SSO identities and known addresses", migrateSignInRecords},
+	{22, "Keep unfinished SSO connections on the server", migratePendingLinks},
 }
 
 // runMigrations ports db/migrations/index.js: create the tracking table,

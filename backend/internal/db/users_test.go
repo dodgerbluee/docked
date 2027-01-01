@@ -39,6 +39,7 @@ func newUsersDB(t *testing.T) *sql.DB {
 	}
 	if _, err := database.Exec(usersDDL + `;
 		CREATE TABLE runner_enrollment_tokens (user_id INTEGER, token TEXT, expires_at TEXT, used INTEGER);
+		CREATE TABLE oauth_pending_links (browser_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, token_version INTEGER NOT NULL, provider TEXT NOT NULL, issuer TEXT NOT NULL, subject TEXT NOT NULL, expires_at INTEGER NOT NULL);
 		CREATE TABLE known_addresses (user_id INTEGER, address_hash TEXT)`); err != nil {
 		t.Fatalf("ddl: %v", err)
 	}

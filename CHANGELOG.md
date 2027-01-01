@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Failed sign-ins are limited per account and address. Many of them slow sign-in down before they block it, and they never keep out a browser or address that signed in since the last password change.
 - Changing a password or role, or disabling an account, also ends what it had pending: connecting single sign-on and unused runner codes.
 - Connecting single sign-on to an account, or disconnecting it, asks for its current password. In the API, `disconnectSSO` takes `currentPassword`.
+- When a first single sign-on matches an account here, the unfinished connection stays on the server, tied to the browser that started it, for 10 minutes and one use. An account that is connected to another identity is not connected again, and a refusal says what to ask an admin.
 - Making an instance admin, setting someone's password, importing accounts and adding, changing or turning on a sign-in provider asks the acting admin for their own current password. API clients send it as `currentPassword`.
 - A GraphQL request may contain one operation that takes a password, such as `login`, and 30 fields when it comes from someone not signed in.
 - `X-Forwarded-For` is only fully trusted from the addresses in `TRUSTED_PROXIES`.

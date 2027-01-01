@@ -276,6 +276,7 @@ func forgetPending(ctx context.Context, tx *sql.Tx, userID int64) error {
 func forgetSignIns(ctx context.Context, tx *sql.Tx, userID int64) error {
 	for _, stmt := range []string{
 		"DELETE FROM oauth_states WHERE link_user_id = ?",
+		"DELETE FROM oauth_pending_links WHERE user_id = ?",
 		"DELETE FROM known_addresses WHERE user_id = ?",
 	} {
 		if _, err := tx.ExecContext(ctx, stmt, userID); err != nil {

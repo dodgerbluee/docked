@@ -1143,3 +1143,21 @@ func migrateSignInRecords(ctx context.Context, tx *sql.Tx) error {
 	)`)
 	return err
 }
+
+// migratePendingLinks (0022): identities waiting for the password of the account
+// they are to be connected to.
+func migratePendingLinks(ctx context.Context, tx *sql.Tx) error {
+	if _, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS oauth_pending_links (
+		browser_hash TEXT PRIMARY KEY,
+		user_id INTEGER NOT NULL,
+		token_version INTEGER NOT NULL,
+		provider TEXT NOT NULL,
+		issuer TEXT NOT NULL,
+		subject TEXT NOT NULL,
+		expires_at INTEGER NOT NULL,
+		FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+	)`); err != nil {
+		return err
+	}
+	return txCreateIndex(ctx, tx, "idx_oauth_pending_links_user_id", "oauth_pending_links", "user_id", false)
+}
