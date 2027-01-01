@@ -134,6 +134,7 @@ func newAuthTestRouter(database *sql.DB) http.Handler {
 			r.Use(auth.StrictMiddleware(authTestSecret, database))
 			r.Get("/auth/export-users", ExportUsers(database))
 			r.Get("/user/export-config", ExportUserConfig(database))
+			r.Post("/user/import-config", ImportUserConfig(database))
 			r.Post("/auth/logout", Logout(database, authTestSecret))
 			r.Get("/avatars", GetAvatar(database))
 			r.Get("/avatars/user/{userId}", GetAvatarByUserId(database))

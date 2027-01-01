@@ -681,6 +681,8 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 			// with no per-route limiter).
 			r.Get("/auth/export-users", handlers.ExportUsers(database))
 			r.Get("/user/export-config", handlers.ExportUserConfig(database))
+			r.With(apimiddleware.RateLimit(writeLimiter, apimiddleware.RESTTooManyRequests)).
+				Post("/user/import-config", handlers.ImportUserConfig(database))
 			r.Post("/auth/logout", handlers.Logout(database, cfg.JWTSecret))
 
 			// The web app's cookie session (see auth.CookieSessions).

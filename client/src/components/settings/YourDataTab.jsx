@@ -11,10 +11,12 @@ import LoadError from "../ui/LoadError";
 import Switch from "../ui/Switch";
 import DataTab from "./DataTab";
 import DeleteAccountModal from "./account/DeleteAccountModal";
+import ImportSettingsModal from "./ImportSettingsModal";
 
 /** What Docked keeps for this account: take it out, look at it, delete it. */
 export default function YourDataTab({ account, refreshAccount, onSignOut }) {
   const [deleting, setDeleting] = useState(false);
+  const [importing, setImporting] = useState(false);
   const { exporting, exportError, handleExport } = useExport();
   const developer = useDeveloperMode();
   const { deleteAccount } = useAccountActions({ refreshAccount, onSignOut });
@@ -43,6 +45,14 @@ export default function YourDataTab({ account, refreshAccount, onSignOut }) {
               onClick={() => handleExport("/api/user/export-config", "docked-config-export")}
             >
               {exporting ? "Exporting…" : "Export settings"}
+            </Button>
+          </SettingRow>
+          <SettingRow
+            title="Settings import"
+            detail="Adds the repos, batch schedule and preferences from an export to your account."
+          >
+            <Button variant="outline" size="sm" onClick={() => setImporting(true)}>
+              Import settings
             </Button>
           </SettingRow>
           {account?.hasPassword && (
@@ -80,6 +90,8 @@ export default function YourDataTab({ account, refreshAccount, onSignOut }) {
       </SettingSection>
 
       {developer.enabled && <DataTab />}
+
+      {importing && <ImportSettingsModal onClose={() => setImporting(false)} />}
 
       {deleting && (
         <DeleteAccountModal

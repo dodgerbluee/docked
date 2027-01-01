@@ -577,25 +577,19 @@ An instance admin sends their own password as `currentPassword`. A new instance 
 
 ### POST `/api/user/import-config`
 
-**Protected** - Import user configuration
+**Protected** - Import the caller's own settings: repos, batch schedule and preferences. It only adds repos, and leaves out sources and webhooks, because the export has no keys or addresses.
 
-**Request Body:**
-
-```json
-{
-  "portainerInstances": [...],
-  "discordWebhooks": [...],
-  "trackedApps": [...],
-  "batchConfig": {...}
-}
-```
+**Request Body:** the `data` of an export.
 
 **Response:**
 
 ```json
 {
   "success": true,
-  "message": "Configuration imported successfully"
+  "appsAdded": 3,
+  "appsKnown": 1,
+  "sourcesLeftOut": 1,
+  "webhooksLeftOut": 2
 }
 ```
 
