@@ -65,32 +65,32 @@
   background: var(--dodger-blue-dark);
   border-color: var(--dodger-blue-dark);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(30, 144, 255, 0.3);
+  box-shadow: 0 4px 12px var(--c-sky-30);
 }
 
 .secondary {
-  background: rgba(128, 128, 128, 0.2);
+  background: var(--c-gray-20);
   color: var(--text-secondary);
   border: 1px solid var(--text-secondary);
 }
 
 .secondary:hover:not(:disabled) {
-  background: rgba(128, 128, 128, 0.3);
+  background: var(--c-gray-30);
   color: var(--text-primary);
   border-color: var(--text-primary);
 }
 
 .danger {
-  background: #c8252a;
+  background: var(--c-danger-fill);
   color: white;
-  border: 1px solid #c8252a;
+  border: 1px solid var(--c-danger-fill);
 }
 
 .danger:hover:not(:disabled) {
-  background: #a81d21;
-  border-color: #a81d21;
+  background: var(--c-danger-fill-hover);
+  border-color: var(--c-danger-fill-hover);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(220, 53, 69, 0.3);
+  box-shadow: 0 4px 12px var(--c-crimson-30);
 }
 
 .ghost {
@@ -137,12 +137,12 @@
 }
 
 :global(body.dark-mode) .primary {
-  background: #1a73c8;
-  border-color: #1a73c8;
+  background: var(--c-azure-dark);
+  border-color: var(--c-azure-dark);
 }
 
 :global(body.dark-mode) .primary:hover:not(:disabled) {
-  box-shadow: 0 4px 12px rgba(30, 136, 229, 0.4);
+  box-shadow: 0 4px 12px var(--c-azure-40);
 }
 
 /* Mobile-specific adjustments */

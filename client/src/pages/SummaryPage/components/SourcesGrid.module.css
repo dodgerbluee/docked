@@ -51,7 +51,7 @@
 
 .instanceCard:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 12px var(--c-black-20);
   border-color: var(--color-primary);
 }
 
@@ -114,7 +114,7 @@
 }
 
 .statItem.unused .statValue {
-  color: #a855f7; /* Purple for unused images */
+  color: var(--c-purple); /* Purple for unused images */
 }
 
 .statLabel {
@@ -127,15 +127,15 @@
 
 /* Color variants for hover effects */
 .statItem.updates:hover {
-  background: rgba(245, 158, 11, 0.05);
+  background: var(--c-amber-05);
 }
 
 .statItem.current:hover {
-  background: rgba(16, 185, 129, 0.05);
+  background: var(--c-emerald-05);
 }
 
 .statItem.unused:hover {
-  background: rgba(168, 85, 247, 0.05);
+  background: var(--c-purple-05);
 }
 
 /* Empty State */

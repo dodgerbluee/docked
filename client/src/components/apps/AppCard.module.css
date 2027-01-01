@@ -20,11 +20,11 @@
 
 /* Left border update indicator */
 .updateAvailable {
-  border-left: 2px solid #f59e0b;
+  border-left: 2px solid var(--c-amber);
 }
 
 .updateCurrent {
-  border-left: 2px solid #10b981;
+  border-left: 2px solid var(--c-emerald);
 }
 
 .content {
@@ -134,15 +134,15 @@
 }
 
 .versionCurrent {
-  background: rgba(16, 185, 129, 0.1);
+  background: var(--c-emerald-10);
   color: var(--text-success);
-  border: 1px solid rgba(16, 185, 129, 0.25);
+  border: 1px solid var(--c-emerald-25);
 }
 
 .versionOutdated {
-  background: rgba(245, 158, 11, 0.1);
+  background: var(--c-amber-10);
   color: var(--text-warning);
-  border: 1px solid rgba(245, 158, 11, 0.25);
+  border: 1px solid var(--c-amber-25);
 }
 
 .versionArrow {
@@ -161,9 +161,9 @@
   font-size: 0.8125rem;
   padding: 2px 7px;
   border-radius: 10px;
-  background: rgba(245, 158, 11, 0.1);
+  background: var(--c-amber-10);
   color: var(--text-warning);
-  border: 1px solid rgba(245, 158, 11, 0.25);
+  border: 1px solid var(--c-amber-25);
   white-space: nowrap;
 }
 
@@ -197,7 +197,7 @@
 .opBtn:hover:not(:disabled) {
   background: var(--dodger-blue);
   border-color: var(--dodger-blue);
-  color: #fff;
+  color: var(--c-white);
 }
 
 :global(body.dark-mode) .opBtn:hover:not(:disabled) {
@@ -211,8 +211,8 @@
 }
 
 .opBtnActive {
-  background: rgba(245, 158, 11, 0.08);
-  border-color: rgba(245, 158, 11, 0.4);
+  background: var(--c-amber-08);
+  border-color: var(--c-amber-40);
   color: var(--text-warning);
 }
 
@@ -248,13 +248,13 @@
 }
 
 .lastRunOk {
-  background: rgba(16, 185, 129, 0.12);
+  background: var(--c-emerald-12);
   color: var(--text-success);
 }
 
 .lastRunFail {
-  background: rgba(239, 68, 68, 0.12);
-  color: var(--dodger-red, #ef4444);
+  background: var(--c-red-12);
+  color: var(--dodger-red, var(--c-red));
 }
 
 .neverRunLabel {
@@ -278,7 +278,7 @@
 .card.selected {
   background: color-mix(in srgb, var(--dodger-blue) 9%, var(--bg-secondary));
   border-color: var(--dodger-blue);
-  border-left-color: #f59e0b;
+  border-left-color: var(--c-amber);
 }
 .bulkCheck {
   width: 16px;
@@ -296,10 +296,10 @@
 .assigned {
   border-color: var(--dodger-blue);
   color: var(--dodger-blue);
-  background: rgba(30, 144, 255, 0.12);
+  background: var(--c-sky-12);
 }
 :global(body.dark-mode) .assigned {
-  color: #90caff;
+  color: var(--c-sky-pale);
 }
 .skipReason {
   color: var(--text-secondary);

@@ -31,7 +31,7 @@
 .input:focus {
   outline: none;
   border-color: var(--dodger-blue);
-  box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.1);
+  box-shadow: 0 0 0 3px var(--c-sky-10);
 }
 
 .input:disabled {
@@ -46,7 +46,7 @@
 
 .inputError:focus {
   border-color: var(--dodger-red);
-  box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.1);
+  box-shadow: 0 0 0 3px var(--c-crimson-10);
 }
 
 .errorMessage {

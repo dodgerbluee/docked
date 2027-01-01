@@ -117,20 +117,20 @@
 
 .statItem.clickable:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 12px var(--c-black-20);
   border-color: currentColor;
 }
 
 .statItem.success {
   color: var(--text-success);
-  border-color: rgba(16, 185, 129, 0.35);
-  background: rgba(16, 185, 129, 0.06);
+  border-color: var(--c-emerald-35);
+  background: var(--c-emerald-06);
 }
 
 .statItem.warning {
-  color: #a855f7;
-  border-color: rgba(168, 85, 247, 0.35);
-  background: rgba(168, 85, 247, 0.06);
+  color: var(--c-purple);
+  border-color: var(--c-purple-35);
+  background: var(--c-purple-06);
 }
 
 .statIcon {
@@ -151,7 +151,7 @@
 }
 
 .statItem.success .statIcon {
-  background: rgba(16, 185, 129, 0.2);
+  background: var(--c-emerald-20);
   opacity: 1;
 }
 
@@ -161,13 +161,13 @@
 }
 
 .statItem.warning .statIcon {
-  background: rgba(168, 85, 247, 0.2);
+  background: var(--c-purple-20);
   opacity: 1;
 }
 
 .statItem.warning .statIcon svg {
   filter: none;
-  color: #a855f7;
+  color: var(--c-purple);
 }
 
 .statContent {
@@ -233,11 +233,11 @@
 }
 
 .progressBarSegment.inUse {
-  background: linear-gradient(90deg, #10b981, #059669);
+  background: linear-gradient(90deg, var(--c-emerald), var(--c-emerald-dark));
 }
 
 .progressBarSegment.unused {
-  background: linear-gradient(90deg, #a855f7, #7c3aed);
+  background: linear-gradient(90deg, var(--c-purple), var(--c-violet-dark));
 }
 
 .progressBarLegend {
@@ -259,11 +259,11 @@
 }
 
 .progressBarLegend .legendDot.inUse {
-  background: #10b981;
+  background: var(--c-emerald);
 }
 
 .progressBarLegend .legendDot.unused {
-  background: #a855f7;
+  background: var(--c-purple);
 }
 
 .progressBarLegend .legendLabel {

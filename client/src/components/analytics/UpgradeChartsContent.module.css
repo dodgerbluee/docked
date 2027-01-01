@@ -31,12 +31,12 @@
 
 .statItem:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 8px 16px var(--c-black-10);
   border-color: var(--dodger-blue);
 }
 
 :global(body.dark-mode) .statItem:hover {
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 8px 16px var(--c-black-30);
 }
 
 .statIcon {
@@ -89,12 +89,12 @@
 
 .chartCard:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 12px 24px var(--c-black-15);
   border-color: var(--dodger-blue);
 }
 
 :global(body.dark-mode) .chartCard:hover {
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 12px 24px var(--c-black-40);
 }
 
 .chartCardWide {
@@ -108,12 +108,12 @@
 
 .chartCardWide:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 12px 24px var(--c-black-15);
   border-color: var(--dodger-blue);
 }
 
 :global(body.dark-mode) .chartCardWide:hover {
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 12px 24px var(--c-black-40);
 }
 
 .chartTitle {
@@ -134,12 +134,12 @@
 
 .funFactsCard:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 12px 24px var(--c-black-15);
   border-color: var(--dodger-blue);
 }
 
 :global(body.dark-mode) .funFactsCard:hover {
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 12px 24px var(--c-black-40);
 }
 
 .funFacts {
@@ -176,12 +176,12 @@
   border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 12px;
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 8px 16px var(--c-black-20);
 }
 
 :global(body.dark-mode) .tooltip {
-  background: #1a1a1a;
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.5);
+  background: var(--c-night);
+  box-shadow: 0 8px 16px var(--c-black-50);
 }
 
 .tooltipLabel {
@@ -277,7 +277,7 @@
 .heatmapCell:hover {
   transform: scale(1.15);
   z-index: 10;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 8px var(--c-black-20);
   border-color: var(--dodger-blue);
 }
 
@@ -285,7 +285,7 @@
   font-size: 0.8125rem;
   font-weight: 700;
   color: white;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 1px 2px var(--c-black-50);
 }
 
 .heatmapHourLabels {

@@ -233,13 +233,13 @@
 .deleteButtonHover:hover:not(:disabled) {
   border-color: var(--dodger-red) !important;
   color: var(--text-danger) !important;
-  background-color: rgba(239, 62, 66, 0.1) !important;
+  background-color: var(--c-dodger-red-10) !important;
 }
 
 :global(body.dark-mode) .deleteButtonHover:hover:not(:disabled) {
   border-color: var(--dodger-red) !important;
   color: var(--text-danger) !important;
-  background-color: rgba(239, 62, 66, 0.15) !important;
+  background-color: var(--c-dodger-red-15) !important;
 }
 
 .alertContainer {

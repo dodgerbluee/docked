@@ -30,11 +30,11 @@
 }
 
 .card_success {
-  border-left: 3px solid var(--success-green, #10b981);
+  border-left: 3px solid var(--success-green, var(--c-emerald));
 }
 
 .card_error {
-  border-left: 3px solid var(--dodger-red, #ef4444);
+  border-left: 3px solid var(--dodger-red, var(--c-red));
 }
 
 .cardMain {
@@ -66,12 +66,12 @@
 }
 
 .successIcon {
-  color: var(--success-green, #10b981);
+  color: var(--success-green, var(--c-emerald));
   flex-shrink: 0;
 }
 
 .errorIcon {
-  color: var(--dodger-red, #ef4444);
+  color: var(--dodger-red, var(--c-red));
   flex-shrink: 0;
 }
 
@@ -107,13 +107,13 @@
 
 .statusLabel {
   font-size: 0.85rem;
-  color: var(--success-green, #10b981);
+  color: var(--success-green, var(--c-emerald));
   font-weight: 500;
 }
 
 .errorMessage {
   font-size: 0.85rem;
-  color: var(--dodger-red, #ef4444);
+  color: var(--dodger-red, var(--c-red));
   max-width: 240px;
   white-space: nowrap;
   overflow: hidden;

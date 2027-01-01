@@ -97,7 +97,7 @@
 .searchInput:focus {
   outline: none;
   border-color: var(--dodger-blue);
-  box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.1);
+  box-shadow: 0 0 0 3px var(--c-sky-10);
 }
 
 .searchInput::placeholder {
@@ -154,7 +154,7 @@
 }
 
 :global(body.dark-mode) .filterSelect option {
-  background: #1e1e1e;
+  background: var(--c-night-raised);
   color: var(--text-primary);
 }
 
@@ -200,15 +200,15 @@
 
 .historyCard:hover {
   border-color: var(--dodger-blue);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px var(--c-black-08);
 }
 
 :global(body.dark-mode) .historyCard:hover {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 2px 8px var(--c-black-25);
 }
 
 .historyCardFailed {
-  border-left: 3px solid #ef4444;
+  border-left: 3px solid var(--c-red);
 }
 
 .cardHeader {
@@ -254,7 +254,7 @@
 .opBadge {
   padding: 2px 8px;
   border-radius: 10px;
-  background: rgba(30, 144, 255, 0.1);
+  background: var(--c-sky-10);
   color: var(--dodger-blue);
   font-size: 0.8125rem;
   font-weight: 500;
@@ -263,7 +263,7 @@
 }
 
 :global(body.dark-mode) .opBadge {
-  background: rgba(30, 144, 255, 0.18);
+  background: var(--c-sky-18);
   color: var(--dodger-blue-light);
 }
 
@@ -306,12 +306,12 @@
 }
 
 .exitOk {
-  background: rgba(16, 185, 129, 0.12);
+  background: var(--c-emerald-12);
   color: var(--text-success);
 }
 
 .exitFail {
-  background: rgba(239, 68, 68, 0.12);
+  background: var(--c-red-12);
   color: var(--text-danger);
 }
 

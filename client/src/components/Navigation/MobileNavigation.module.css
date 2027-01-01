@@ -57,7 +57,7 @@
   justify-content: center;
   padding: 0 4px;
   line-height: 1;
-  box-shadow: 0 1px 3px rgba(0, 90, 156, 0.3);
+  box-shadow: 0 1px 3px var(--c-dodger-navy-30);
 }
 
 .active {

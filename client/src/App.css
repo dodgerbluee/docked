@@ -13,13 +13,13 @@
 
 /* Reusable danger/red button classes */
 .danger-button {
-  background: rgba(239, 62, 66, 0.2) !important;
+  background: var(--c-dodger-red-20) !important;
   border-color: var(--dodger-red) !important;
   color: var(--text-danger) !important;
 }
 
 .danger-button:hover:not(:disabled) {
-  background: rgba(239, 62, 66, 0.3) !important;
+  background: var(--c-dodger-red-30) !important;
   border-color: var(--dodger-red) !important;
 }
 
@@ -41,7 +41,7 @@
 /* Reusable primary/blue button class */
 .primary-button {
   padding: 10px 20px;
-  background: rgba(30, 144, 255, 0.2);
+  background: var(--c-sky-20);
   color: var(--dodger-blue);
   border: 1px solid var(--dodger-blue);
   border-radius: 8px;
@@ -53,19 +53,19 @@
 }
 
 body.dark-mode .primary-button {
-  background: rgba(30, 144, 255, 0.2);
+  background: var(--c-sky-20);
   color: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
 }
 
 .primary-button:hover:not(:disabled) {
-  background: rgba(30, 144, 255, 0.3);
+  background: var(--c-sky-30);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 90, 156, 0.4);
+  box-shadow: 0 4px 12px var(--c-dodger-navy-40);
 }
 
 body.dark-mode .primary-button:hover:not(:disabled) {
-  box-shadow: 0 4px 12px rgba(30, 136, 229, 0.4);
+  box-shadow: 0 4px 12px var(--c-azure-40);
 }
 
 .primary-button:active:not(:disabled) {
@@ -110,7 +110,7 @@ body.dark-mode .primary-button:hover:not(:disabled) {
 .App-header h1 {
   font-size: 1.9rem;
   margin: 0;
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+  text-shadow: 2px 2px 4px var(--c-black-30);
   color: white;
   text-align: left;
   cursor: pointer;
@@ -133,9 +133,9 @@ body.dark-mode .primary-button:hover:not(:disabled) {
 
 .theme-toggle-button {
   padding: 10px;
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--c-white-20);
   color: white;
-  border: 2px solid rgba(255, 255, 255, 0.3);
+  border: 2px solid var(--c-white-30);
   border-radius: 8px;
   font-size: 1.2rem;
   cursor: pointer;
@@ -149,16 +149,16 @@ body.dark-mode .primary-button:hover:not(:disabled) {
 }
 
 .theme-toggle-button:hover {
-  background: rgba(255, 255, 255, 0.3);
-  border-color: rgba(255, 255, 255, 0.5);
+  background: var(--c-white-30);
+  border-color: var(--c-white-50);
   transform: translateY(-2px);
 }
 
 .refresh-button {
   padding: 10px;
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--c-white-20);
   color: white;
-  border: 2px solid rgba(255, 255, 255, 0.3);
+  border: 2px solid var(--c-white-30);
   border-radius: 8px;
   font-size: 1.2rem;
   cursor: pointer;
@@ -172,8 +172,8 @@ body.dark-mode .primary-button:hover:not(:disabled) {
 }
 
 .refresh-button:hover {
-  background: rgba(255, 255, 255, 0.3);
-  border-color: rgba(255, 255, 255, 0.5);
+  background: var(--c-white-30);
+  border-color: var(--c-white-50);
   transform: translateY(-2px);
 }
 
@@ -194,9 +194,9 @@ body.dark-mode .primary-button:hover:not(:disabled) {
 .settings-button,
 .logout-button {
   padding: 10px 16px;
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--c-white-20);
   color: white;
-  border: 2px solid rgba(255, 255, 255, 0.3);
+  border: 2px solid var(--c-white-30);
   border-radius: 8px;
   font-size: 1.2rem;
   cursor: pointer;
@@ -210,14 +210,14 @@ body.dark-mode .primary-button:hover:not(:disabled) {
 }
 
 .settings-button:hover {
-  background: rgba(255, 255, 255, 0.3);
-  border-color: rgba(255, 255, 255, 0.5);
+  background: var(--c-white-30);
+  border-color: var(--c-white-50);
   transform: translateY(-2px);
 }
 
 .settings-button.active {
-  background: rgba(255, 255, 255, 0.4);
-  border-color: rgba(255, 255, 255, 0.6);
+  background: var(--c-white-40);
+  border-color: var(--c-white-60);
 }
 
 .settings-button svg {
@@ -233,13 +233,13 @@ body.dark-mode .primary-button:hover:not(:disabled) {
 }
 
 .logout-button {
-  background: rgba(239, 62, 66, 0.2);
-  border-color: rgba(239, 62, 66, 0.3);
+  background: var(--c-dodger-red-20);
+  border-color: var(--c-dodger-red-30);
 }
 
 .logout-button:hover {
-  background: rgba(239, 62, 66, 0.3);
-  border-color: rgba(239, 62, 66, 0.5);
+  background: var(--c-dodger-red-30);
+  border-color: var(--c-dodger-red-50);
   transform: translateY(-2px);
 }
 
@@ -284,14 +284,14 @@ body.dark-mode .primary-button:hover:not(:disabled) {
   font-size: 0.9rem;
   margin-left: auto;
   padding: 6px 12px;
-  background: rgba(0, 90, 156, 0.1);
+  background: var(--c-dodger-navy-10);
   border-radius: 6px;
   animation: fadeIn 0.3s ease-in;
 }
 
 body.dark-mode .instance-loading-indicator {
   color: var(--dodger-blue-light);
-  background: rgba(30, 136, 229, 0.15);
+  background: var(--c-azure-15);
 }
 
 .instance-loading-indicator svg {
@@ -332,11 +332,11 @@ body.dark-mode .instance-loading-indicator {
 
 .tab:hover {
   color: var(--dodger-blue);
-  background: rgba(0, 90, 156, 0.05);
+  background: var(--c-dodger-navy-05);
 }
 
 body.dark-mode .tab:hover {
-  background: rgba(30, 136, 229, 0.1);
+  background: var(--c-azure-10);
 }
 
 .tab.active {
@@ -364,7 +364,7 @@ body.dark-mode .tab.active {
   align-items: center;
   justify-content: center;
   line-height: 1;
-  box-shadow: 0 2px 4px rgba(0, 90, 156, 0.3);
+  box-shadow: 0 2px 4px var(--c-dodger-navy-30);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   letter-spacing: 0;
   position: relative;
@@ -378,7 +378,7 @@ body.dark-mode .tab.active {
   left: -100%;
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  background: linear-gradient(90deg, transparent, var(--c-white-20), transparent);
   transition: left 0.5s;
 }
 
@@ -388,16 +388,16 @@ body.dark-mode .tab.active {
 
 .tab-badge:hover {
   transform: translateY(-1px);
-  box-shadow: 0 4px 8px rgba(0, 90, 156, 0.4);
+  box-shadow: 0 4px 8px var(--c-dodger-navy-40);
 }
 
 body.dark-mode .tab-badge {
   background: var(--dodger-blue);
-  box-shadow: 0 2px 4px rgba(30, 136, 229, 0.4);
+  box-shadow: 0 2px 4px var(--c-azure-40);
 }
 
 body.dark-mode .tab-badge:hover {
-  box-shadow: 0 4px 8px rgba(30, 136, 229, 0.5);
+  box-shadow: 0 4px 8px var(--c-azure-50);
 }
 
 .content-tab .tab-badge {
@@ -716,7 +716,7 @@ body.dark-mode .instance-stat .stat-number.current {
   color: white;
   padding: 16px 24px;
   z-index: var(--z-header);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 4px 12px var(--c-black-15);
   animation: slideDown 0.3s ease-out;
 }
 
@@ -779,7 +779,7 @@ body.dark-mode .instance-stat .stat-number.current {
 .pull-status-text span {
   font-size: 0.85rem;
   opacity: 0.9;
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--c-white-90);
 }
 
 .loading,
@@ -792,7 +792,7 @@ body.dark-mode .instance-stat .stat-number.current {
 
 .error {
   color: var(--text-danger);
-  background: rgba(239, 62, 66, 0.1);
+  background: var(--c-dodger-red-10);
   border-radius: 8px;
   margin-bottom: 15px;
   border: 1px solid var(--dodger-red);
@@ -846,14 +846,14 @@ body.dark-mode .stack-group {
 }
 
 .stack-header:hover {
-  background-color: rgba(0, 90, 156, 0.05);
+  background-color: var(--c-dodger-navy-05);
   border-radius: 4px;
   padding: 8px;
   margin-bottom: 7px;
 }
 
 body.dark-mode .stack-header:hover {
-  background-color: rgba(30, 136, 229, 0.1);
+  background-color: var(--c-azure-10);
 }
 
 .stack-header-left {
@@ -899,7 +899,7 @@ body.dark-mode .stack-toggle {
 }
 
 .update-count {
-  background: rgba(239, 62, 66, 0.2);
+  background: var(--c-dodger-red-20);
   color: var(--text-danger);
   padding: 3px 10px;
   border-radius: 10px;
@@ -958,7 +958,7 @@ body.dark-mode .up-to-date-section h2 {
 
 .batch-upgrade-button {
   padding: 6px 14px;
-  background: rgba(30, 144, 255, 0.2);
+  background: var(--c-sky-20);
   color: var(--dodger-blue);
   border: 1px solid var(--dodger-blue);
   border-radius: 6px;
@@ -970,18 +970,18 @@ body.dark-mode .up-to-date-section h2 {
 }
 
 body.dark-mode .batch-upgrade-button {
-  background: rgba(30, 144, 255, 0.2);
+  background: var(--c-sky-20);
   color: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
 }
 
 .batch-upgrade-button:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 90, 156, 0.4);
+  box-shadow: 0 4px 12px var(--c-dodger-navy-40);
 }
 
 body.dark-mode .batch-upgrade-button:hover:not(:disabled) {
-  box-shadow: 0 4px 12px rgba(30, 136, 229, 0.4);
+  box-shadow: 0 4px 12px var(--c-azure-40);
 }
 
 .batch-upgrade-button:disabled {
@@ -1160,7 +1160,7 @@ body.dark-mode .current-badge {
 .delete-image-button {
   width: 100%;
   padding: 10px 16px;
-  background: linear-gradient(135deg, var(--dodger-red) 0%, #c02a2e 100%);
+  background: linear-gradient(135deg, var(--dodger-red) 0%, var(--c-dodger-red-dark) 100%);
   color: white;
   border: none;
   border-radius: 6px;
@@ -1172,7 +1172,7 @@ body.dark-mode .current-badge {
 
 .delete-image-button:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(239, 62, 66, 0.4);
+  box-shadow: 0 4px 12px var(--c-dodger-red-40);
 }
 
 .delete-image-button:active:not(:disabled) {
@@ -1432,11 +1432,11 @@ body.dark-mode .upgrade-button {
 
 .upgrade-button:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 90, 156, 0.4);
+  box-shadow: 0 4px 12px var(--c-dodger-navy-40);
 }
 
 body.dark-mode .upgrade-button:hover:not(:disabled) {
-  box-shadow: 0 4px 12px rgba(30, 136, 229, 0.4);
+  box-shadow: 0 4px 12px var(--c-azure-40);
 }
 
 .upgrade-button:active:not(:disabled) {

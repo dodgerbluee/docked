@@ -248,9 +248,9 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                     <stop offset="95%" stopColor={COLORS.error} stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                <XAxis dataKey="date" stroke="rgba(255,255,255,0.5)" />
-                <YAxis stroke="rgba(255,255,255,0.5)" />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
+                <XAxis dataKey="date" stroke="var(--c-white-50)" />
+                <YAxis stroke="var(--c-white-50)" />
                 <Tooltip content={<CustomTooltip />} />
                 <Legend />
                 <Area
@@ -278,9 +278,9 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
             <h2 className={styles.chartTitle}>Weekly activity trend</h2>
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={overviewChartData.weeklyComparison}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                <XAxis dataKey="week" stroke="rgba(255,255,255,0.5)" />
-                <YAxis stroke="rgba(255,255,255,0.5)" />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
+                <XAxis dataKey="week" stroke="var(--c-white-50)" />
+                <YAxis stroke="var(--c-white-50)" />
                 <Tooltip content={<CustomTooltip />} />
                 <Legend />
                 <Bar dataKey="success" stackId="a" fill={COLORS.success} name="Successful" />
@@ -292,9 +292,9 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
             <h2 className={styles.chartTitle}>Success rate trend</h2>
             <ResponsiveContainer width="100%" height={300}>
               <LineChart data={overviewChartData.successRateOverTime}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                <XAxis dataKey="date" stroke="rgba(255,255,255,0.5)" />
-                <YAxis stroke="rgba(255,255,255,0.5)" domain={[0, 100]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
+                <XAxis dataKey="date" stroke="var(--c-white-50)" />
+                <YAxis stroke="var(--c-white-50)" domain={[0, 100]} />
                 <Tooltip content={<CustomTooltip />} />
                 <Legend />
                 <Line
@@ -313,9 +313,9 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
               <h2 className={styles.chartTitle}>Upgrades by Source Instance</h2>
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={overviewChartData.upgradesByInstance}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                  <XAxis dataKey="name" stroke="rgba(255,255,255,0.5)" />
-                  <YAxis stroke="rgba(255,255,255,0.5)" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
+                  <XAxis dataKey="name" stroke="var(--c-white-50)" />
+                  <YAxis stroke="var(--c-white-50)" />
                   <Tooltip content={<CustomTooltip />} />
                   <Bar dataKey="count" fill={COLORS.primary} name="Upgrades">
                     {overviewChartData.upgradesByInstance.map((entry, index) => (
@@ -388,14 +388,9 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 <h2 className={styles.chartTitle}>Top 10 most upgraded containers</h2>
                 <ResponsiveContainer width="100%" height={280}>
                   <BarChart data={chartData.topContainers} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                    <XAxis type="number" stroke="rgba(255,255,255,0.5)" />
-                    <YAxis
-                      type="category"
-                      dataKey="name"
-                      width={150}
-                      stroke="rgba(255,255,255,0.5)"
-                    />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
+                    <XAxis type="number" stroke="var(--c-white-50)" />
+                    <YAxis type="category" dataKey="name" width={150} stroke="var(--c-white-50)" />
                     <Tooltip content={<CustomTooltip />} />
                     <Bar dataKey="count" fill={COLORS.primary} name="Upgrades" />
                   </BarChart>
@@ -405,15 +400,15 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 <h2 className={styles.chartTitle}>Success rate by container (top 10)</h2>
                 <ResponsiveContainer width="100%" height={280}>
                   <BarChart data={chartData.successRateByContainer}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
                     <XAxis
                       dataKey="name"
                       angle={-45}
                       textAnchor="end"
                       height={100}
-                      stroke="rgba(255,255,255,0.5)"
+                      stroke="var(--c-white-50)"
                     />
-                    <YAxis domain={[0, 100]} stroke="rgba(255,255,255,0.5)" />
+                    <YAxis domain={[0, 100]} stroke="var(--c-white-50)" />
                     <Tooltip content={<CustomTooltip />} />
                     <Bar dataKey="rate" fill={COLORS.success} name="Success rate %" />
                   </BarChart>
@@ -440,14 +435,9 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 <h2 className={styles.chartTitle}>Top 10 most upgraded tracked repos</h2>
                 <ResponsiveContainer width="100%" height={280}>
                   <BarChart data={trackedAppChartData.topContainers} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                    <XAxis type="number" stroke="rgba(255,255,255,0.5)" />
-                    <YAxis
-                      type="category"
-                      dataKey="name"
-                      width={150}
-                      stroke="rgba(255,255,255,0.5)"
-                    />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
+                    <XAxis type="number" stroke="var(--c-white-50)" />
+                    <YAxis type="category" dataKey="name" width={150} stroke="var(--c-white-50)" />
                     <Tooltip content={<CustomTooltip />} />
                     <Bar dataKey="count" fill={COLORS.purple} name="Upgrades" />
                   </BarChart>
@@ -457,15 +447,15 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 <h2 className={styles.chartTitle}>Success rate by tracked repo (top 10)</h2>
                 <ResponsiveContainer width="100%" height={280}>
                   <BarChart data={trackedAppChartData.successRateByContainer}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
                     <XAxis
                       dataKey="name"
                       angle={-45}
                       textAnchor="end"
                       height={100}
-                      stroke="rgba(255,255,255,0.5)"
+                      stroke="var(--c-white-50)"
                     />
-                    <YAxis domain={[0, 100]} stroke="rgba(255,255,255,0.5)" />
+                    <YAxis domain={[0, 100]} stroke="var(--c-white-50)" />
                     <Tooltip content={<CustomTooltip />} />
                     <Bar dataKey="rate" fill={COLORS.success} name="Success rate %" />
                   </BarChart>
@@ -485,9 +475,9 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                         <stop offset="95%" stopColor={COLORS.error} stopOpacity={0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                    <XAxis dataKey="date" stroke="rgba(255,255,255,0.5)" />
-                    <YAxis stroke="rgba(255,255,255,0.5)" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
+                    <XAxis dataKey="date" stroke="var(--c-white-50)" />
+                    <YAxis stroke="var(--c-white-50)" />
                     <Tooltip content={<CustomTooltip />} />
                     <Legend />
                     <Area
@@ -515,9 +505,9 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 <h2 className={styles.chartTitle}>Weekly activity trend</h2>
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={trackedAppChartData.weeklyComparison}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                    <XAxis dataKey="week" stroke="rgba(255,255,255,0.5)" />
-                    <YAxis stroke="rgba(255,255,255,0.5)" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
+                    <XAxis dataKey="week" stroke="var(--c-white-50)" />
+                    <YAxis stroke="var(--c-white-50)" />
                     <Tooltip content={<CustomTooltip />} />
                     <Legend />
                     <Bar dataKey="success" stackId="a" fill={COLORS.purple} name="Successful" />
@@ -573,9 +563,9 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                   <h2 className={styles.chartTitle}>Apps by runner</h2>
                   <ResponsiveContainer width="100%" height={280}>
                     <BarChart data={appsChartData.appsByRunner}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                      <XAxis dataKey="name" stroke="rgba(255,255,255,0.5)" />
-                      <YAxis stroke="rgba(255,255,255,0.5)" allowDecimals={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
+                      <XAxis dataKey="name" stroke="var(--c-white-50)" />
+                      <YAxis stroke="var(--c-white-50)" allowDecimals={false} />
                       <Tooltip content={<CustomTooltip />} />
                       <Bar dataKey="count" fill={COLORS.primary} name="Apps">
                         {appsChartData.appsByRunner.map((entry, index) => (
@@ -636,9 +626,9 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                           <stop offset="95%" stopColor={COLORS.error} stopOpacity={0} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                      <XAxis dataKey="date" stroke="rgba(255,255,255,0.5)" />
-                      <YAxis stroke="rgba(255,255,255,0.5)" allowDecimals={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
+                      <XAxis dataKey="date" stroke="var(--c-white-50)" />
+                      <YAxis stroke="var(--c-white-50)" allowDecimals={false} />
                       <Tooltip content={<CustomTooltip />} />
                       <Legend />
                       <Area
@@ -668,13 +658,13 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                   <h2 className={styles.chartTitle}>Most run operations</h2>
                   <ResponsiveContainer width="100%" height={280}>
                     <BarChart data={appsChartData.topOps} layout="vertical">
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                      <XAxis type="number" stroke="rgba(255,255,255,0.5)" allowDecimals={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
+                      <XAxis type="number" stroke="var(--c-white-50)" allowDecimals={false} />
                       <YAxis
                         type="category"
                         dataKey="name"
                         width={150}
-                        stroke="rgba(255,255,255,0.5)"
+                        stroke="var(--c-white-50)"
                         tick={{ fontSize: 13 }}
                       />
                       <Tooltip content={<CustomTooltip />} />
@@ -732,9 +722,9 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 <h2 className={styles.chartTitle}>Average upgrade duration over time</h2>
                 <ResponsiveContainer width="100%" height={300}>
                   <LineChart data={chartData.avgDurationOverTime}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                    <XAxis dataKey="date" stroke="rgba(255,255,255,0.5)" />
-                    <YAxis stroke="rgba(255,255,255,0.5)" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
+                    <XAxis dataKey="date" stroke="var(--c-white-50)" />
+                    <YAxis stroke="var(--c-white-50)" />
                     <Tooltip content={<CustomTooltip />} />
                     <Legend />
                     <Line
@@ -752,9 +742,9 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 <h2 className={styles.chartTitle}>Upgrade duration distribution</h2>
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={chartData.durationDistribution}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                    <XAxis dataKey="range" stroke="rgba(255,255,255,0.5)" />
-                    <YAxis stroke="rgba(255,255,255,0.5)" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
+                    <XAxis dataKey="range" stroke="var(--c-white-50)" />
+                    <YAxis stroke="var(--c-white-50)" />
                     <Tooltip content={<CustomTooltip />} />
                     <Bar dataKey="count" fill={COLORS.cyan} name="Upgrades" />
                   </BarChart>
@@ -781,9 +771,9 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 <h2 className={styles.chartTitle}>Upgrades by day of week</h2>
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={chartData.upgradesByDayOfWeek}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                    <XAxis dataKey="day" stroke="rgba(255,255,255,0.5)" />
-                    <YAxis stroke="rgba(255,255,255,0.5)" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
+                    <XAxis dataKey="day" stroke="var(--c-white-50)" />
+                    <YAxis stroke="var(--c-white-50)" />
                     <Tooltip content={<CustomTooltip />} />
                     <Bar dataKey="count" fill={COLORS.indigo} name="Upgrades" />
                   </BarChart>
@@ -793,9 +783,9 @@ function UpgradeChartsContent({ containerHistory = [], trackedAppHistory = [], a
                 <h2 className={styles.chartTitle}>Upgrades by hour of day</h2>
                 <ResponsiveContainer width="100%" height={300}>
                   <LineChart data={chartData.upgradesByHour}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                    <XAxis dataKey="hour" stroke="rgba(255,255,255,0.5)" />
-                    <YAxis stroke="rgba(255,255,255,0.5)" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--c-white-10)" />
+                    <XAxis dataKey="hour" stroke="var(--c-white-50)" />
+                    <YAxis stroke="var(--c-white-50)" />
                     <Tooltip content={<CustomTooltip />} />
                     <Line
                       type="monotone"

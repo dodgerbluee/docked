@@ -10,14 +10,14 @@ body {
     "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background: linear-gradient(135deg, #005a9c 0%, #003d6b 100%);
+  background: linear-gradient(135deg, var(--c-dodger-navy) 0%, var(--c-dodger-navy-dark) 100%);
   min-height: 100vh;
   padding: 20px;
   transition: background 0.3s ease;
 }
 
 body.dark-mode {
-  background: #121212;
+  background: var(--c-night-deep);
 }
 
 code {
@@ -36,7 +36,7 @@ code {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.1);
+  background: var(--c-black-10);
   border-radius: 5px;
   border: 2px solid transparent;
   background-clip: padding-box;
@@ -50,40 +50,40 @@ code {
 html:hover ::-webkit-scrollbar-thumb,
 html.scrolling ::-webkit-scrollbar-thumb {
   opacity: 1;
-  background: rgba(0, 0, 0, 0.5);
+  background: var(--c-black-50);
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 0, 0, 0.7) !important;
+  background: var(--c-black-70) !important;
   background-clip: padding-box;
 }
 
 body.dark-mode ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--c-white-10);
   background-clip: padding-box;
 }
 
 body.dark-mode html:hover ::-webkit-scrollbar-thumb,
 body.dark-mode html.scrolling ::-webkit-scrollbar-thumb {
   opacity: 1;
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--c-white-50);
   background-clip: padding-box;
 }
 
 body.dark-mode ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.7) !important;
+  background: var(--c-white-70) !important;
   background-clip: padding-box;
 }
 
 /* Firefox scrollbar styling - thin and subtle */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.3) transparent;
+  scrollbar-color: var(--c-black-30) transparent;
 }
 
 body.dark-mode * {
-  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  scrollbar-color: var(--c-white-30) transparent;
 }
 
 /* Prevent scrollbar from taking up space */
@@ -101,13 +101,13 @@ html {
 
 /* Error modal with red background */
 .error-modal-red {
-  background: rgba(239, 68, 68, 0.15) !important;
-  border: 2px solid rgba(239, 68, 68, 0.4) !important;
+  background: var(--c-red-15) !important;
+  border: 2px solid var(--c-red-40) !important;
 }
 
 .error-modal-red > div[class*="header"] {
-  background: rgba(239, 68, 68, 0.1) !important;
-  border-bottom: 1px solid rgba(239, 68, 68, 0.3) !important;
+  background: var(--c-red-10) !important;
+  border-bottom: 1px solid var(--c-red-30) !important;
 }
 
 .error-modal-red > div[class*="header"] > h3[class*="title"] {

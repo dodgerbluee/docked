@@ -12,7 +12,7 @@
   height: 80px;
   margin: 0 auto;
   border-radius: 50%;
-  background: rgba(239, 68, 68, 0.1);
+  background: var(--c-red-10);
   color: var(--text-danger);
 }
 
@@ -36,8 +36,8 @@
 
 .errorMessage {
   padding: 16px;
-  background: rgba(239, 68, 68, 0.05);
-  border: 1px solid rgba(239, 68, 68, 0.2);
+  background: var(--c-red-05);
+  border: 1px solid var(--c-red-20);
   border-radius: 8px;
   border-left: 4px solid var(--dodger-red);
   color: var(--text-primary);
@@ -101,12 +101,12 @@
 
 /* Dark mode adjustments */
 :global(body.dark-mode) .errorIcon {
-  background: rgba(239, 68, 68, 0.15);
+  background: var(--c-red-15);
 }
 
 :global(body.dark-mode) .errorMessage {
-  background: rgba(239, 68, 68, 0.08);
-  border-color: rgba(239, 68, 68, 0.3);
+  background: var(--c-red-08);
+  border-color: var(--c-red-30);
 }
 
 :global(body.dark-mode) .detailsContent {

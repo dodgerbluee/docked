@@ -102,7 +102,7 @@
 }
 
 .scoreLabel.status-blue {
-  color: #3b82f6;
+  color: var(--c-blue);
 }
 
 .scoreLabel.status-orange {
@@ -138,20 +138,20 @@
 
 .statItem.clickable:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 12px var(--c-black-20);
   border-color: currentColor;
 }
 
 .statItem.success {
   color: var(--text-success);
-  border-color: rgba(16, 185, 129, 0.35);
-  background: rgba(16, 185, 129, 0.06);
+  border-color: var(--c-emerald-35);
+  background: var(--c-emerald-06);
 }
 
 .statItem.warning {
   color: var(--text-warning);
-  border-color: rgba(245, 158, 11, 0.35);
-  background: rgba(245, 158, 11, 0.06);
+  border-color: var(--c-amber-35);
+  background: var(--c-amber-06);
 }
 
 .statIcon {
@@ -172,7 +172,7 @@
 }
 
 .statItem.success .statIcon {
-  background: rgba(16, 185, 129, 0.2);
+  background: var(--c-emerald-20);
   opacity: 1;
 }
 
@@ -182,7 +182,7 @@
 }
 
 .statItem.warning .statIcon {
-  background: rgba(245, 158, 11, 0.2);
+  background: var(--c-amber-20);
   opacity: 1;
 }
 
@@ -232,11 +232,11 @@
 }
 
 .healthBarSegment.upToDate {
-  background: linear-gradient(90deg, #10b981, #059669);
+  background: linear-gradient(90deg, var(--c-emerald), var(--c-emerald-dark));
 }
 
 .healthBarSegment.needsUpdate {
-  background: linear-gradient(90deg, #f59e0b, #d97706);
+  background: linear-gradient(90deg, var(--c-amber), var(--c-amber-deep));
 }
 
 .healthBarLegend {
@@ -258,11 +258,11 @@
 }
 
 .legendDot.upToDate {
-  background: #10b981;
+  background: var(--c-emerald);
 }
 
 .legendDot.needsUpdate {
-  background: #f59e0b;
+  background: var(--c-amber);
 }
 
 .legendLabel {

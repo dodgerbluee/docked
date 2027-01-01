@@ -27,48 +27,48 @@
 
 /* Job Type Badge Variants */
 .jobTypeDockerHub {
-  background: linear-gradient(135deg, rgba(0, 90, 156, 0.15) 0%, rgba(0, 90, 156, 0.25) 100%);
+  background: linear-gradient(135deg, var(--c-dodger-navy-15) 0%, var(--c-dodger-navy-25) 100%);
   color: var(--dodger-blue);
-  border-color: rgba(0, 90, 156, 0.3);
+  border-color: var(--c-dodger-navy-30);
 }
 
 .jobTypeDockerHub:hover {
-  background: linear-gradient(135deg, rgba(0, 90, 156, 0.25) 0%, rgba(0, 90, 156, 0.35) 100%);
+  background: linear-gradient(135deg, var(--c-dodger-navy-25) 0%, var(--c-dodger-navy-35) 100%);
   border-color: var(--dodger-blue);
 }
 
 .jobTypeTrackedApps {
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(139, 92, 246, 0.25) 100%);
+  background: linear-gradient(135deg, var(--c-violet-15) 0%, var(--c-violet-25) 100%);
   color: var(--tracked-apps-purple);
-  border-color: rgba(139, 92, 246, 0.3);
+  border-color: var(--c-violet-30);
 }
 
 .jobTypeTrackedApps:hover {
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.25) 0%, rgba(139, 92, 246, 0.35) 100%);
+  background: linear-gradient(135deg, var(--c-violet-25) 0%, var(--c-violet-35) 100%);
   border-color: var(--tracked-apps-purple);
 }
 
 .jobTypeAppVersionScan {
-  background: linear-gradient(135deg, rgba(20, 184, 166, 0.15) 0%, rgba(20, 184, 166, 0.25) 100%);
-  color: rgb(13, 148, 136);
-  border-color: rgba(20, 184, 166, 0.3);
+  background: linear-gradient(135deg, var(--c-teal-15) 0%, var(--c-teal-25) 100%);
+  color: var(--c-teal-dark);
+  border-color: var(--c-teal-30);
 }
 
 .jobTypeAppVersionScan:hover {
-  background: linear-gradient(135deg, rgba(20, 184, 166, 0.25) 0%, rgba(20, 184, 166, 0.35) 100%);
-  border-color: rgb(20, 184, 166);
+  background: linear-gradient(135deg, var(--c-teal-25) 0%, var(--c-teal-35) 100%);
+  border-color: var(--c-teal);
 }
 
 .jobTypeUnknown {
-  background: rgba(156, 163, 175, 0.2);
-  color: #9ca3af;
+  background: var(--c-silver-20);
+  color: var(--c-silver);
 }
 
 /* Status Badge Variants */
 .statusRunning {
-  background: linear-gradient(135deg, rgba(0, 90, 156, 0.15) 0%, rgba(0, 90, 156, 0.25) 100%);
+  background: linear-gradient(135deg, var(--c-dodger-navy-15) 0%, var(--c-dodger-navy-25) 100%);
   color: var(--dodger-blue);
-  border-color: rgba(0, 90, 156, 0.3);
+  border-color: var(--c-dodger-navy-30);
   animation: pulse 2s ease-in-out infinite;
   position: relative;
 }
@@ -88,7 +88,7 @@
   position: absolute;
   inset: 0;
   border-radius: 12px;
-  background: rgba(0, 90, 156, 0.3);
+  background: var(--c-dodger-navy-30);
   animation: pulseRing 2s ease-in-out infinite;
   z-index: -1;
 }
@@ -109,20 +109,20 @@
 }
 
 .statusCompleted {
-  background: linear-gradient(135deg, rgba(34, 197, 94, 0.15) 0%, rgba(34, 197, 94, 0.25) 100%);
+  background: linear-gradient(135deg, var(--c-green-15) 0%, var(--c-green-25) 100%);
   color: var(--text-success);
-  border-color: rgba(34, 197, 94, 0.3);
+  border-color: var(--c-green-30);
 }
 
 .statusFailed {
-  background: linear-gradient(135deg, rgba(239, 62, 66, 0.15) 0%, rgba(239, 62, 66, 0.25) 100%);
+  background: linear-gradient(135deg, var(--c-dodger-red-15) 0%, var(--c-dodger-red-25) 100%);
   color: var(--text-danger);
-  border-color: rgba(239, 62, 66, 0.3);
+  border-color: var(--c-dodger-red-30);
 }
 
 /* Manual Badge */
 .manualBadge {
-  background: linear-gradient(135deg, rgba(239, 62, 66, 0.15) 0%, rgba(239, 62, 66, 0.25) 100%);
+  background: linear-gradient(135deg, var(--c-dodger-red-15) 0%, var(--c-dodger-red-25) 100%);
   color: var(--text-danger);
-  border-color: rgba(239, 62, 66, 0.3);
+  border-color: var(--c-dodger-red-30);
 }

@@ -44,7 +44,7 @@
 }
 
 :global(body.dark-mode) .optionIcon {
-  color: #ffffff;
+  color: var(--c-white);
 }
 
 .notConfigured {

@@ -81,7 +81,7 @@
 .imageCard {
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
-  border-left: 2px solid #a855f7 !important;
+  border-left: 2px solid var(--c-purple) !important;
   border-radius: 8px;
   padding: 16px;
   transition:
@@ -96,16 +96,16 @@
 .imageCard:hover {
   transform: translateY(-3px);
   box-shadow: 0 4px 12px var(--shadow);
-  border-left: 2px solid #a855f7 !important;
+  border-left: 2px solid var(--c-purple) !important;
   border-color: var(--border-color);
 }
 
 :global(body.dark-mode) .imageCard {
-  border-left: 2px solid #a855f7 !important;
+  border-left: 2px solid var(--c-purple) !important;
 }
 
 :global(body.dark-mode) .imageCard:hover {
-  border-left: 2px solid #a855f7 !important;
+  border-left: 2px solid var(--c-purple) !important;
 }
 
 .clickableCard {
@@ -182,12 +182,12 @@
 
 .checkbox:hover::before {
   border-color: var(--dodger-blue);
-  box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.1);
+  box-shadow: 0 0 0 3px var(--c-sky-10);
 }
 
 :global(body.dark-mode) .checkbox:hover::before {
   border-color: var(--dodger-blue-light);
-  box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.15);
+  box-shadow: 0 0 0 3px var(--c-azure-15);
 }
 
 .checkbox:has(input[type="checkbox"]:checked)::before {
@@ -224,12 +224,12 @@
 
 .checkbox:has(input[type="checkbox"]:focus-visible)::before {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.2);
+  box-shadow: 0 0 0 3px var(--c-sky-20);
   border-color: var(--dodger-blue);
 }
 
 :global(body.dark-mode) .checkbox:has(input[type="checkbox"]:focus-visible)::before {
-  box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.3);
+  box-shadow: 0 0 0 3px var(--c-azure-30);
   border-color: var(--dodger-blue-light);
 }
 
@@ -375,14 +375,14 @@
 .portainerBadge:hover {
   color: var(--dodger-blue);
   border-color: var(--dodger-blue);
-  background: rgba(30, 144, 255, 0.1);
+  background: var(--c-sky-10);
   text-decoration: none;
 }
 
 :global(body.dark-mode) .portainerBadge:hover {
   color: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
-  background: rgba(30, 136, 229, 0.15);
+  background: var(--c-azure-15);
 }
 
 .emptyState {

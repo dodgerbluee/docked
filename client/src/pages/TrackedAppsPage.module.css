@@ -269,8 +269,8 @@
 }
 
 .errorMessage {
-  background: rgba(239, 62, 66, 0.1);
-  border: 1px solid rgba(239, 62, 66, 0.3);
+  background: var(--c-dodger-red-10);
+  border: 1px solid var(--c-dodger-red-30);
   color: var(--text-danger);
   padding: 12px;
   border-radius: 6px;
@@ -278,7 +278,7 @@
 }
 
 .successMessage {
-  background: rgba(30, 144, 255, 0.2);
+  background: var(--c-sky-20);
   border: 1px solid var(--dodger-blue);
   color: var(--dodger-blue);
   padding: 12px;

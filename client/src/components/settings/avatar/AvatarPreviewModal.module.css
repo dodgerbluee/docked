@@ -34,7 +34,7 @@
   border-radius: 8px;
   pointer-events: none;
   box-sizing: border-box;
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 9999px var(--c-black-50);
 }
 
 .controls {

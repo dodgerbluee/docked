@@ -80,32 +80,32 @@
 }
 
 .badgeImmediate {
-  background: rgba(30, 144, 255, 0.12);
+  background: var(--c-sky-12);
   color: var(--dodger-blue);
 }
 
 :global(body.dark-mode) .badgeImmediate {
-  background: rgba(30, 144, 255, 0.2);
+  background: var(--c-sky-20);
   color: var(--dodger-blue-light);
 }
 
 .badgeScheduled {
-  background: rgba(139, 92, 246, 0.12);
-  color: #7c3aed;
+  background: var(--c-violet-12);
+  color: var(--c-violet-dark);
 }
 
 :global(body.dark-mode) .badgeScheduled {
-  background: rgba(139, 92, 246, 0.2);
-  color: #a78bfa;
+  background: var(--c-violet-20);
+  color: var(--c-violet-light);
 }
 
 .badgeDryRun {
-  background: rgba(245, 158, 11, 0.12);
+  background: var(--c-amber-12);
   color: var(--text-warning);
 }
 
 :global(body.dark-mode) .badgeDryRun {
-  background: rgba(245, 158, 11, 0.2);
+  background: var(--c-amber-20);
   color: var(--text-warning);
 }
 
@@ -219,26 +219,26 @@
 
 .actionButton:hover {
   color: var(--dodger-blue);
-  background: rgba(30, 144, 255, 0.08);
+  background: var(--c-sky-08);
 }
 
 :global(body.dark-mode) .actionButton:hover {
   color: var(--dodger-blue-light);
-  background: rgba(30, 144, 255, 0.15);
+  background: var(--c-sky-15);
 }
 
 .dryRunAction:hover {
   color: var(--text-warning) !important;
-  background: rgba(245, 158, 11, 0.08) !important;
+  background: var(--c-amber-08) !important;
 }
 
 :global(body.dark-mode) .dryRunAction:hover {
   color: var(--text-warning) !important;
-  background: rgba(245, 158, 11, 0.15) !important;
+  background: var(--c-amber-15) !important;
 }
 
 .badgeExecution {
-  background: rgba(128, 128, 128, 0.1);
+  background: var(--c-gray-10);
   font-size: 0.8125rem;
 }
 

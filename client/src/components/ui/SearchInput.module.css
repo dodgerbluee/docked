@@ -39,7 +39,7 @@
 .searchInput:focus {
   outline: none;
   border-color: var(--dodger-blue);
-  box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.1);
+  box-shadow: 0 0 0 3px var(--c-sky-10);
 }
 
 .searchInput:disabled {
@@ -50,7 +50,7 @@
 
 :global(body.dark-mode) .searchInput:focus {
   border-color: var(--dodger-blue-light);
-  box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.2);
+  box-shadow: 0 0 0 3px var(--c-azure-20);
 }
 
 .clearButton {

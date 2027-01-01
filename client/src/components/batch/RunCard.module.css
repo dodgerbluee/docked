@@ -118,7 +118,7 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
-  background: rgba(239, 68, 68, 0.1);
+  background: var(--c-red-10);
   border-radius: 8px;
   padding: 20px;
 }
