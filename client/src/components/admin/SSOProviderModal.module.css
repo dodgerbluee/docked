@@ -1,10 +1,118 @@
+/* Three steps: two side by side, the last one below them. */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+
+.step {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+}
+
+.step > :last-child {
+  margin-bottom: 0;
+}
+
+.filled {
+  border-color: transparent;
+  background: var(--bg-tertiary);
+}
+
+.last {
+  padding-bottom: 0;
+  border-color: transparent;
+}
+
+.stepHead {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.stepHead h3 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.stepHead p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.number {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  color: var(--bg-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  column-gap: 16px;
+}
+
+/* Setting rows without the card that holds them on a page. */
+.switches > div > div:first-child {
+  flex-wrap: nowrap;
+  min-height: 0;
+  padding: 4px 0 12px;
+}
+
+.callback {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.label {
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.address {
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* At the left of the buttons that close the popup. */
 .test {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 240px;
   align-items: center;
   gap: 12px;
-  margin-bottom: 16px;
-  font-size: 0.9375rem;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.test > button {
+  flex-shrink: 0;
 }
 
 .good {
@@ -12,6 +120,14 @@
 }
 
 .bad {
+  min-width: 0;
   color: var(--text-danger);
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  .test {
+    flex-basis: 100%;
+  }
 }

@@ -42,10 +42,12 @@ export function SettingRow({ title, icon, badge, badgeTone, detail, children }) 
     <div className={styles.row}>
       {icon && <div className={styles.icon}>{icon}</div>}
       <div className={styles.rowText}>
-        <div className={styles.rowTitle}>
-          <span>{title}</span>
-          {badge && <StatusBadge tone={badgeTone}>{badge}</StatusBadge>}
-        </div>
+        {title && (
+          <div className={styles.rowTitle}>
+            <span>{title}</span>
+            {badge && <StatusBadge tone={badgeTone}>{badge}</StatusBadge>}
+          </div>
+        )}
         {detail && <div className={styles.rowDetail}>{detail}</div>}
       </div>
       {children && <div className={styles.control}>{children}</div>}
@@ -54,7 +56,7 @@ export function SettingRow({ title, icon, badge, badgeTone, detail, children }) 
 }
 
 SettingRow.propTypes = {
-  title: PropTypes.node.isRequired,
+  title: PropTypes.node,
   icon: PropTypes.node,
   badge: PropTypes.string,
   badgeTone: PropTypes.oneOf(["neutral", "good", "bad"]),

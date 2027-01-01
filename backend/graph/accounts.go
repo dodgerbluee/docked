@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"strings"
 
@@ -210,6 +211,74 @@ func (r *Resolver) editAccount(ctx context.Context, adminID, id int64, in model.
 		return nil, err
 	}
 	return r.loadUser(ctx, id)
+}
+
+// disconnectSelf removes the caller's single sign-on. It takes their password, so
+// a stolen session cannot do it.
+func (r *Resolver) disconnectSelf(ctx context.Context, uid int64, password string) error {
+	user, err := db.GetUserByID(ctx, r.DB, uid)
+	if err != nil {
+		return err
+	}
+	if user == nil {
+		return errors.New("user not found")
+	}
+	if user.OAuthProvider.String == "" {
+		return errors.New("This account is not connected to single sign-on")
+	}
+	if user.PasswordHash.String == "" {
+		return errors.New("This account has no password, so single sign-on is the only way into this account. Ask an admin to set a password first, then disconnect it.")
+	}
+	if !r.passwordSignsIn(ctx, user) {
+		return errors.New("Signing in with a password is turned off, so single sign-on is the only way into this account")
+	}
+	if password == "" {
+		return errors.New("Enter your current password")
+	}
+	if err := auth.ConfirmPassword(ctx, user, password); err != nil {
+		return err
+	}
+	done, err := db.UnlinkOAuth(ctx, r.DB, uid)
+	if err != nil {
+		return err
+	}
+	if !done {
+		return errors.New("The account changed meanwhile. Try again.")
+	}
+	return nil
+}
+
+// disconnectUser removes the single sign-on of someone else.
+func (r *Resolver) disconnectUser(ctx context.Context, adminID, id int64) error {
+	if id == adminID {
+		return errors.New("Disconnect your own single sign-on in Settings > Account")
+	}
+	user, err := db.GetUserByID(ctx, r.DB, id)
+	if err != nil {
+		return err
+	}
+	if user == nil {
+		return errors.New("user not found")
+	}
+	if user.OAuthProvider.String == "" {
+		return errors.New("This account is not connected to single sign-on")
+	}
+	if user.PasswordHash.String == "" {
+		return errors.New("Set a password first, or they can't get in")
+	}
+	if !r.passwordSignsIn(ctx, user) {
+		return errors.New("Signing in with a password is turned off, so they couldn't get in. Turn it on in Admin > Sign-in first.")
+	}
+	done, err := db.UnlinkOAuthByAdmin(ctx, r.DB, id)
+	if err != nil {
+		return err
+	}
+	if !done {
+		return errors.New("The account changed meanwhile. Try again.")
+	}
+	slog.Info("an admin disconnected the single sign-on of an account",
+		"adminID", adminID, "userID", id, "username", user.Username, "provider", user.OAuthProvider.String)
+	return nil
 }
 
 // changeProfile edits the caller's own account and returns fresh tokens, since

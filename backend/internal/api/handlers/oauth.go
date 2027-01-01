@@ -144,6 +144,11 @@ func OAuthLogin(registry *oauth.Registry, cfg config.OAuthConfig, database *sql.
 	}
 }
 
+// CallbackURL is where a provider sends people back to.
+func CallbackURL(r *http.Request) string {
+	return fmt.Sprintf("%s://%s/api/auth/oauth/callback", requestProtocol(r), requestHost(r))
+}
+
 // startOAuthFlow stores the state, PKCE verifier and nonce of a new redirect,
 // ties it to this browser with a cookie and returns the provider's address.
 // link is set when a signed-in user is connecting their account.
@@ -160,7 +165,7 @@ func startOAuthFlow(w http.ResponseWriter, r *http.Request, database *sql.DB, pr
 	if err != nil {
 		return "", err
 	}
-	callbackURL := fmt.Sprintf("%s://%s/api/auth/oauth/callback", requestProtocol(r), requestHost(r))
+	callbackURL := CallbackURL(r)
 	if link != nil {
 		err = db.CreateOAuthLinkState(r.Context(), database, state, codeVerifier, nonce, &callbackURL, &provider.Name, link.UserID, link.TokenVersion)
 	} else {

@@ -232,9 +232,36 @@ func LinkOAuthToUser(ctx context.Context, database *sql.DB, userID, tokenVersion
 	return nil
 }
 
+// UnlinkOAuthByAdmin removes the provider identity of a user who has a password,
+// ends their sessions and forgets their unfinished connections and where they
+// signed in from. Their rights are the same, so runner codes stay. It reports
+// false when there was nothing to remove.
+func UnlinkOAuthByAdmin(ctx context.Context, database *sql.DB, userID int64) (bool, error) {
+	tx, err := database.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback() //nolint:errcheck // no-op after commit
+	done, err := unlinkOAuth(ctx, tx, userID)
+	if err != nil || !done {
+		return false, err
+	}
+	if _, err := tx.ExecContext(ctx, "UPDATE users SET token_version = token_version + 1 WHERE id = ?", userID); err != nil {
+		return false, fmt.Errorf("end the sessions of an account: %w", err)
+	}
+	if err := forgetSignIns(ctx, tx, userID); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
+}
+
 // UnlinkOAuth removes the provider identity from a user who can still sign in
 // with a password. It reports false when there was nothing to remove.
 func UnlinkOAuth(ctx context.Context, database *sql.DB, userID int64) (bool, error) {
+	return unlinkOAuth(ctx, database, userID)
+}
+
+func unlinkOAuth(ctx context.Context, database execer, userID int64) (bool, error) {
 	res, err := database.ExecContext(ctx,
 		`UPDATE users SET oauth_provider = NULL, oauth_provider_id = NULL, oauth_issuer = NULL, updated_at = CURRENT_TIMESTAMP
 		 WHERE id = ? AND COALESCE(oauth_provider, '') != '' AND COALESCE(password_hash, '') != ''`, userID)

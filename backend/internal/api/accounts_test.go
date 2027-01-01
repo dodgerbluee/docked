@@ -123,11 +123,11 @@ func TestOwnProfileAndAccount(t *testing.T) {
 	if got := string(r.Data["me"]); got != `{"username":"basil","name":"Basil","email":"basil@example.com"}` {
 		t.Fatalf("me = %s", got)
 	}
-	wantGQLError(t, env.gql(t, member, `mutation { disconnectSSO { success } }`, nil), "not connected to single sign-on")
+	wantGQLError(t, env.gql(t, member, `mutation { disconnectSSO(currentPassword: "memberpass") { success } }`, nil), "not connected to single sign-on")
 	if _, err := env.database.Exec("UPDATE users SET oauth_provider = 'sso', oauth_provider_id = '1', password_hash = NULL WHERE id = ?", env.adminID); err != nil {
 		t.Fatal(err)
 	}
-	wantGQLError(t, env.gql(t, env.token(t, env.adminID, "admin"), `mutation { disconnectSSO { success } }`, nil), "only way into this account")
+	wantGQLError(t, env.gql(t, env.token(t, env.adminID, "admin"), `mutation { disconnectSSO(currentPassword: "adminpass") { success } }`, nil), "only way into this account")
 	wantGQLError(t, env.gql(t, member, `mutation { deleteAccount(currentPassword: "nope") { success } }`, nil), "incorrect")
 	mustGQL(t, env.gql(t, member, `mutation { deleteAccount(currentPassword: "memberpass") { success } }`, nil))
 	if u, err := db.GetUserByID(context.Background(), env.database, env.memberID); err != nil || u != nil {
@@ -962,6 +962,12 @@ var ownRoutes = map[string]func(env *testEnv, t *testing.T, token, password stri
 	"profile, name":  ownMutation(`mutation($p: String!) { updateProfile(input: {username: "renamed", currentPassword: $p}) { success } }`),
 	"profile, email": ownMutation(`mutation($p: String!) { updateProfile(input: {email: "new@example.com", currentPassword: $p}) { success } }`),
 	"delete account": ownMutation(`mutation($p: String!) { deleteAccount(currentPassword: $p) { success } }`),
+	"disconnect SSO": func(env *testEnv, t *testing.T, token, password string) (int, string) {
+		if _, err := env.database.Exec("UPDATE users SET oauth_provider = 'sso', oauth_provider_id = '1' WHERE id = ?", env.memberID); err != nil {
+			t.Fatal(err)
+		}
+		return ownMutation(`mutation($p: String!) { disconnectSSO(currentPassword: $p) { success } }`)(env, t, token, password)
+	},
 	"connect to SSO": func(env *testEnv, t *testing.T, token, password string) (int, string) {
 		req, _ := http.NewRequest(http.MethodPost, env.ts.URL+"/api/auth/oauth/connect", strings.NewReader(`{"provider":"sso","currentPassword":"`+password+`"}`))
 		req.Header.Set("Authorization", "Bearer "+token)

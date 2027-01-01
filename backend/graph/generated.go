@@ -384,7 +384,8 @@ type ComplexityRoot struct {
 		DeleteSSOProvider            func(childComplexity int, id string) int
 		DeleteTrackedApp             func(childComplexity int, id string) int
 		DeleteUser                   func(childComplexity int, userID string) int
-		DisconnectSso                func(childComplexity int) int
+		DisconnectSso                func(childComplexity int, currentPassword string) int
+		DisconnectUserSso            func(childComplexity int, userID string) int
 		DryRunIntent                 func(childComplexity int, id string) int
 		GenerateEnrollmentToken      func(childComplexity int) int
 		GenerateInstanceAdminToken   func(childComplexity int, username string) int
@@ -408,7 +409,7 @@ type ComplexityRoot struct {
 		StartContainer               func(childComplexity int, containerID string, runnerID string) int
 		TestDiscordWebhook           func(childComplexity int, id string) int
 		TestDiscordWebhookURL        func(childComplexity int, webhookURL string) int
-		TestSSOProvider              func(childComplexity int, issuerURL string) int
+		TestSSOProvider              func(childComplexity int, input model.TestSSOProviderInput) int
 		TriggerBatchJob              func(childComplexity int, jobType *model.BatchJobType, idempotencyKey *string) int
 		TriggerIntent                func(childComplexity int, id string, idempotencyKey *string) int
 		UninstallRunner              func(childComplexity int, runnerID string) int
@@ -443,19 +444,6 @@ type ComplexityRoot struct {
 		Scopes    func(childComplexity int) int
 		Type      func(childComplexity int) int
 		UpdatedAt func(childComplexity int) int
-	}
-
-	OIDCDiscovery struct {
-		Endpoints       func(childComplexity int) int
-		Issuer          func(childComplexity int) int
-		ScopesSupported func(childComplexity int) int
-	}
-
-	OIDCDiscoveryEndpoints struct {
-		Authorization func(childComplexity int) int
-		Jwks          func(childComplexity int) int
-		Token         func(childComplexity int) int
-		Userinfo      func(childComplexity int) int
 	}
 
 	Operation struct {
@@ -619,25 +607,25 @@ type ComplexityRoot struct {
 	}
 
 	SSOProvider struct {
-		AutoRegister func(childComplexity int) int
-		ClientID     func(childComplexity int) int
-		ClientSecret func(childComplexity int) int
-		CreatedAt    func(childComplexity int) int
-		DefaultRole  func(childComplexity int) int
-		DisplayName  func(childComplexity int) int
-		Enabled      func(childComplexity int) int
-		ID           func(childComplexity int) int
-		IssuerURL    func(childComplexity int) int
-		Name         func(childComplexity int) int
-		ProviderType func(childComplexity int) int
-		Scopes       func(childComplexity int) int
-		UpdatedAt    func(childComplexity int) int
+		AutoRegister    func(childComplexity int) int
+		ClientID        func(childComplexity int) int
+		ClientSecret    func(childComplexity int) int
+		CreatedAt       func(childComplexity int) int
+		DefaultRole     func(childComplexity int) int
+		DisplayName     func(childComplexity int) int
+		Enabled         func(childComplexity int) int
+		HasClientSecret func(childComplexity int) int
+		ID              func(childComplexity int) int
+		IssuerURL       func(childComplexity int) int
+		Name            func(childComplexity int) int
+		ProviderType    func(childComplexity int) int
+		Scopes          func(childComplexity int) int
+		UpdatedAt       func(childComplexity int) int
 	}
 
 	SSOProviderTestResult struct {
-		Discovery func(childComplexity int) int
-		Error     func(childComplexity int) int
-		Valid     func(childComplexity int) int
+		Reason func(childComplexity int) int
+		Works  func(childComplexity int) int
 	}
 
 	SSOSettings struct {
@@ -887,7 +875,8 @@ type MutationResolver interface {
 	VerifyInstanceAdminToken(ctx context.Context, username string, token string) (*model.BootstrapResult, error)
 	UpdateProfile(ctx context.Context, input model.UpdateProfileInput) (*model.UpdateUsernameResult, error)
 	DeleteAccount(ctx context.Context, currentPassword string) (*model.SuccessResult, error)
-	DisconnectSso(ctx context.Context) (*model.SuccessResult, error)
+	DisconnectSso(ctx context.Context, currentPassword string) (*model.SuccessResult, error)
+	DisconnectUserSso(ctx context.Context, userID string) (*model.SuccessResult, error)
 	CreateUser(ctx context.Context, input model.CreateUserInput) (*model.User, error)
 	UpdateUser(ctx context.Context, id string, input model.UpdateUserInput) (*model.User, error)
 	SetUserPassword(ctx context.Context, userID string, newPassword string, currentPassword *string) (*model.SuccessResult, error)
@@ -940,7 +929,7 @@ type MutationResolver interface {
 	CreateSSOProvider(ctx context.Context, input model.CreateSSOProviderInput) (*model.SuccessResult, error)
 	UpdateSSOProvider(ctx context.Context, id string, input model.UpdateSSOProviderInput) (*model.SuccessResult, error)
 	DeleteSSOProvider(ctx context.Context, id string) (*model.SuccessResult, error)
-	TestSSOProvider(ctx context.Context, issuerURL string) (*model.SSOProviderTestResult, error)
+	TestSSOProvider(ctx context.Context, input model.TestSSOProviderInput) (*model.SSOProviderTestResult, error)
 	SetSSOSettings(ctx context.Context, allowLocalLogin bool) (*model.SuccessResult, error)
 	SetAllowRegistration(ctx context.Context, allowed bool) (*model.SuccessResult, error)
 	UploadAvatar(ctx context.Context, file model.Upload) (*model.SuccessResult, error)
@@ -2641,7 +2630,23 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			break
 		}
 
-		return e.ComplexityRoot.Mutation.DisconnectSso(childComplexity), true
+		args, err := ec.field_Mutation_disconnectSSO_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.DisconnectSso(childComplexity, args["currentPassword"].(string)), true
+	case "Mutation.disconnectUserSSO":
+		if e.ComplexityRoot.Mutation.DisconnectUserSso == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_disconnectUserSSO_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.DisconnectUserSso(childComplexity, args["userId"].(string)), true
 	case "Mutation.dryRunIntent":
 		if e.ComplexityRoot.Mutation.DryRunIntent == nil {
 			break
@@ -2895,7 +2900,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.TestSSOProvider(childComplexity, args["issuerUrl"].(string)), true
+		return e.ComplexityRoot.Mutation.TestSSOProvider(childComplexity, args["input"].(model.TestSSOProviderInput)), true
 	case "Mutation.triggerBatchJob":
 		if e.ComplexityRoot.Mutation.TriggerBatchJob == nil {
 			break
@@ -3193,50 +3198,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.OAuthProvider.UpdatedAt(childComplexity), true
-
-	case "OIDCDiscovery.endpoints":
-		if e.ComplexityRoot.OIDCDiscovery.Endpoints == nil {
-			break
-		}
-
-		return e.ComplexityRoot.OIDCDiscovery.Endpoints(childComplexity), true
-	case "OIDCDiscovery.issuer":
-		if e.ComplexityRoot.OIDCDiscovery.Issuer == nil {
-			break
-		}
-
-		return e.ComplexityRoot.OIDCDiscovery.Issuer(childComplexity), true
-	case "OIDCDiscovery.scopesSupported":
-		if e.ComplexityRoot.OIDCDiscovery.ScopesSupported == nil {
-			break
-		}
-
-		return e.ComplexityRoot.OIDCDiscovery.ScopesSupported(childComplexity), true
-
-	case "OIDCDiscoveryEndpoints.authorization":
-		if e.ComplexityRoot.OIDCDiscoveryEndpoints.Authorization == nil {
-			break
-		}
-
-		return e.ComplexityRoot.OIDCDiscoveryEndpoints.Authorization(childComplexity), true
-	case "OIDCDiscoveryEndpoints.jwks":
-		if e.ComplexityRoot.OIDCDiscoveryEndpoints.Jwks == nil {
-			break
-		}
-
-		return e.ComplexityRoot.OIDCDiscoveryEndpoints.Jwks(childComplexity), true
-	case "OIDCDiscoveryEndpoints.token":
-		if e.ComplexityRoot.OIDCDiscoveryEndpoints.Token == nil {
-			break
-		}
-
-		return e.ComplexityRoot.OIDCDiscoveryEndpoints.Token(childComplexity), true
-	case "OIDCDiscoveryEndpoints.userinfo":
-		if e.ComplexityRoot.OIDCDiscoveryEndpoints.Userinfo == nil {
-			break
-		}
-
-		return e.ComplexityRoot.OIDCDiscoveryEndpoints.Userinfo(childComplexity), true
 
 	case "Operation.completedAt":
 		if e.ComplexityRoot.Operation.CompletedAt == nil {
@@ -4145,6 +4106,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SSOProvider.Enabled(childComplexity), true
+	case "SSOProvider.hasClientSecret":
+		if e.ComplexityRoot.SSOProvider.HasClientSecret == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SSOProvider.HasClientSecret(childComplexity), true
 	case "SSOProvider.id":
 		if e.ComplexityRoot.SSOProvider.ID == nil {
 			break
@@ -4182,24 +4149,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.SSOProvider.UpdatedAt(childComplexity), true
 
-	case "SSOProviderTestResult.discovery":
-		if e.ComplexityRoot.SSOProviderTestResult.Discovery == nil {
+	case "SSOProviderTestResult.reason":
+		if e.ComplexityRoot.SSOProviderTestResult.Reason == nil {
 			break
 		}
 
-		return e.ComplexityRoot.SSOProviderTestResult.Discovery(childComplexity), true
-	case "SSOProviderTestResult.error":
-		if e.ComplexityRoot.SSOProviderTestResult.Error == nil {
+		return e.ComplexityRoot.SSOProviderTestResult.Reason(childComplexity), true
+	case "SSOProviderTestResult.works":
+		if e.ComplexityRoot.SSOProviderTestResult.Works == nil {
 			break
 		}
 
-		return e.ComplexityRoot.SSOProviderTestResult.Error(childComplexity), true
-	case "SSOProviderTestResult.valid":
-		if e.ComplexityRoot.SSOProviderTestResult.Valid == nil {
-			break
-		}
-
-		return e.ComplexityRoot.SSOProviderTestResult.Valid(childComplexity), true
+		return e.ComplexityRoot.SSOProviderTestResult.Works(childComplexity), true
 
 	case "SSOSettings.allowLocalLogin":
 		if e.ComplexityRoot.SSOSettings.AllowLocalLogin == nil {
@@ -5158,6 +5119,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 			graphql.NewInputUnmarshaler("LoginInput", ec.unmarshalInputLoginInput),
 			graphql.NewInputUnmarshaler("RefreshTokenInput", ec.unmarshalInputRefreshTokenInput),
 			graphql.NewInputUnmarshaler("RegisterInput", ec.unmarshalInputRegisterInput),
+			graphql.NewInputUnmarshaler("TestSSOProviderInput", ec.unmarshalInputTestSSOProviderInput),
 			graphql.NewInputUnmarshaler("TrackedAppHistoryFilterInput", ec.unmarshalInputTrackedAppHistoryFilterInput),
 			graphql.NewInputUnmarshaler("UpdateBatchConfigInput", ec.unmarshalInputUpdateBatchConfigInput),
 			graphql.NewInputUnmarshaler("UpdateDiscordWebhookInput", ec.unmarshalInputUpdateDiscordWebhookInput),
@@ -5911,6 +5873,8 @@ type SSOProvider {
   clientId: String!
   # Never the secret itself: a fixed mask.
   clientSecret: String!
+  # False when the saved secret cannot be decrypted and has to be entered again.
+  hasClientSecret: Boolean!
   issuerUrl: String!
   scopes: String!
   autoRegister: Boolean!
@@ -5926,36 +5890,41 @@ type SSOSettings {
   allowRegistration: Boolean!
 }
 
-type OIDCDiscoveryEndpoints {
-  authorization: String
-  token: String
-  userinfo: String
-  jwks: String
-}
-
-type OIDCDiscovery {
-  issuer: String
-  endpoints: OIDCDiscoveryEndpoints
-  scopesSupported: [String!]
-}
-
 type SSOProviderTestResult {
-  valid: Boolean!
-  error: String
-  discovery: OIDCDiscovery
+  # null when the address answers, but the client ID and secret could not be
+  # checked.
+  works: Boolean
+  # What is wrong or could not be checked; null when it works.
+  reason: String
+}
+
+# What to try, without saving it. With an id, the saved address and client ID
+# stand in for the ones left out. The saved secret is used when none is sent and
+# the address and client ID are the saved ones; it never goes anywhere else.
+input TestSSOProviderInput {
+  id: ID
+  issuerUrl: String
+  clientId: String
+  clientSecret: String
 }
 
 input CreateSSOProviderInput {
-  name: String!
+  # The identifier, which never changes. Made from displayName when left out. If
+  # accounts are still connected to this address under the name of a provider
+  # that is gone, that name is used, so they stay connected.
+  name: String
   displayName: String!
-  providerType: String!
+  # authentik or generic_oidc, which is the default.
+  providerType: String
   clientId: String!
   clientSecret: String!
   issuerUrl: String!
   # Needed when accounts are still connected under this name to another address,
-  # with the same meaning as below. The error then has the code SAME_PROVIDER.
+  # with the same meaning as below. The error then has the code SAME_PROVIDER
+  # and the name, to send with the answer.
   sameProvider: Boolean
   scopes: String
+  # Off when left out.
   autoRegister: Boolean
   defaultRole: String
   enabled: Boolean
@@ -6577,9 +6546,13 @@ type Mutation {
   # Own account. A new username or email needs the current password.
   updateProfile(input: UpdateProfileInput!): UpdateUsernameResult!
   deleteAccount(currentPassword: String!): SuccessResult!
-  disconnectSSO: SuccessResult!
+  # Refused when the account could not be signed in to with its password afterwards.
+  disconnectSSO(currentPassword: String!): SuccessResult!
 
   # Admin user management
+  # Removes someone else's single sign-on connection and ends their sessions.
+  # Refused when they could not sign in with a password afterwards.
+  disconnectUserSSO(userId: ID!): SuccessResult!
   createUser(input: CreateUserInput!): User!
   updateUser(id: ID!, input: UpdateUserInput!): User!
   # currentPassword is the caller's own. Setting a password always needs it, a
@@ -6672,7 +6645,7 @@ type Mutation {
   createSSOProvider(input: CreateSSOProviderInput!): SuccessResult!
   updateSSOProvider(id: ID!, input: UpdateSSOProviderInput!): SuccessResult!
   deleteSSOProvider(id: ID!): SuccessResult!
-  testSSOProvider(issuerUrl: String!): SSOProviderTestResult!
+  testSSOProvider(input: TestSSOProviderInput!): SSOProviderTestResult!
   setSSOSettings(allowLocalLogin: Boolean!): SuccessResult!
   setAllowRegistration(allowed: Boolean!): SuccessResult!
 
@@ -7442,32 +7415,6 @@ func (ec *executionContext) childFields_OAuthProvider(ctx context.Context, field
 	return nil, fmt.Errorf("no field named %q was found under type OAuthProvider", field.Name)
 }
 
-func (ec *executionContext) childFields_OIDCDiscovery(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-	switch field.Name {
-	case "issuer":
-		return ec.fieldContext_OIDCDiscovery_issuer(ctx, field)
-	case "endpoints":
-		return ec.fieldContext_OIDCDiscovery_endpoints(ctx, field)
-	case "scopesSupported":
-		return ec.fieldContext_OIDCDiscovery_scopesSupported(ctx, field)
-	}
-	return nil, fmt.Errorf("no field named %q was found under type OIDCDiscovery", field.Name)
-}
-
-func (ec *executionContext) childFields_OIDCDiscoveryEndpoints(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-	switch field.Name {
-	case "authorization":
-		return ec.fieldContext_OIDCDiscoveryEndpoints_authorization(ctx, field)
-	case "token":
-		return ec.fieldContext_OIDCDiscoveryEndpoints_token(ctx, field)
-	case "userinfo":
-		return ec.fieldContext_OIDCDiscoveryEndpoints_userinfo(ctx, field)
-	case "jwks":
-		return ec.fieldContext_OIDCDiscoveryEndpoints_jwks(ctx, field)
-	}
-	return nil, fmt.Errorf("no field named %q was found under type OIDCDiscoveryEndpoints", field.Name)
-}
-
 func (ec *executionContext) childFields_Operation(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -7696,6 +7643,8 @@ func (ec *executionContext) childFields_SSOProvider(ctx context.Context, field g
 		return ec.fieldContext_SSOProvider_clientId(ctx, field)
 	case "clientSecret":
 		return ec.fieldContext_SSOProvider_clientSecret(ctx, field)
+	case "hasClientSecret":
+		return ec.fieldContext_SSOProvider_hasClientSecret(ctx, field)
 	case "issuerUrl":
 		return ec.fieldContext_SSOProvider_issuerUrl(ctx, field)
 	case "scopes":
@@ -7716,12 +7665,10 @@ func (ec *executionContext) childFields_SSOProvider(ctx context.Context, field g
 
 func (ec *executionContext) childFields_SSOProviderTestResult(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
-	case "valid":
-		return ec.fieldContext_SSOProviderTestResult_valid(ctx, field)
-	case "error":
-		return ec.fieldContext_SSOProviderTestResult_error(ctx, field)
-	case "discovery":
-		return ec.fieldContext_SSOProviderTestResult_discovery(ctx, field)
+	case "works":
+		return ec.fieldContext_SSOProviderTestResult_works(ctx, field)
+	case "reason":
+		return ec.fieldContext_SSOProviderTestResult_reason(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type SSOProviderTestResult", field.Name)
 }
@@ -8622,6 +8569,34 @@ func (ec *executionContext) field_Mutation_deleteUser_args(ctx context.Context, 
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_disconnectSSO_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "currentPassword",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["currentPassword"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_disconnectUserSSO_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "userId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["userId"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_dryRunIntent_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -8967,14 +8942,14 @@ func (ec *executionContext) field_Mutation_testDiscordWebhook_args(ctx context.C
 func (ec *executionContext) field_Mutation_testSSOProvider_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "issuerUrl",
-		func(ctx context.Context, v any) (string, error) {
-			return ec.unmarshalNString2string(ctx, v)
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.TestSSOProviderInput, error) {
+			return ec.unmarshalNTestSSOProviderInput2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐTestSSOProviderInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
 	}
-	args["issuerUrl"] = arg0
+	args["input"] = arg0
 	return args, nil
 }
 
@@ -15888,7 +15863,8 @@ func (ec *executionContext) _Mutation_disconnectSSO(ctx context.Context, field g
 			return ec.fieldContext_Mutation_disconnectSSO(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return ec.Resolvers.Mutation().DisconnectSso(ctx)
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().DisconnectSso(ctx, fc.Args["currentPassword"].(string))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.SuccessResult) graphql.Marshaler {
@@ -15898,7 +15874,7 @@ func (ec *executionContext) _Mutation_disconnectSSO(ctx context.Context, field g
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Mutation_disconnectSSO(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Mutation_disconnectSSO(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Mutation",
 		Field:      field,
@@ -15907,6 +15883,61 @@ func (ec *executionContext) fieldContext_Mutation_disconnectSSO(_ context.Contex
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_SuccessResult(ctx, field)
 		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_disconnectSSO_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_disconnectUserSSO(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_disconnectUserSSO(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().DisconnectUserSso(ctx, fc.Args["userId"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SuccessResult) graphql.Marshaler {
+			return ec.marshalNSuccessResult2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐSuccessResult(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_disconnectUserSSO(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SuccessResult(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_disconnectUserSSO_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
 	}
 	return fc, nil
 }
@@ -18161,7 +18192,7 @@ func (ec *executionContext) _Mutation_testSSOProvider(ctx context.Context, field
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().TestSSOProvider(ctx, fc.Args["issuerUrl"].(string))
+			return ec.Resolvers.Mutation().TestSSOProvider(ctx, fc.Args["input"].(model.TestSSOProviderInput))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.SSOProviderTestResult) graphql.Marshaler {
@@ -18564,176 +18595,6 @@ func (ec *executionContext) _OAuthProvider_updatedAt(ctx context.Context, field 
 }
 func (ec *executionContext) fieldContext_OAuthProvider_updatedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("OAuthProvider", field, false, false, "DateTime")
-}
-
-func (ec *executionContext) _OIDCDiscovery_issuer(ctx context.Context, field graphql.CollectedField, obj *model.OIDCDiscovery) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_OIDCDiscovery_issuer(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Issuer, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
-			return ec.marshalOString2ᚖstring(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_OIDCDiscovery_issuer(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("OIDCDiscovery", field, false, false, "String")
-}
-
-func (ec *executionContext) _OIDCDiscovery_endpoints(ctx context.Context, field graphql.CollectedField, obj *model.OIDCDiscovery) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_OIDCDiscovery_endpoints(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Endpoints, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *model.OIDCDiscoveryEndpoints) graphql.Marshaler {
-			return ec.marshalOOIDCDiscoveryEndpoints2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐOIDCDiscoveryEndpoints(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_OIDCDiscovery_endpoints(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "OIDCDiscovery",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_OIDCDiscoveryEndpoints(ctx, field)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _OIDCDiscovery_scopesSupported(ctx context.Context, field graphql.CollectedField, obj *model.OIDCDiscovery) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_OIDCDiscovery_scopesSupported(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.ScopesSupported, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
-			return ec.marshalOString2ᚕstringᚄ(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_OIDCDiscovery_scopesSupported(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("OIDCDiscovery", field, false, false, "String")
-}
-
-func (ec *executionContext) _OIDCDiscoveryEndpoints_authorization(ctx context.Context, field graphql.CollectedField, obj *model.OIDCDiscoveryEndpoints) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_OIDCDiscoveryEndpoints_authorization(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Authorization, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
-			return ec.marshalOString2ᚖstring(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_OIDCDiscoveryEndpoints_authorization(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("OIDCDiscoveryEndpoints", field, false, false, "String")
-}
-
-func (ec *executionContext) _OIDCDiscoveryEndpoints_token(ctx context.Context, field graphql.CollectedField, obj *model.OIDCDiscoveryEndpoints) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_OIDCDiscoveryEndpoints_token(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Token, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
-			return ec.marshalOString2ᚖstring(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_OIDCDiscoveryEndpoints_token(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("OIDCDiscoveryEndpoints", field, false, false, "String")
-}
-
-func (ec *executionContext) _OIDCDiscoveryEndpoints_userinfo(ctx context.Context, field graphql.CollectedField, obj *model.OIDCDiscoveryEndpoints) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_OIDCDiscoveryEndpoints_userinfo(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Userinfo, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
-			return ec.marshalOString2ᚖstring(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_OIDCDiscoveryEndpoints_userinfo(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("OIDCDiscoveryEndpoints", field, false, false, "String")
-}
-
-func (ec *executionContext) _OIDCDiscoveryEndpoints_jwks(ctx context.Context, field graphql.CollectedField, obj *model.OIDCDiscoveryEndpoints) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_OIDCDiscoveryEndpoints_jwks(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Jwks, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
-			return ec.marshalOString2ᚖstring(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_OIDCDiscoveryEndpoints_jwks(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("OIDCDiscoveryEndpoints", field, false, false, "String")
 }
 
 func (ec *executionContext) _Operation_id(ctx context.Context, field graphql.CollectedField, obj *model.Operation) (ret graphql.Marshaler) {
@@ -22501,6 +22362,29 @@ func (ec *executionContext) fieldContext_SSOProvider_clientSecret(_ context.Cont
 	return graphql.NewScalarFieldContext("SSOProvider", field, false, false, "String")
 }
 
+func (ec *executionContext) _SSOProvider_hasClientSecret(ctx context.Context, field graphql.CollectedField, obj *model.SSOProvider) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SSOProvider_hasClientSecret(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.HasClientSecret, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SSOProvider_hasClientSecret(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SSOProvider", field, false, false, "Boolean")
+}
+
 func (ec *executionContext) _SSOProvider_issuerUrl(ctx context.Context, field graphql.CollectedField, obj *model.SSOProvider) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -22662,39 +22546,39 @@ func (ec *executionContext) fieldContext_SSOProvider_updatedAt(_ context.Context
 	return graphql.NewScalarFieldContext("SSOProvider", field, false, false, "DateTime")
 }
 
-func (ec *executionContext) _SSOProviderTestResult_valid(ctx context.Context, field graphql.CollectedField, obj *model.SSOProviderTestResult) (ret graphql.Marshaler) {
+func (ec *executionContext) _SSOProviderTestResult_works(ctx context.Context, field graphql.CollectedField, obj *model.SSOProviderTestResult) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_SSOProviderTestResult_valid(ctx, field)
+			return ec.fieldContext_SSOProviderTestResult_works(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Valid, nil
+			return obj.Works, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
-			return ec.marshalNBoolean2bool(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v *bool) graphql.Marshaler {
+			return ec.marshalOBoolean2ᚖbool(ctx, selections, v)
 		},
 		true,
-		true,
+		false,
 	)
 }
-func (ec *executionContext) fieldContext_SSOProviderTestResult_valid(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_SSOProviderTestResult_works(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("SSOProviderTestResult", field, false, false, "Boolean")
 }
 
-func (ec *executionContext) _SSOProviderTestResult_error(ctx context.Context, field graphql.CollectedField, obj *model.SSOProviderTestResult) (ret graphql.Marshaler) {
+func (ec *executionContext) _SSOProviderTestResult_reason(ctx context.Context, field graphql.CollectedField, obj *model.SSOProviderTestResult) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_SSOProviderTestResult_error(ctx, field)
+			return ec.fieldContext_SSOProviderTestResult_reason(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Error, nil
+			return obj.Reason, nil
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
@@ -22704,40 +22588,8 @@ func (ec *executionContext) _SSOProviderTestResult_error(ctx context.Context, fi
 		false,
 	)
 }
-func (ec *executionContext) fieldContext_SSOProviderTestResult_error(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_SSOProviderTestResult_reason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("SSOProviderTestResult", field, false, false, "String")
-}
-
-func (ec *executionContext) _SSOProviderTestResult_discovery(ctx context.Context, field graphql.CollectedField, obj *model.SSOProviderTestResult) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_SSOProviderTestResult_discovery(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Discovery, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *model.OIDCDiscovery) graphql.Marshaler {
-			return ec.marshalOOIDCDiscovery2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐOIDCDiscovery(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_SSOProviderTestResult_discovery(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "SSOProviderTestResult",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_OIDCDiscovery(ctx, field)
-		},
-	}
-	return fc, nil
 }
 
 func (ec *executionContext) _SSOSettings_allowLocalLogin(ctx context.Context, field graphql.CollectedField, obj *model.SSOSettings) (ret graphql.Marshaler) {
@@ -28030,7 +27882,7 @@ func (ec *executionContext) unmarshalInputCreateSSOProviderInput(ctx context.Con
 		switch k {
 		case "name":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("name"))
-			data, err := ec.unmarshalNString2string(ctx, v)
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -28044,7 +27896,7 @@ func (ec *executionContext) unmarshalInputCreateSSOProviderInput(ctx context.Con
 			it.DisplayName = data
 		case "providerType":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("providerType"))
-			data, err := ec.unmarshalNString2string(ctx, v)
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -28504,6 +28356,69 @@ func (ec *executionContext) unmarshalInputRegisterInput(ctx context.Context, obj
 func UnmarshalRegisterInput(ctx context.Context, raw any) (model.RegisterInput, error) {
 	var out model.RegisterInput
 	err := graphql.UnmarshalNamedInputFromContext(ctx, "RegisterInput", raw, &out)
+	return out, err
+}
+
+func (ec *executionContext) unmarshalInputTestSSOProviderInput(ctx context.Context, obj any) (model.TestSSOProviderInput, error) {
+	var it model.TestSSOProviderInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"id", "issuerUrl", "clientId", "clientSecret"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "id":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ID = data
+		case "issuerUrl":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("issuerUrl"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.IssuerURL = data
+		case "clientId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("clientId"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ClientID = data
+		case "clientSecret":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("clientSecret"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ClientSecret = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalTestSSOProviderInput unmarshals raw into the TestSSOProviderInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalTestSSOProviderInput(ctx context.Context, raw any) (model.TestSSOProviderInput, error) {
+	var out model.TestSSOProviderInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "TestSSOProviderInput", raw, &out)
 	return out, err
 }
 
@@ -31850,6 +31765,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "disconnectUserSSO":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_disconnectUserSSO(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "createUser":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_createUser(ctx, field)
@@ -32320,97 +32242,6 @@ func (ec *executionContext) _OAuthProvider(ctx context.Context, sel ast.Selectio
 		case "updatedAt":
 			out.Values[i] = ec._OAuthProvider_updatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var oIDCDiscoveryImplementors = []string{"OIDCDiscovery"}
-
-func (ec *executionContext) _OIDCDiscovery(ctx context.Context, sel ast.SelectionSet, obj *model.OIDCDiscovery) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, oIDCDiscoveryImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("OIDCDiscovery")
-		case "issuer":
-			out.Values[i] = ec._OIDCDiscovery_issuer(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
-			}
-		case "endpoints":
-			out.Values[i] = ec._OIDCDiscovery_endpoints(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
-			}
-		case "scopesSupported":
-			out.Values[i] = ec._OIDCDiscovery_scopesSupported(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var oIDCDiscoveryEndpointsImplementors = []string{"OIDCDiscoveryEndpoints"}
-
-func (ec *executionContext) _OIDCDiscoveryEndpoints(ctx context.Context, sel ast.SelectionSet, obj *model.OIDCDiscoveryEndpoints) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, oIDCDiscoveryEndpointsImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("OIDCDiscoveryEndpoints")
-		case "authorization":
-			out.Values[i] = ec._OIDCDiscoveryEndpoints_authorization(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
-			}
-		case "token":
-			out.Values[i] = ec._OIDCDiscoveryEndpoints_token(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
-			}
-		case "userinfo":
-			out.Values[i] = ec._OIDCDiscoveryEndpoints_userinfo(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
-			}
-		case "jwks":
-			out.Values[i] = ec._OIDCDiscoveryEndpoints_jwks(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		default:
@@ -33516,6 +33347,11 @@ func (ec *executionContext) _SSOProvider(ctx context.Context, sel ast.SelectionS
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "hasClientSecret":
+			out.Values[i] = ec._SSOProvider_hasClientSecret(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "issuerUrl":
 			out.Values[i] = ec._SSOProvider_issuerUrl(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -33579,18 +33415,13 @@ func (ec *executionContext) _SSOProviderTestResult(ctx context.Context, sel ast.
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("SSOProviderTestResult")
-		case "valid":
-			out.Values[i] = ec._SSOProviderTestResult_valid(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "error":
-			out.Values[i] = ec._SSOProviderTestResult_error(ctx, field, obj)
+		case "works":
+			out.Values[i] = ec._SSOProviderTestResult_works(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
-		case "discovery":
-			out.Values[i] = ec._SSOProviderTestResult_discovery(ctx, field, obj)
+		case "reason":
+			out.Values[i] = ec._SSOProviderTestResult_reason(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
@@ -36338,6 +36169,11 @@ func (ec *executionContext) marshalNSummaryStats2ᚖgithubᚗcomᚋdockedappᚋb
 	return ec._SummaryStats(ctx, sel, v)
 }
 
+func (ec *executionContext) unmarshalNTestSSOProviderInput2githubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐTestSSOProviderInput(ctx context.Context, v any) (model.TestSSOProviderInput, error) {
+	res, err := ec.unmarshalInputTestSSOProviderInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
 func (ec *executionContext) marshalNTrackedApp2ᚕᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐTrackedAppᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.TrackedApp) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -37076,20 +36912,6 @@ func (ec *executionContext) marshalOJSON2githubᚗcomᚋdockedappᚋbackendᚋgr
 	_ = ctx
 	res := model.MarshalJSON(v)
 	return res
-}
-
-func (ec *executionContext) marshalOOIDCDiscovery2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐOIDCDiscovery(ctx context.Context, sel ast.SelectionSet, v *model.OIDCDiscovery) graphql.Marshaler {
-	if v == nil {
-		return graphql.Null
-	}
-	return ec._OIDCDiscovery(ctx, sel, v)
-}
-
-func (ec *executionContext) marshalOOIDCDiscoveryEndpoints2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐOIDCDiscoveryEndpoints(ctx context.Context, sel ast.SelectionSet, v *model.OIDCDiscoveryEndpoints) graphql.Marshaler {
-	if v == nil {
-		return graphql.Null
-	}
-	return ec._OIDCDiscoveryEndpoints(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOOperation2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐOperation(ctx context.Context, sel ast.SelectionSet, v *model.Operation) graphql.Marshaler {

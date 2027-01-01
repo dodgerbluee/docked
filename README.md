@@ -63,7 +63,7 @@ Nearly everything is set in the app. These environment variables are optional.
 | `DOCKED_ENCRYPTION_KEY` | Encrypts saved tokens and keys. Made on first start and kept in `encryption_key` beside the database when unset. Keep it the same: with another one, saved tokens have to be entered again.                                                                |
 | `JWT_SECRET`            | Signs sessions. Made on first start and kept in `jwt_secret` beside the database when unset.                                                                                                                                                               |
 | `GITHUB_TOKEN`          | Raises the GitHub limit for release checks.                                                                                                                                                                                                                |
-| `OAUTH_*`               | Single sign-on from the environment, as in [.env.example](.env.example). **Admin > Sign-in** does the same without a restart.                                                                                                                              |
+| `OAUTH_*`               | Single sign-on from the environment, as in [.env.example](.env.example). **Admin > Sign-in** does the same without a restart. The one set here stays beside those saved there, unless a saved one has the same name.                                       |
 
 ## Back up and upgrade
 

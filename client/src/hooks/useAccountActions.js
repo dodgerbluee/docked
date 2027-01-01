@@ -29,7 +29,8 @@ export function useAccountActions({
     if (isSessionStale(generation)) return null;
     const payload = result.data?.[field];
     if (result.error || !payload?.success) {
-      throw new Error(result.error?.message || payload?.message || fallback);
+      const error = result.error?.graphQLErrors?.[0] || result.error;
+      throw new Error(error?.message || payload?.message || fallback);
     }
     return payload;
   }, []);
@@ -77,15 +78,18 @@ export function useAccountActions({
     }
   }, []);
 
-  const disconnectSSO = useCallback(async () => {
-    const payload = await run(
-      DISCONNECT_SSO_MUTATION,
-      {},
-      "disconnectSSO",
-      "The provider could not be disconnected."
-    );
-    if (payload) await refreshAccount();
-  }, [run, refreshAccount]);
+  const disconnectSSO = useCallback(
+    async (currentPassword) => {
+      const payload = await run(
+        DISCONNECT_SSO_MUTATION,
+        { currentPassword },
+        "disconnectSSO",
+        "The provider could not be disconnected."
+      );
+      if (payload) await refreshAccount();
+    },
+    [run, refreshAccount]
+  );
 
   const deleteAccount = useCallback(
     async (currentPassword) => {

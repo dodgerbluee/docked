@@ -642,6 +642,8 @@ type SSOProvider {
   clientId: String!
   # Never the secret itself: a fixed mask.
   clientSecret: String!
+  # False when the saved secret cannot be decrypted and has to be entered again.
+  hasClientSecret: Boolean!
   issuerUrl: String!
   scopes: String!
   autoRegister: Boolean!
@@ -657,36 +659,41 @@ type SSOSettings {
   allowRegistration: Boolean!
 }
 
-type OIDCDiscoveryEndpoints {
-  authorization: String
-  token: String
-  userinfo: String
-  jwks: String
-}
-
-type OIDCDiscovery {
-  issuer: String
-  endpoints: OIDCDiscoveryEndpoints
-  scopesSupported: [String!]
-}
-
 type SSOProviderTestResult {
-  valid: Boolean!
-  error: String
-  discovery: OIDCDiscovery
+  # null when the address answers, but the client ID and secret could not be
+  # checked.
+  works: Boolean
+  # What is wrong or could not be checked; null when it works.
+  reason: String
+}
+
+# What to try, without saving it. With an id, the saved address and client ID
+# stand in for the ones left out. The saved secret is used when none is sent and
+# the address and client ID are the saved ones; it never goes anywhere else.
+input TestSSOProviderInput {
+  id: ID
+  issuerUrl: String
+  clientId: String
+  clientSecret: String
 }
 
 input CreateSSOProviderInput {
-  name: String!
+  # The identifier, which never changes. Made from displayName when left out. If
+  # accounts are still connected to this address under the name of a provider
+  # that is gone, that name is used, so they stay connected.
+  name: String
   displayName: String!
-  providerType: String!
+  # authentik or generic_oidc, which is the default.
+  providerType: String
   clientId: String!
   clientSecret: String!
   issuerUrl: String!
   # Needed when accounts are still connected under this name to another address,
-  # with the same meaning as below. The error then has the code SAME_PROVIDER.
+  # with the same meaning as below. The error then has the code SAME_PROVIDER
+  # and the name, to send with the answer.
   sameProvider: Boolean
   scopes: String
+  # Off when left out.
   autoRegister: Boolean
   defaultRole: String
   enabled: Boolean
@@ -1308,9 +1315,13 @@ type Mutation {
   # Own account. A new username or email needs the current password.
   updateProfile(input: UpdateProfileInput!): UpdateUsernameResult!
   deleteAccount(currentPassword: String!): SuccessResult!
-  disconnectSSO: SuccessResult!
+  # Refused when the account could not be signed in to with its password afterwards.
+  disconnectSSO(currentPassword: String!): SuccessResult!
 
   # Admin user management
+  # Removes someone else's single sign-on connection and ends their sessions.
+  # Refused when they could not sign in with a password afterwards.
+  disconnectUserSSO(userId: ID!): SuccessResult!
   createUser(input: CreateUserInput!): User!
   updateUser(id: ID!, input: UpdateUserInput!): User!
   # currentPassword is the caller's own. Setting a password always needs it, a
@@ -1403,7 +1414,7 @@ type Mutation {
   createSSOProvider(input: CreateSSOProviderInput!): SuccessResult!
   updateSSOProvider(id: ID!, input: UpdateSSOProviderInput!): SuccessResult!
   deleteSSOProvider(id: ID!): SuccessResult!
-  testSSOProvider(issuerUrl: String!): SSOProviderTestResult!
+  testSSOProvider(input: TestSSOProviderInput!): SSOProviderTestResult!
   setSSOSettings(allowLocalLogin: Boolean!): SuccessResult!
   setAllowRegistration(allowed: Boolean!): SuccessResult!
 

@@ -20,15 +20,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A session ends after 12 hours without use, and 7 days after signing in at the latest. Existing sessions and API tokens keep working.
 - Failed sign-ins are limited per account and address. Many of them slow sign-in down before they block it, and they never keep out a browser or address that signed in since the last password change.
 - Changing a password or role, or disabling an account, also ends what it had pending: connecting single sign-on and unused runner codes.
-- Connecting single sign-on to an account asks for its current password.
+- Connecting single sign-on to an account, or disconnecting it, asks for its current password. In the API, `disconnectSSO` takes `currentPassword`.
 - Making an instance admin, setting someone's password, importing accounts and adding, changing or turning on a sign-in provider asks the acting admin for their own current password. API clients send it as `currentPassword`.
 - A GraphQL request may contain one operation that takes a password, such as `login`, and 30 fields when it comes from someone not signed in.
 - `X-Forwarded-For` is only fully trusted from the addresses in `TRUSTED_PROXIES`.
-- An SSO account belongs to the issuer address of its provider. Changing that address, or adding a provider with the short name of an earlier one, asks whether it is still the same provider.
+- An SSO account belongs to the issuer address of its provider. Changing that address, or adding a provider with the name of an earlier one, asks whether it is still the same provider.
 - New usernames may not differ from another in upper and lower case alone, and have at most 100 characters.
 - Saved credentials are also wiped from the unused parts of the database file.
 - The upgrade dialog names the other containers that restart.
 - Bulk upgrades and app intents can select apps that have both an `update` and an `upgrade` operation. They run only `upgrade`.
+- The form for a sign-in provider follows the order of setting one up, and shows the callback address with a Copy button.
+- Testing a sign-in provider also checks its client ID and secret. In the API, `testSSOProvider` takes an `input` and returns `works` and `reason`.
+- A sign-in provider no longer asks for a type and a short name: the server makes the name from the one on the button. The API still accepts `providerType` and `name`. Providers that exist keep theirs.
+- A new sign-in provider does not create accounts until **Create accounts** is turned on, also in the API when `autoRegister` is left out.
+- A sign-in provider whose saved client secret cannot be decrypted says so.
+- `openid` is always among the scopes sent to a sign-in provider.
+- An instance admin can disconnect someone's single sign-on in **Admin > Users**, which also signs them out.
+- While password sign-in is off, single sign-on can only be disconnected for instance admins, who can still sign in with a password.
 
 ### Upgrade note
 

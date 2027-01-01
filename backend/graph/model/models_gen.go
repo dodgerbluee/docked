@@ -195,9 +195,9 @@ type CreateRunnerInput struct {
 }
 
 type CreateSSOProviderInput struct {
-	Name            string  `json:"name"`
+	Name            *string `json:"name,omitempty"`
 	DisplayName     string  `json:"displayName"`
-	ProviderType    string  `json:"providerType"`
+	ProviderType    *string `json:"providerType,omitempty"`
 	ClientID        string  `json:"clientId"`
 	ClientSecret    string  `json:"clientSecret"`
 	IssuerURL       string  `json:"issuerUrl"`
@@ -457,19 +457,6 @@ type OAuthProvider struct {
 	UpdatedAt time.Time         `json:"updatedAt"`
 }
 
-type OIDCDiscovery struct {
-	Issuer          *string                 `json:"issuer,omitempty"`
-	Endpoints       *OIDCDiscoveryEndpoints `json:"endpoints,omitempty"`
-	ScopesSupported []string                `json:"scopesSupported,omitempty"`
-}
-
-type OIDCDiscoveryEndpoints struct {
-	Authorization *string `json:"authorization,omitempty"`
-	Token         *string `json:"token,omitempty"`
-	Userinfo      *string `json:"userinfo,omitempty"`
-	Jwks          *string `json:"jwks,omitempty"`
-}
-
 type Operation struct {
 	ID          string          `json:"id"`
 	Type        OperationType   `json:"type"`
@@ -598,25 +585,25 @@ type RunnerStatusEvent struct {
 }
 
 type SSOProvider struct {
-	ID           string    `json:"id"`
-	Name         string    `json:"name"`
-	DisplayName  string    `json:"displayName"`
-	ProviderType string    `json:"providerType"`
-	ClientID     string    `json:"clientId"`
-	ClientSecret string    `json:"clientSecret"`
-	IssuerURL    string    `json:"issuerUrl"`
-	Scopes       string    `json:"scopes"`
-	AutoRegister bool      `json:"autoRegister"`
-	DefaultRole  string    `json:"defaultRole"`
-	Enabled      bool      `json:"enabled"`
-	CreatedAt    time.Time `json:"createdAt"`
-	UpdatedAt    time.Time `json:"updatedAt"`
+	ID              string    `json:"id"`
+	Name            string    `json:"name"`
+	DisplayName     string    `json:"displayName"`
+	ProviderType    string    `json:"providerType"`
+	ClientID        string    `json:"clientId"`
+	ClientSecret    string    `json:"clientSecret"`
+	HasClientSecret bool      `json:"hasClientSecret"`
+	IssuerURL       string    `json:"issuerUrl"`
+	Scopes          string    `json:"scopes"`
+	AutoRegister    bool      `json:"autoRegister"`
+	DefaultRole     string    `json:"defaultRole"`
+	Enabled         bool      `json:"enabled"`
+	CreatedAt       time.Time `json:"createdAt"`
+	UpdatedAt       time.Time `json:"updatedAt"`
 }
 
 type SSOProviderTestResult struct {
-	Valid     bool           `json:"valid"`
-	Error     *string        `json:"error,omitempty"`
-	Discovery *OIDCDiscovery `json:"discovery,omitempty"`
+	Works  *bool   `json:"works,omitempty"`
+	Reason *string `json:"reason,omitempty"`
 }
 
 type SSOSettings struct {
@@ -648,6 +635,13 @@ type SummaryStats struct {
 	TotalTrackedApps       int `json:"totalTrackedApps"`
 	TrackedAppsWithUpdates int `json:"trackedAppsWithUpdates"`
 	UnusedImagesCount      int `json:"unusedImagesCount"`
+}
+
+type TestSSOProviderInput struct {
+	ID           *string `json:"id,omitempty"`
+	IssuerURL    *string `json:"issuerUrl,omitempty"`
+	ClientID     *string `json:"clientId,omitempty"`
+	ClientSecret *string `json:"clientSecret,omitempty"`
 }
 
 type TrackedApp struct {

@@ -7,10 +7,10 @@ import { toast } from "../../utils/toast";
 import { useAccountActions } from "../../hooks/useAccountActions";
 import { SettingRow, SettingRows, SettingSection } from "../ui/Settings";
 import Button from "../ui/Button";
-import ConfirmDialog from "../ui/ConfirmDialog";
 import LoadError from "../ui/LoadError";
 import LoadingSpinner from "../ui/LoadingSpinner";
 import ConnectModal from "./account/ConnectModal";
+import DisconnectModal from "./account/DisconnectModal";
 import ProfileModal from "./account/ProfileModal";
 import PasswordModal from "./account/PasswordModal";
 import ProfilePicture from "./account/ProfilePicture";
@@ -32,6 +32,7 @@ export default function AccountTab({
   const navigate = useNavigate();
   const [dialog, setDialog] = useState(null);
   const [providers, setProviders] = useState([]);
+  const [passwordSignIn, setPasswordSignIn] = useState(true);
   const [expiresAt, setExpiresAt] = useState(null);
   const [connecting, setConnecting] = useState(null);
   const actions = useAccountActions({
@@ -45,7 +46,11 @@ export default function AccountTab({
     let current = true;
     axios
       .get(`${API_BASE_URL}/api/auth/oauth/providers`)
-      .then(({ data }) => current && setProviders(data?.providers || []))
+      .then(({ data }) => {
+        if (!current) return;
+        setProviders(data?.providers || []);
+        setPasswordSignIn(data?.allowLocalLogin !== false);
+      })
       .catch(() => {});
     axios
       .get(`${API_BASE_URL}/api/auth/verify`)
@@ -77,6 +82,8 @@ export default function AccountTab({
 
   const close = () => setDialog(null);
   const connected = account.ssoProvider;
+  // With password sign-in off, only instance admins can use theirs.
+  const canDisconnect = account.hasPassword && (passwordSignIn || account.instanceAdmin);
   const providerName = (slug) => providers.find((p) => p.name === slug)?.displayName || slug;
 
   return (
@@ -125,7 +132,7 @@ export default function AccountTab({
               badge="Connected"
               badgeTone="good"
               detail={
-                account.hasPassword
+                canDisconnect
                   ? "Single sign-on for this account."
                   : "This is the only way into your account, so it cannot be disconnected."
               }
@@ -133,7 +140,7 @@ export default function AccountTab({
               <Button
                 variant="outline"
                 size="sm"
-                disabled={!account.hasPassword}
+                disabled={!canDisconnect}
                 onClick={() => setDialog("disconnect")}
               >
                 Disconnect
@@ -208,15 +215,16 @@ export default function AccountTab({
           onConnect={(password) => actions.connectSSO(connecting.name, password)}
         />
       )}
-      <ConfirmDialog
-        isOpen={dialog === "disconnect"}
-        onClose={close}
-        onConfirm={actions.disconnectSSO}
-        title={`Disconnect ${providerName(connected)}?`}
-        message="You will sign in with your username and password."
-        confirmText="Disconnect"
-        busyText="Disconnecting…"
-      />
+      {dialog === "disconnect" && (
+        <DisconnectModal
+          name={providerName(connected)}
+          onClose={close}
+          onDisconnect={async (password) => {
+            await actions.disconnectSSO(password);
+            toast.success("Single sign-on disconnected.");
+          }}
+        />
+      )}
     </>
   );
 }

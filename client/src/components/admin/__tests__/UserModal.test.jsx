@@ -1,6 +1,6 @@
 import React from "react";
 import { it, expect, vi, beforeEach } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import UserModal from "../UserModal";
 import { graphqlClient } from "../../../graphql/client";
 
@@ -16,10 +16,11 @@ const click = (role, name) => act(async () => fireEvent.click(screen.getByRole(r
 const answer = (result) =>
   graphqlClient.mutation.mockReturnValue({ toPromise: async () => result });
 const sent = () => graphqlClient.mutation.mock.calls.at(-1)[1].input;
-const show = async (user) => {
+const onSaved = vi.fn();
+const show = async (user, isYou = false) => {
   const onClose = vi.fn();
   await act(async () =>
-    render(<UserModal user={user} isYou={false} onSaved={vi.fn()} onClose={onClose} />)
+    render(<UserModal user={user} isYou={isYou} onSaved={onSaved} onClose={onClose} />)
   );
   return onClose;
 };
@@ -28,6 +29,7 @@ const sam = { id: "2", username: "sam", role: "MEMBER", createdAt: "2026-01-01T0
 
 beforeEach(() => {
   graphqlClient.mutation.mockReset();
+  onSaved.mockClear();
   graphqlClient.query.mockReturnValue({ toPromise: async () => ({ data: {} }) });
   answer({ data: { updateUser: { id: "2" }, createUser: { id: "3" } } });
 });
@@ -72,4 +74,44 @@ it("does not ask to demote or disable an instance admin", async () => {
   expect(field()).toBeNull();
   await click("button", "Save");
   expect(sent()).not.toHaveProperty("currentPassword");
+});
+
+const connected = { ...sam, ssoProvider: "sso", hasPassword: true };
+const disconnectButton = () => screen.queryByRole("button", { name: "Disconnect" });
+
+it("disconnects single sign-on after a question and keeps the form open", async () => {
+  const onClose = await show(connected);
+  type(/^Name/, "Sam");
+  await click("button", "Disconnect");
+  const question = within(
+    screen.getByRole("dialog", { name: "Disconnect single sign-on for sam?" })
+  );
+  expect(question.getByText(/disable the account instead/)).toBeInTheDocument();
+  expect(graphqlClient.mutation).not.toHaveBeenCalled();
+
+  const message = "user not found";
+  answer({ error: { message: `[GraphQL] ${message}`, graphQLErrors: [{ message }] } });
+  const confirm = question.getByRole("button", { name: "Disconnect" });
+  await act(async () => fireEvent.click(confirm));
+  expect(question.getByText(message)).toBeInTheDocument();
+  expect(onSaved).not.toHaveBeenCalled();
+
+  answer({ data: { disconnectUserSSO: { success: true } } });
+  await act(async () => fireEvent.click(confirm));
+  expect(graphqlClient.mutation.mock.calls.at(-1)[1]).toEqual({ userId: "2" });
+  expect(onSaved).toHaveBeenCalledOnce();
+  expect(disconnectButton()).toBeNull();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(screen.getByLabelText(/^Name/)).toHaveValue("Sam");
+});
+
+it("does not disconnect someone without a password", async () => {
+  await show({ ...connected, hasPassword: false });
+  expect(disconnectButton()).toBeDisabled();
+  expect(screen.getByText(/Set a password first/)).toBeInTheDocument();
+});
+
+it("offers Disconnect only for someone else who is connected", async () => {
+  await show(connected, true);
+  expect(disconnectButton()).toBeNull();
 });

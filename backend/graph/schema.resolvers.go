@@ -582,24 +582,29 @@ func (r *mutationResolver) DeleteAccount(ctx context.Context, currentPassword st
 }
 
 // DisconnectSso is the resolver for the disconnectSSO field.
-func (r *mutationResolver) DisconnectSso(ctx context.Context) (*model.SuccessResult, error) {
+func (r *mutationResolver) DisconnectSso(ctx context.Context, currentPassword string) (*model.SuccessResult, error) {
 	uid, err := requireUser(ctx)
 	if err != nil {
 		return nil, err
 	}
-	done, err := db.UnlinkOAuth(ctx, r.DB, uid)
+	if err := r.disconnectSelf(ctx, uid, currentPassword); err != nil {
+		return nil, err
+	}
+	return &model.SuccessResult{Success: true}, nil
+}
+
+// DisconnectUserSso is the resolver for the disconnectUserSSO field.
+func (r *mutationResolver) DisconnectUserSso(ctx context.Context, userID string) (*model.SuccessResult, error) {
+	adminID, err := requireAdmin(ctx, r.DB)
 	if err != nil {
 		return nil, err
 	}
-	if !done {
-		user, err := db.GetUserByID(ctx, r.DB, uid)
-		if err != nil {
-			return nil, err
-		}
-		if user == nil || user.OAuthProvider.String == "" {
-			return nil, fmt.Errorf("This account is not connected to single sign-on")
-		}
-		return nil, fmt.Errorf("Single sign-on is the only way into this account. Ask an admin to set a password first, then disconnect it.")
+	uid, err := strconv.ParseInt(userID, 10, 64)
+	if err != nil {
+		return nil, fmt.Errorf("invalid user id")
+	}
+	if err := r.disconnectUser(ctx, adminID, uid); err != nil {
+		return nil, err
 	}
 	return &model.SuccessResult{Success: true}, nil
 }
@@ -2624,40 +2629,49 @@ func (r *mutationResolver) CreateSSOProvider(ctx context.Context, input model.Cr
 	if err != nil {
 		return nil, err
 	}
-	if input.Name == "" || input.DisplayName == "" || input.ProviderType == "" ||
+	name, providerType := "", "generic_oidc"
+	if input.Name != nil {
+		name = *input.Name
+	}
+	if input.ProviderType != nil && *input.ProviderType != "" {
+		providerType = *input.ProviderType
+	}
+	if strings.TrimSpace(input.DisplayName) == "" ||
 		input.ClientID == "" || input.ClientSecret == "" || input.IssuerURL == "" {
-		return nil, fmt.Errorf("missing required fields: name, displayName, providerType, clientId, clientSecret, issuerUrl")
+		return nil, fmt.Errorf("missing required fields: displayName, clientId, clientSecret, issuerUrl")
 	}
-	if !isValidSSOSlug(input.Name) {
-		return nil, fmt.Errorf("provider name must be a lowercase slug (letters, numbers, hyphens, underscores), 2-50 characters")
-	}
-	if !validSSOProviderType(input.ProviderType) {
+	if !validSSOProviderType(providerType) {
 		return nil, fmt.Errorf("providerType must be 'authentik' or 'generic_oidc'")
 	}
-	existing, err := db.GetOAuthProviderByName(ctx, r.DB, input.Name)
-	if err != nil {
-		return nil, err
-	}
-	if existing != nil {
-		return nil, fmt.Errorf("a provider with the name '%s' already exists", input.Name)
+	if name != "" {
+		if !isValidSSOSlug(name) {
+			return nil, fmt.Errorf("provider name must be a lowercase slug (letters, numbers, hyphens, underscores), 1-50 characters")
+		}
+		existing, err := db.GetOAuthProviderByName(ctx, r.DB, name)
+		if err != nil {
+			return nil, err
+		}
+		if existing != nil {
+			return nil, fmt.Errorf("a provider with the name '%s' already exists", name)
+		}
 	}
 	row := db.OAuthProviderRow{
-		Name:         input.Name,
+		Name:         name,
 		DisplayName:  input.DisplayName,
-		ProviderType: input.ProviderType,
+		ProviderType: providerType,
 		ClientID:     input.ClientID,
 		ClientSecret: input.ClientSecret,
 		IssuerURL:    input.IssuerURL,
 		Scopes:       "openid,profile,email",
-		AutoRegister: 1,
+		AutoRegister: 0,
 		DefaultRole:  "Administrator",
 		Enabled:      1,
 	}
 	if input.Scopes != nil && *input.Scopes != "" {
 		row.Scopes = *input.Scopes
 	}
-	if input.AutoRegister != nil && !*input.AutoRegister {
-		row.AutoRegister = 0
+	if input.AutoRegister != nil && *input.AutoRegister {
+		row.AutoRegister = 1
 	}
 	if input.DefaultRole != nil && *input.DefaultRole != "" {
 		row.DefaultRole = *input.DefaultRole
@@ -2669,7 +2683,7 @@ func (r *mutationResolver) CreateSSOProvider(ctx context.Context, input model.Cr
 		return nil, err
 	}
 	if err := db.AddOAuthProvider(ctx, r.DB, &row, input.SameProvider, r.envProvider()); err != nil {
-		return nil, providerError(err)
+		return nil, providerError(err, row.Name)
 	}
 	r.OAuth.Invalidate()
 	return &model.SuccessResult{Success: true, Message: strPtr("Provider created")}, nil
@@ -2698,7 +2712,7 @@ func (r *mutationResolver) UpdateSSOProvider(ctx context.Context, id string, inp
 	// A new address would receive the saved secret, so it has to come with one.
 	if input.IssuerURL != nil && *input.IssuerURL != existing.IssuerURL &&
 		(input.ClientSecret == nil || *input.ClientSecret == "") {
-		return nil, fmt.Errorf("Enter the client secret again to change the issuer address")
+		return nil, fmt.Errorf("Enter the client secret again to change the address")
 	}
 	updates := map[string]any{}
 	if input.DisplayName != nil {
@@ -2749,7 +2763,7 @@ func (r *mutationResolver) UpdateSSOProvider(ctx context.Context, id string, inp
 		}
 	}
 	if err := db.ChangeOAuthProvider(ctx, r.DB, existing, updates, input.SameProvider, r.envProvider()); err != nil {
-		return nil, providerError(err)
+		return nil, providerError(err, existing.Name)
 	}
 	r.OAuth.Invalidate()
 	return &model.SuccessResult{Success: true, Message: strPtr("Provider updated")}, nil
@@ -2779,14 +2793,11 @@ func (r *mutationResolver) DeleteSSOProvider(ctx context.Context, id string) (*m
 }
 
 // TestSSOProvider is the resolver for the testSSOProvider field.
-func (r *mutationResolver) TestSSOProvider(ctx context.Context, issuerURL string) (*model.SSOProviderTestResult, error) {
+func (r *mutationResolver) TestSSOProvider(ctx context.Context, input model.TestSSOProviderInput) (*model.SSOProviderTestResult, error) {
 	if _, err := requireAdmin(ctx, r.DB); err != nil {
 		return nil, err
 	}
-	if issuerURL == "" {
-		return &model.SSOProviderTestResult{Valid: false, Error: strPtr("issuerUrl is required")}, nil
-	}
-	return fetchOIDCDiscovery(ctx, issuerURL)
+	return r.checkSSOProvider(ctx, input)
 }
 
 // SetSSOSettings is the resolver for the setSSOSettings field.
