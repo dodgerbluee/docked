@@ -1,33 +1,46 @@
-import { defineConfig } from "@playwright/test";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { defineConfig, devices } from "@playwright/test";
+
+// The real server with the built web app and a new, empty database.
+// `npm run build` first, then `npx playwright test`.
+const port = process.env.E2E_PORT || "4317";
+const data = (process.env.E2E_DATA ||= join(tmpdir(), `docked-e2e-${Date.now()}`));
 
 export default defineConfig({
   testDir: "./e2e",
   timeout: 30_000,
-  retries: 0,
-  use: {
-    baseURL: "http://localhost:3002",
-    headless: true,
-  },
-  projects: [{ name: "chromium", use: { browserName: "chromium" } }],
-  webServer: [
+  workers: 2,
+  outputDir: "./test-results",
+  use: { baseURL: `http://127.0.0.1:${port}` },
+  projects: [
+    { name: "account", testMatch: "account.setup.js" },
     {
-      command:
-        "cd ../ && DATABASE_PATH=./data/users.db ADDR=:4000 JWT_SECRET=test-secret /tmp/docked-api",
-      port: 4000,
-      timeout: 10_000,
-      reuseExistingServer: true,
+      name: "desktop",
+      use: { ...devices["Desktop Chrome"], storageState: join(data, "session.json") },
+      dependencies: ["account"],
     },
     {
-      command: "cd ../server && DATA_DIR=../data JWT_SECRET=test-secret PORT=3001 node server.js",
-      port: 3001,
-      timeout: 10_000,
-      reuseExistingServer: true,
-    },
-    {
-      command: "npx vite --port 3002",
-      port: 3002,
-      timeout: 10_000,
-      reuseExistingServer: true,
+      name: "phone",
+      use: {
+        ...devices["Pixel 7"],
+        viewport: { width: 390, height: 844 },
+        storageState: join(data, "session.json"),
+      },
+      dependencies: ["account"],
     },
   ],
+  webServer: {
+    command: 'mkdir -p "$DATA_DIR" && cd ../backend && exec go run ./cmd/api',
+    url: `http://127.0.0.1:${port}/healthz`,
+    timeout: 180_000,
+    env: {
+      ADDR: `127.0.0.1:${port}`,
+      DATA_DIR: data,
+      LOGS_DIR: join(data, "logs"),
+      STATIC_DIR: join(import.meta.dirname, "build"),
+      EDGE_SERVE: "true",
+      NODE_ENV: "production",
+    },
+  },
 });
