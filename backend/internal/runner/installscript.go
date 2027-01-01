@@ -157,7 +157,7 @@ ARCH="$(uname -m)"
 case "$ARCH" in
   x86_64)  ARCH="amd64" ;;
   aarch64) ARCH="arm64" ;;
-  armv7l)  ARCH="arm" ;;
+  armv7l)  ARCH="armv7" ;;
   *)
     echo "ERROR: Unsupported architecture: $ARCH" >&2
     exit 1
