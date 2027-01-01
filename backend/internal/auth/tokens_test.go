@@ -276,3 +276,32 @@ func check(t *testing.T, hash, password string) bool {
 	}
 	return ok
 }
+
+// Refreshing does not go on for ever after one sign-in.
+func TestRefreshingEnds(t *testing.T) {
+	SetSecret("unit-secret")
+	claims := &RefreshClaims{UserID: 42, SignIn: "first", SignedInAt: time.Now().Add(-5 * 24 * time.Hour).Unix()}
+	access, refresh, err := RefreshTokens(claims, "robin", "Member")
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := VerifyRefreshToken(refresh)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left := time.Until(next.ExpiresAt.Time); left > 48*time.Hour || left < 47*time.Hour || next.SignedInAt != claims.SignedInAt {
+		t.Fatalf("5 days after the sign-in a refresh token has %v left, signed in at %d", left, next.SignedInAt)
+	}
+	if _, err := ValidateToken(access, "unit-secret"); err != nil {
+		t.Fatal(err)
+	}
+	// One from an earlier release counts from when it was issued.
+	old := &RefreshClaims{UserID: 42, RegisteredClaims: jwt.RegisteredClaims{IssuedAt: jwt.NewNumericDate(time.Now().Add(-time.Hour))}}
+	_, refresh, err = RefreshTokens(old, "robin", "Member")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next, err = VerifyRefreshToken(refresh); err != nil || time.Until(next.ExpiresAt.Time) < 6*24*time.Hour || next.SignedInAt != old.IssuedAt.Unix() {
+		t.Fatalf("a token of an earlier release became %+v, %v", next, err)
+	}
+}

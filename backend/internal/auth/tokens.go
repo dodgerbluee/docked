@@ -54,14 +54,22 @@ type RefreshClaims struct {
 	UserID       int64  `json:"userId"`
 	TokenVersion int64  `json:"tokenVersion,omitempty"`
 	SignIn       string `json:"signIn,omitempty"`
+	// SignedInAt is when the password was given, in unix seconds. A token without
+	// it was made by an earlier release.
+	SignedInAt int64 `json:"signedInAt,omitempty"`
 	jwt.RegisteredClaims
 }
+
+// signInMax is how long refreshing can go on after one sign-in of an API client.
+// Then it has to sign in again, so a stolen refresh token does not last for ever.
+// The web app has the same limit, see sessionMax.
+const signInMax = 7 * 24 * time.Hour
 
 // GenerateTokens creates an access token and a refresh token for the user.
 // tokenVersion must be the user row's current token_version so that a later
 // password change (which bumps the column) invalidates both tokens.
 func GenerateTokens(userID int64, username, role string, tokenVersion int64) (accessToken, refreshToken string, err error) {
-	return generateTokens(userID, username, role, tokenVersion, "")
+	return generateTokens(userID, username, role, tokenVersion, "", time.Now())
 }
 
 // RefreshTokens is GenerateTokens for a refresh token that was exchanged. The new
@@ -71,13 +79,26 @@ func RefreshTokens(from *RefreshClaims, username, role string) (accessToken, ref
 	if signIn == "" { // from an earlier release
 		signIn = from.ID
 	}
-	return generateTokens(from.UserID, username, role, from.TokenVersion, signIn)
+	signedIn := time.Now()
+	if from.SignedInAt != 0 {
+		signedIn = time.Unix(from.SignedInAt, 0)
+	} else if from.IssuedAt != nil {
+		signedIn = from.IssuedAt.Time
+	}
+	return generateTokens(from.UserID, username, role, from.TokenVersion, signIn, signedIn)
 }
 
-func generateTokens(userID int64, username, role string, tokenVersion int64, signIn string) (accessToken, refreshToken string, err error) {
+func generateTokens(userID int64, username, role string, tokenVersion int64, signIn string, signedIn time.Time) (accessToken, refreshToken string, err error) {
 	secret := getSecret()
 
 	now := time.Now()
+	until := func(ttl time.Duration) *jwt.NumericDate {
+		end, last := now.Add(ttl), signedIn.Add(signInMax)
+		if last.Before(end) {
+			end = last
+		}
+		return jwt.NewNumericDate(end)
+	}
 	accessClaims := TokenClaims{
 		UserID:       userID,
 		Username:     username,
@@ -87,7 +108,7 @@ func generateTokens(userID int64, username, role string, tokenVersion int64, sig
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    "docked",
 			Audience:  jwt.ClaimStrings{"docked-users"},
-			ExpiresAt: jwt.NewNumericDate(now.Add(24 * time.Hour)),
+			ExpiresAt: until(24 * time.Hour),
 			IssuedAt:  jwt.NewNumericDate(now),
 			// Random jti: without it, two logins in the same second produce
 			// byte-identical tokens, so revoking one session (revoked_tokens
@@ -107,6 +128,7 @@ func generateTokens(userID int64, username, role string, tokenVersion int64, sig
 		UserID:       userID,
 		TokenVersion: tokenVersion,
 		SignIn:       signIn,
+		SignedInAt:   signedIn.Unix(),
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer: "docked",
 			// Node signs refresh tokens with the SAME audience as access
@@ -116,7 +138,7 @@ func generateTokens(userID int64, username, role string, tokenVersion int64, sig
 			// refresh token from being replayed as an access token (and vice
 			// versa).
 			Audience:  jwt.ClaimStrings{"docked-users"},
-			ExpiresAt: jwt.NewNumericDate(now.Add(7 * 24 * time.Hour)),
+			ExpiresAt: until(7 * 24 * time.Hour),
 			IssuedAt:  jwt.NewNumericDate(now),
 			// Random jti (same reason as the access token above).
 			ID: newJTI(),
