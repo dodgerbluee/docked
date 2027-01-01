@@ -26,7 +26,7 @@ it("tails Go JSON logs by byte offset newest first, until it is paused", async (
     render(<LogsTab />);
   });
   expect(screen.getByText("first")).toBeInTheDocument();
-  await act(async () => vi.advanceTimersByTimeAsync(5000));
+  await act(async () => vi.advanceTimersByTimeAsync(2000));
   expect(graphqlClient.query).toHaveBeenLastCalledWith(expect.anything(), { offset: 70 });
   expect(screen.getByText("second")).toBeInTheDocument();
   expect(screen.getAllByText(/^(first|second)$/).map((el) => el.textContent)).toEqual([
@@ -36,4 +36,7 @@ it("tails Go JSON logs by byte offset newest first, until it is paused", async (
   fireEvent.click(screen.getByRole("button", { name: "Pause" }));
   await act(async () => vi.advanceTimersByTimeAsync(6000));
   expect(graphqlClient.query).toHaveBeenCalledTimes(2);
+
+  fireEvent.click(screen.getByText("Errors"));
+  expect(screen.getByText("No errors in the last 500 lines.")).toBeInTheDocument();
 });
