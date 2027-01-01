@@ -115,10 +115,6 @@
   flex-shrink: 0;
 }
 
-.good {
-  color: var(--text-success);
-}
-
 .bad {
   min-width: 0;
   color: var(--text-danger);

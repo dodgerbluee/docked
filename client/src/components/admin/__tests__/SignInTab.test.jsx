@@ -193,7 +193,7 @@ it("tests the unsaved settings and drops the result when they change", async () 
   onTest.mockResolvedValueOnce({ works: true, reason: null });
   await click("button", "Test");
   expect(onTest).toHaveBeenLastCalledWith({ issuerUrl, clientId: "docked", clientSecret: "s" });
-  expect(screen.getByText("It works")).toBeInTheDocument();
+  expect(screen.getByText("It works").className).toMatch(/good/);
   type(/^Client secret/, "other");
   expect(screen.queryByText("It works")).toBeNull();
 });
