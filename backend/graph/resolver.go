@@ -86,6 +86,15 @@ func (r *Resolver) localLoginAllowed(ctx context.Context) bool {
 	if !r.OAuth.Enabled() {
 		return true
 	}
+	return r.passwordSetting(ctx)
+}
+
+// passwordSetting is whether password sign-in is on. It only counts while there
+// is a provider to use instead.
+func (r *Resolver) passwordSetting(ctx context.Context) bool {
+	if r.OAuth == nil {
+		return true
+	}
 	allow := r.OAuth.AllowLocalLoginDefault()
 	if v, err := db.GetSystemSetting(ctx, r.DB, "oauth_allow_local_login"); err == nil && v != nil {
 		allow = *v != "false"

@@ -393,7 +393,7 @@ func TestBatchRunHeartbeatLease(t *testing.T) {
 func TestConsumeOAuthStateIsSingleUse(t *testing.T) {
 	database := newMigratedTestDB(t)
 	ctx := context.Background()
-	if err := CreateOAuthState(ctx, database, "state-1", "verifier", "nonce", nil, nil); err != nil {
+	if err := CreateOAuthState(ctx, database, "state-1", "verifier", "nonce", nil, ProviderRef{Name: "sso"}); err != nil {
 		t.Fatalf("create state: %v", err)
 	}
 	first, err := ConsumeOAuthState(ctx, database, "state-1")

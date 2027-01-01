@@ -12,8 +12,8 @@ import { useFormValues } from "../../hooks/useFormValues";
 import { formatDate } from "../../utils/batchFormatters";
 import { toast } from "../../utils/toast";
 import { PASSWORD_HINT, validatePassword, validateUsername } from "../../utils/validation";
-import Button from "../ui/Button";
 import Checkbox from "../ui/Checkbox";
+import ConnectionsTable from "../ui/ConnectionsTable";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import FormModal from "../ui/FormModal";
 import Input from "../ui/Input";
@@ -30,8 +30,8 @@ const ROLES = [
 export default function UserModal({ user, isYou, onSaved, onClose }) {
   const [repos, setRepos] = useState(null);
   const [deleting, setDeleting] = useState(false);
-  const [connected, setConnected] = useState(Boolean(user?.ssoProvider));
-  const [disconnecting, setDisconnecting] = useState(false);
+  const [connections, setConnections] = useState(user?.ssoConnections || []);
+  const [disconnecting, setDisconnecting] = useState(null);
   const [typedName, setTypedName] = useState("");
   const { values, setValue, bind, isDirty } = useFormValues({
     username: user?.username || "",
@@ -107,15 +107,18 @@ export default function UserModal({ user, isYou, onSaved, onClose }) {
 
   const disconnect = async () => {
     const { data, error } = await graphqlClient
-      .mutation(DISCONNECT_USER_SSO_MUTATION, { userId: String(user.id) })
+      .mutation(DISCONNECT_USER_SSO_MUTATION, {
+        userId: String(user.id),
+        provider: disconnecting.provider,
+      })
       .toPromise();
     if (error || !data?.disconnectUserSSO?.success) {
       throw new Error(
         error?.graphQLErrors?.[0]?.message || error?.message || "It could not be disconnected."
       );
     }
-    setConnected(false);
-    toast.success(`Single sign-on is disconnected for ${user.username}.`);
+    setConnections((all) => all.filter((c) => c.provider !== disconnecting.provider));
+    toast.success(`${disconnecting.displayName} is disconnected for ${user.username}.`);
     onSaved();
   };
 
@@ -154,28 +157,22 @@ export default function UserModal({ user, isYou, onSaved, onClose }) {
           }
           {...bind("password")}
         />
-        {user && !isYou && connected && (
+        {user && !isYou && connections.length > 0 && (
           <div className={styles.row}>
             <SettingRows>
               <SettingRow
                 title="Single sign-on"
-                badge="Connected"
-                badgeTone="good"
                 detail={
                   user.hasPassword
                     ? "They can also sign in with their password"
                     : "Set a password first, or they can’t get in"
                 }
-              >
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!user.hasPassword}
-                  onClick={() => setDisconnecting(true)}
-                >
-                  Disconnect
-                </Button>
-              </SettingRow>
+              />
+              <ConnectionsTable
+                connections={connections}
+                disabled={!user.hasPassword}
+                onDisconnect={setDisconnecting}
+              />
             </SettingRows>
           </div>
         )}
@@ -207,10 +204,10 @@ export default function UserModal({ user, isYou, onSaved, onClose }) {
       </FormModal>
       {user && (
         <ConfirmDialog
-          isOpen={disconnecting}
-          onClose={() => setDisconnecting(false)}
+          isOpen={Boolean(disconnecting)}
+          onClose={() => setDisconnecting(null)}
           onConfirm={disconnect}
-          title={`Disconnect single sign-on for ${user.name || user.username}?`}
+          title={`Disconnect ${disconnecting?.displayName} for ${user.name || user.username}?`}
           message="They are signed out and sign in with their password. They can connect again with that password. To keep someone out, disable the account instead."
           confirmText="Disconnect"
           busyText="Disconnecting…"

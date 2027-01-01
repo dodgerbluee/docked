@@ -36,7 +36,8 @@ func TestAnIssuerFromTheEnvironmentCanMove(t *testing.T) {
 	if err := db.Migrate(ctx, database); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := database.Exec(`INSERT INTO users (username, oauth_provider, oauth_provider_id) VALUES ('robin', 'sso', '1')`); err != nil {
+	if _, err := database.Exec(`INSERT INTO users (id, username) VALUES (1, 'robin');
+		INSERT INTO sso_connections (user_id, env_provider, issuer, subject) VALUES (1, 'sso', '', '1')`); err != nil {
 		t.Fatal(err)
 	}
 	start := func(issuer, previous string) (signsIn bool) {
@@ -44,7 +45,7 @@ func TestAnIssuerFromTheEnvironmentCanMove(t *testing.T) {
 		if err := PrepareLinks(ctx, database, config.OAuthConfig{Enabled: true, Provider: "sso", IssuerURL: issuer, PreviousIssuerURL: previous}); err != nil {
 			t.Fatal(err)
 		}
-		u, err := db.GetUserByOAuthID(ctx, database, "sso", issuer, "1")
+		u, err := db.GetUserByOAuthID(ctx, database, db.ProviderRef{Name: "sso", Issuer: issuer}, "1")
 		if err != nil {
 			t.Fatal(err)
 		}

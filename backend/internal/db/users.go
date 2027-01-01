@@ -9,9 +9,8 @@ import (
 	"time"
 )
 
-// UserRow is the raw user data from the database. The oauth_provider columns
-// come from migration 0003; REST login needs oauth_provider to reject
-// password sign-in for SSO-only accounts (no password_hash).
+// UserRow is the raw user data from the database. An account that only uses
+// single sign-on has no password_hash.
 type UserRow struct {
 	ID              int64
 	Username        string
@@ -23,8 +22,6 @@ type UserRow struct {
 	LastLogin       sql.NullString
 	CreatedAt       string
 	UpdatedAt       string
-	OAuthProvider   sql.NullString
-	OAuthProviderID sql.NullString
 	// TokenVersion is bumped whenever the password changes. Access AND
 	// refresh tokens carry it; the auth layers reject tokens whose version
 	// lags the row, which evicts every existing session on password
@@ -35,7 +32,7 @@ type UserRow struct {
 	Disabled int
 }
 
-const userCols = `id, username, password_hash, role, password_changed, instance_admin, email, last_login, created_at, updated_at, oauth_provider, oauth_provider_id, token_version, name, disabled`
+const userCols = `id, username, password_hash, role, password_changed, instance_admin, email, last_login, created_at, updated_at, token_version, name, disabled`
 
 // GetUserByID fetches a single user by primary key.
 func GetUserByID(ctx context.Context, database *sql.DB, id int64) (*UserRow, error) {
@@ -235,6 +232,10 @@ func isBusy(err error) bool {
 	}
 	msg := err.Error()
 	return strings.Contains(msg, "SQLITE_BUSY") || strings.Contains(msg, "database is locked")
+}
+
+func isUnique(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed")
 }
 
 // UpdateUserPassword updates a user's password hash and bumps token_version,
@@ -536,6 +537,7 @@ func DeleteUser(ctx context.Context, database *sql.DB, userID int64) (int, error
 		"intents", "intent_executions", "registry_image_versions",
 		"repository_access_tokens", "runner_enrollment_tokens", "runners",
 		"tracked_app_upgrade_history", "upgrade_history", "known_addresses",
+		"sso_connections",
 	}
 	tx, err := database.BeginTx(ctx, nil)
 	if err != nil {

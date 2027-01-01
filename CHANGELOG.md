@@ -21,11 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Failed sign-ins are limited per account and address. Many of them slow sign-in down before they block it, and they never keep out a browser or address that signed in since the last password change.
 - Changing a password or role, or disabling an account, also ends what it had pending: connecting single sign-on and unused runner codes.
 - Connecting single sign-on to an account, or disconnecting it, asks for its current password. In the API, `disconnectSSO` takes `currentPassword`.
-- When a first single sign-on matches an account here, the unfinished connection stays on the server, tied to the browser that started it, for 10 minutes and one use. An account that is connected to another identity is not connected again, and a refusal says what to ask an admin.
+- When a first single sign-on matches an account here, the unfinished connection stays on the server, tied to the browser that started it, for 10 minutes and one use. An account that is connected to another identity at the same provider is not connected again, and a refusal says what to ask an admin.
 - Making an instance admin, setting someone's password, importing accounts and adding, changing or turning on a sign-in provider asks the acting admin for their own current password. API clients send it as `currentPassword`.
 - A GraphQL request may contain one operation that takes a password, such as `login`, and 30 fields when it comes from someone not signed in.
 - `X-Forwarded-For` is only fully trusted from the addresses in `TRUSTED_PROXIES`.
-- An SSO account belongs to the issuer address of its provider. Changing that address, or adding a provider with the name of an earlier one, asks whether it is still the same provider.
+- An SSO account belongs to the issuer address of its provider. Changing that address asks whether it is still the same provider, and so does saving a provider with the name of the one set in the environment.
 - New usernames may not differ from another in upper and lower case alone, and have at most 100 characters.
 - Saved credentials are also wiped from the unused parts of the database file.
 - The upgrade dialog names the other containers that restart.
@@ -37,8 +37,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A sign-in provider whose saved client secret cannot be decrypted says so.
 - `openid` is always among the scopes sent to a sign-in provider.
 - An instance admin can disconnect someone's single sign-on in **Admin > Users**, which also signs them out.
+- Everyone can connect several sign-in providers. **Settings > Account** lists them with the date each was connected and last used, and **Admin > Users** shows the same for each person.
+- The sign-in page says when its list of providers could not be loaded, and offers to try again.
+- Removing a sign-in provider deletes everyone's connection to it. Adding it again connects nobody. The question says how many people are connected and how many would have no way in.
+- An instance admin cannot remove or turn off the provider that is their own only way to sign in.
+- Two sign-in providers cannot have the same name on their button. Their buttons are in the order they were added, after the one set in the environment.
+- An account connected to one provider can be connected to another with its password. Signing in with someone else's identity says why it is refused.
+- In the API, `User.ssoConnections` replaces `User.ssoProvider`, which still returns the first. `disconnectSSO` and `disconnectUserSSO` take `provider`, needed when there are several. `SSOProvider` has `connectedCount`, `strandedCount` and `passwordsWorkWithoutIt`.
 - While password sign-in is off, single sign-on can only be disconnected for instance admins, who can still sign in with a password.
-- A single sign-on without an ID token from the provider is refused.
+- A single sign-on without an ID token from the provider is refused, and so is an answer that names another provider as its sender.
 - An API session ends 7 days after its sign-in, however often it is refreshed.
 - `X-Forwarded-Host` and `X-Forwarded-Proto` are ignored when they come from a public address that is not in `TRUSTED_PROXIES`.
 - Sign-ins, account changes and refusals are in the server log. Runner install keys and single sign-on codes are not.
@@ -61,6 +68,8 @@ Behind a reverse proxy, set `TRUSTED_PROXIES` to its address. Without it, failed
 Rows that belong to something deleted long ago are removed during the upgrade; the copy still has them. If a broken link is left that Docked cannot repair, it starts without enforcing foreign keys and logs which table it is.
 
 A reverse proxy that reaches Docked from a public address must be in `TRUSTED_PROXIES`, or single sign-on gets the wrong callback address. Proxies on a private network need no change for this.
+
+The upgrade deletes connections to sign-in providers that were removed earlier. Keep `OAUTH_PROVIDER` set for the first start if people sign in with it, or their connections count as left over too.
 
 Two things stay as they were:
 

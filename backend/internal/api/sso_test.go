@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dockedapp/backend/internal/auth"
 	"github.com/dockedapp/backend/internal/config"
 	"github.com/dockedapp/backend/internal/db"
 )
@@ -101,22 +102,20 @@ func TestAnAdminDisconnectsSingleSignOn(t *testing.T) {
 		return env.gql(t, token, fmt.Sprintf(`mutation { disconnectUserSSO(userId: %d) { success } }`, id), nil)
 	}
 	links := func() (n int) {
-		if err := env.database.QueryRow("SELECT COUNT(oauth_provider_id) + COUNT(oauth_provider) + COUNT(oauth_issuer) FROM users").Scan(&n); err != nil {
+		if err := env.database.QueryRow("SELECT COUNT(*) FROM sso_connections").Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		return n
 	}
 	wantGQLError(t, disconnect(admin, env.memberID), "not connected")
-	if _, err := env.database.Exec("UPDATE users SET oauth_provider = 'sso', oauth_provider_id = 'p' || id, oauth_issuer = 'https://one.example.com'"); err != nil {
-		t.Fatal(err)
-	}
-	name := "sso"
-	if err := db.CreateOAuthLinkState(t.Context(), env.database, "state", "v", "n", nil, &name, env.memberID, 0); err != nil {
+	env.connectEveryone(t)
+	sso := db.ProviderRef{ID: 7, Name: "sso", Issuer: "https://one.example.com"}
+	if err := db.CreateOAuthLinkState(t.Context(), env.database, "state", "v", "n", nil, sso, env.memberID, 0); err != nil {
 		t.Fatal(err)
 	}
 
 	if err := db.CreatePendingLink(t.Context(), env.database, "browser", db.PendingLink{UserID: env.memberID,
-		Provider: "sso", Issuer: "https://two.example.com", Subject: "p"}); err != nil {
+		Provider: db.ProviderRef{ID: 1, Name: "sso", Issuer: "https://two.example.com"}, Subject: "p"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -144,18 +143,18 @@ func TestAnAdminDisconnectsSingleSignOn(t *testing.T) {
 	}
 	setHash(nil)
 	wantGQLError(t, disconnect(admin, env.memberID), "Set a password first")
-	if done, err := db.UnlinkOAuthByAdmin(t.Context(), env.database, env.memberID); done || err != nil {
+	if done, err := db.UnlinkOAuthByAdmin(t.Context(), env.database, sso, env.memberID); done || err != nil {
 		t.Fatalf("without a password: %v, %v", done, err)
 	}
 	setHash(hash)
-	if n := links(); n != 6 {
+	if n := links(); n != 2 {
 		t.Fatalf("a refusal removed a link: %d left", n)
 	}
 	mustGQL(t, env.gql(t, member, `{ me { id } }`, nil))
 
 	mustGQL(t, disconnect(admin, env.memberID))
-	if n := links(); n != 3 {
-		t.Fatalf("%d link fields left, want those of the admin", n)
+	if n := links(); n != 1 {
+		t.Fatalf("%d connections left, want that of the admin", n)
 	}
 	if r := env.gql(t, member, `{ users { id } }`, nil); len(r.Errors) == 0 {
 		t.Fatal("the old session still works")
@@ -178,14 +177,17 @@ func TestAnAdminDisconnectsSingleSignOn(t *testing.T) {
 	mustGQL(t, env.gqlAs(t, "10.20.0.9", "", `mutation { login(input: {username: "member", password: "memberpass"}) { token } }`, nil))
 }
 
-// connectEveryone gives every account an identity and returns how to count them.
+// connectEveryone gives every account an identity at provider 7, which is off,
+// and returns how to count them.
 func (env *testEnv) connectEveryone(t *testing.T) (connected func() int) {
 	t.Helper()
-	if _, err := env.database.Exec("UPDATE users SET oauth_provider = 'sso', oauth_provider_id = 'p' || id"); err != nil {
+	if _, err := env.database.Exec(`INSERT OR IGNORE INTO oauth_providers (id, name, display_name, provider_type, client_id, client_secret, issuer_url, enabled)
+		VALUES (7, 'sso', 'SSO', 'generic_oidc', 'c', 's', 'https://one.example.com', 0);
+		INSERT OR IGNORE INTO sso_connections (user_id, provider_id, issuer, subject) SELECT id, 7, 'https://one.example.com', 'p' || id FROM users`); err != nil {
 		t.Fatal(err)
 	}
 	return func() (n int) {
-		if err := env.database.QueryRow("SELECT COUNT(oauth_provider_id) FROM users").Scan(&n); err != nil {
+		if err := env.database.QueryRow("SELECT COUNT(*) FROM sso_connections").Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		return n
@@ -272,7 +274,7 @@ func TestANewProviderIsNamedAfterItsButton(t *testing.T) {
 	}
 	const at = "https://one.example.com"
 	for _, c := range []struct{ button, name string }{
-		{"Home login", "home-login"}, {"  HOME -- login!", "home-login-2"}, {"Home login", "home-login-3"},
+		{"Home login", "home-login"}, {"  HOME -- login!", "home-login-2"}, {"Home-Login", "home-login-3"},
 		{"家", "sso"}, {"!", "sso-2"}, {"X", "x"}, {strings.Repeat("a", 60), strings.Repeat("a", 40)},
 	} {
 		mustGQL(t, create(c.button, at, nil))
@@ -282,6 +284,9 @@ func TestANewProviderIsNamedAfterItsButton(t *testing.T) {
 	last("own_name authentik 11")
 	wantGQLError(t, create("   ", at, nil), "missing required fields")
 	wantGQLError(t, create("Named", at, map[string]any{"name": "own_name"}), "already exists")
+	wantGQLError(t, create(" named ", at, nil), "Another provider has that name on its button")
+	wantGQLError(t, env.gql(t, admin, `mutation { updateSSOProvider(id: 1, input: {displayName: "Named"}) { success } }`, nil), "Another provider has that name on its button")
+	mustGQL(t, env.gql(t, admin, `mutation { updateSSOProvider(id: 1, input: {displayName: "HOME LOGIN"}) { success } }`, nil))
 }
 
 func TestANewProviderKeepsEarlierAccountsInReach(t *testing.T) {
@@ -292,24 +297,28 @@ func TestANewProviderKeepsEarlierAccountsInReach(t *testing.T) {
 		if _, err := env.database.Exec("DELETE FROM oauth_providers"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := env.database.Exec("UPDATE users SET oauth_provider = ?, oauth_provider_id = '1', oauth_issuer = ? WHERE id = ?", name, issuer, env.memberID); err != nil {
+		if _, err := env.database.Exec("DELETE FROM sso_connections"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := env.database.Exec("INSERT INTO sso_connections (user_id, env_provider, issuer, subject) VALUES (?, ?, ?, '1')", env.memberID, name, issuer); err != nil {
 			t.Fatal(err)
 		}
 	}
+	button := "Home login"
 	create := func(more string) gqlResp {
-		return env.gql(t, admin, `mutation { createSSOProvider(input: {displayName: "Home login", clientId: "c", clientSecret: "s", issuerUrl: "https://one.example.com/", currentPassword: "adminpass"`+more+`}) { success } }`, nil)
+		return env.gql(t, admin, `mutation { createSSOProvider(input: {displayName: "`+button+`", clientId: "c", clientSecret: "s", issuerUrl: "https://one.example.com/", currentPassword: "adminpass"`+more+`}) { success } }`, nil)
 	}
 	reached := func(name string) bool {
 		t.Helper()
-		u, err := db.GetUserByOAuthID(t.Context(), env.database, name, "https://one.example.com", "1")
-		if err != nil {
-			t.Fatal(err)
-		}
 		saved, err := db.GetOAuthProviderByName(t.Context(), env.database, name)
+		if err != nil || saved == nil {
+			t.Fatalf("no provider %s: %v", name, err)
+		}
+		u, err := db.GetUserByOAuthID(t.Context(), env.database, db.ProviderRef{ID: saved.ID, Issuer: "https://one.example.com"}, "1")
 		if err != nil {
 			t.Fatal(err)
 		}
-		return u != nil && saved != nil
+		return u != nil
 	}
 
 	// Its name belongs to accounts of another address: the question, with the name.
@@ -332,6 +341,7 @@ func TestANewProviderKeepsEarlierAccountsInReach(t *testing.T) {
 	// The next free name is asked about too.
 	link("home-login-2", "https://old.example.com")
 	mustGQL(t, create(""))
+	button = "Home-login"
 	wantGQLError(t, create(""), "same provider")
 
 	// At the same address the accounts stay connected, whatever the button says.
@@ -354,5 +364,103 @@ func TestANewPasswordOrDisablingEndsRunnerCodes(t *testing.T) {
 		if _, ok := db.ConsumeEnrollmentToken(t.Context(), env.database, code); ok {
 			t.Fatalf("a runner code still works after %s", change)
 		}
+	}
+}
+
+func TestEachConnectionIsItsOwn(t *testing.T) {
+	env := newTestEnvCfg(t, true, config.OAuthConfig{Enabled: true, Provider: "authentik", IssuerURL: "https://env.example.com",
+		ClientID: "cid", ClientSecret: "sec", AllowLocalLogin: true})
+	env.connectEveryone(t) // provider 7, which is off
+	if _, err := env.database.Exec(`
+		INSERT INTO oauth_providers (id, name, display_name, provider_type, client_id, client_secret, issuer_url) VALUES (8, 'home', 'Home login', 'generic_oidc', 'c', 's', 'https://one.example.com');
+		INSERT INTO sso_connections (user_id, provider_id, issuer, subject, connected_at) SELECT id, 8, 'https://one.example.com', 'p' || id, '2026-05-01 10:00:00' FROM users;
+		INSERT INTO sso_connections (user_id, env_provider, issuer, subject) SELECT id, 'authentik', '', id FROM users`); err != nil {
+		t.Fatal(err)
+	}
+	admin, member := env.token(t, env.adminID, "admin"), env.token(t, env.memberID, "member")
+	mine := func(token string) string {
+		t.Helper()
+		return string(mustGQL(t, env.gql(t, token, `{ me { ssoProvider ssoConnections { provider displayName enabled connectedAt lastUsedAt } } }`, nil)).Data["me"])
+	}
+	const envOne = `{"provider":"authentik","displayName":"Authentik","enabled":true,"connectedAt":null,"lastUsedAt":null}`
+	const off = `{"provider":"sso","displayName":"SSO","enabled":false,"connectedAt":null,"lastUsedAt":null}`
+	const home = `{"provider":"home","displayName":"Home login","enabled":true,"connectedAt":"2026-05-01T10:00:00Z","lastUsedAt":null}`
+	if got, want := strings.ReplaceAll(mine(member), ".000Z", "Z"), `{"ssoProvider":"authentik","ssoConnections":[`+envOne+`,`+off+`,`+home+`]}`; got != want {
+		t.Fatalf("me = %s\nwant %s", got, want)
+	}
+
+	own := `mutation($p: String) { disconnectSSO(currentPassword: "memberpass", provider: $p) { success } }`
+	wantGQLError(t, env.gql(t, member, own, nil), "Say which one")
+	wantGQLError(t, env.gql(t, member, own, map[string]any{"p": "other"}), "not connected to that provider")
+	mustGQL(t, env.gql(t, member, own, map[string]any{"p": "home"}))
+	wantGQLError(t, env.gql(t, member, own, map[string]any{"p": "home"}), "not connected to that provider")
+	if got := mine(member); !strings.Contains(got, envOne+","+off+"]") {
+		t.Fatalf("after one: %s", got)
+	}
+
+	other := `mutation($p: String) { disconnectUserSSO(userId: "` + fmt.Sprint(env.memberID) + `", provider: $p) { success } }`
+	wantGQLError(t, env.gql(t, admin, other, nil), "Say which one")
+	mustGQL(t, env.gql(t, admin, other, map[string]any{"p": "authentik"}))
+	member = env.gqlToken(t, env.memberID)
+	if got := mine(member); !strings.Contains(got, `"ssoConnections":[`+off+`]`) {
+		t.Fatalf("after two: %s", got)
+	}
+
+	ask := `{ ssoProviders { name connectedCount strandedCount passwordsWorkWithoutIt } }`
+	got := string(mustGQL(t, env.gql(t, admin, ask, nil)).Data["ssoProviders"])
+	if want := `[{"name":"sso","connectedCount":2,"strandedCount":0,"passwordsWorkWithoutIt":true},{"name":"home","connectedCount":1,"strandedCount":0,"passwordsWorkWithoutIt":true}]`; got != want {
+		t.Fatalf("providers = %s", got)
+	}
+	mustGQL(t, env.gql(t, admin, `mutation { deleteSSOProvider(id: 7) { success } }`, nil))
+	if got := mine(member); got != `{"ssoProvider":null,"ssoConnections":[]}` {
+		t.Fatalf("after the removal: %s", got)
+	}
+	if got := mine(admin); !strings.Contains(got, envOne) || !strings.Contains(got, `"provider":"home"`) || strings.Contains(got, `"provider":"sso"`) {
+		t.Fatalf("the admin after the removal: %s", got)
+	}
+}
+
+// gqlToken is a new session of an account whose sessions ended.
+func (env *testEnv) gqlToken(t *testing.T, id int64) string {
+	t.Helper()
+	u, err := db.GetUserByID(t.Context(), env.database, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, _, err := auth.GenerateTokens(u.ID, u.Username, u.Role, u.TokenVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
+}
+
+// A provider saved with the address of the one in the environment stands beside
+// it, or takes its place when the client is the same too.
+func TestASavedProviderBesideTheOneInTheEnvironment(t *testing.T) {
+	env := newTestEnvCfg(t, true, config.OAuthConfig{Enabled: true, Provider: "authentik", IssuerURL: "https://env.example.com",
+		ClientID: "cid", ClientSecret: "sec", AllowLocalLogin: true})
+	if _, err := env.database.Exec("INSERT INTO sso_connections (user_id, env_provider, issuer, subject) VALUES (?, 'authentik', 'https://env.example.com', '1')", env.memberID); err != nil {
+		t.Fatal(err)
+	}
+	admin := env.token(t, env.adminID, "admin")
+	create := func(button, client string) gqlResp {
+		return env.gql(t, admin, `mutation($b: String!, $c: String!) { createSSOProvider(input: {displayName: $b, clientId: $c, clientSecret: "s", issuerUrl: "https://env.example.com/", currentPassword: "adminpass"}) { success } }`,
+			map[string]any{"b": button, "c": client})
+	}
+	providers := func() (got string) {
+		t.Helper()
+		if err := env.database.QueryRow(`SELECT COALESCE((SELECT group_concat(name) FROM oauth_providers), '') || ' ' || COALESCE(env_provider, 'row ' || provider_id) FROM sso_connections`).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	wantGQLError(t, create("authentik", "another"), "Another provider has that name")
+	mustGQL(t, create("Second", "another"))
+	if got := providers(); got != "second authentik" {
+		t.Fatalf("another client: %s", got)
+	}
+	mustGQL(t, create("Authentik", "cid"))
+	if got := providers(); got != "second,authentik row 2" && got != "authentik,second row 2" {
+		t.Fatalf("the same client: %s", got)
 	}
 }

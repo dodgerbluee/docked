@@ -432,7 +432,6 @@ func userRowToModel(u *db.UserRow) *model.User {
 		Name:            nullStrPtr(u.Name),
 		Disabled:        u.Disabled == 1,
 		HasPassword:     u.PasswordHash.String != "",
-		SsoProvider:     nullStrPtr(u.OAuthProvider),
 		Email:           nullStrPtr(u.Email),
 		LastLogin:       nullTimePtr(u.LastLogin),
 		CreatedAt:       parseTime(u.CreatedAt),

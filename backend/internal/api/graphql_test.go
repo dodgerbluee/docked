@@ -49,11 +49,17 @@ CREATE TABLE users (
   instance_admin INTEGER DEFAULT 0,
   verification_token TEXT,
   last_login DATETIME,
-  oauth_provider TEXT, oauth_provider_id TEXT, oauth_issuer TEXT, token_version INTEGER NOT NULL DEFAULT 0, name TEXT, disabled INTEGER NOT NULL DEFAULT 0,
+  token_version INTEGER NOT NULL DEFAULT 0, name TEXT, disabled INTEGER NOT NULL DEFAULT 0,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
-CREATE TABLE oauth_pending_links (browser_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, token_version INTEGER NOT NULL, provider TEXT NOT NULL, issuer TEXT NOT NULL, subject TEXT NOT NULL, expires_at INTEGER NOT NULL);
+CREATE TABLE oauth_pending_links (browser_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, token_version INTEGER NOT NULL, provider_id INTEGER, provider TEXT NOT NULL, issuer TEXT NOT NULL, subject TEXT NOT NULL, expires_at INTEGER NOT NULL);
+CREATE TABLE sso_connections (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, provider_id INTEGER, env_provider TEXT,
+  issuer TEXT NOT NULL, subject TEXT NOT NULL, connected_at DATETIME, last_used_at DATETIME
+);
+CREATE UNIQUE INDEX one_per_person ON sso_connections (user_id, COALESCE(provider_id, 0), COALESCE(env_provider, ''));
+CREATE UNIQUE INDEX one_per_subject ON sso_connections (COALESCE(provider_id, 0), COALESCE(env_provider, ''), issuer, subject);
 CREATE TABLE known_addresses (
   user_id INTEGER NOT NULL, address_hash TEXT NOT NULL,
   last_used DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (user_id, address_hash)

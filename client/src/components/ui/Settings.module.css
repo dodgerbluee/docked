@@ -48,7 +48,9 @@
   padding: 12px 16px;
 }
 
-.row + .row {
+.row + .row,
+.row + table,
+table + .row {
   border-top: 1px solid var(--border-color);
 }
 

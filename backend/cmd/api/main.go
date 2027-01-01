@@ -53,7 +53,7 @@ func main() {
 
 	// The schema is brought up to date before the listener opens, so an open
 	// port means the database is ready.
-	database, err := openDatabase(context.Background(), cfg.DBPath)
+	database, err := openDatabase(context.Background(), cfg.DBPath, cfg.OAuth.Provider)
 	if err != nil {
 		slog.Error("failed to prepare the database", "path", cfg.DBPath, "error", err)
 		os.Exit(1)

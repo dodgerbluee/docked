@@ -25,6 +25,8 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/golang-jwt/jwt/v5"
+
+	"github.com/dockedapp/backend/internal/db"
 )
 
 // DiscoveryDoc is the subset of the OpenID configuration document the flow
@@ -62,6 +64,8 @@ type NormalizedUser struct {
 
 // Provider is a configured OIDC provider with a cached discovery document.
 type Provider struct {
+	// ID is the row of a saved provider, 0 for the one in the environment.
+	ID           int64
 	Name         string
 	DisplayName  string
 	ProviderType string // "authentik" | "generic_oidc"
@@ -103,6 +107,11 @@ func NewProvider(providerType, name, displayName, clientID, clientSecret, issuer
 	}
 }
 
+// Ref is how the database knows the provider.
+func (p *Provider) Ref() db.ProviderRef {
+	return db.ProviderRef{ID: p.ID, Name: p.Name, Issuer: p.IssuerURL}
+}
+
 // Discover fetches (and caches for 1 hour) the provider's OIDC discovery
 // document, wiring up the remote JWKS key set for ID-token validation.
 func (p *Provider) Discover(ctx context.Context) (*DiscoveryDoc, error) {
@@ -132,6 +141,23 @@ func (p *Provider) Discover(ctx context.Context) (*DiscoveryDoc, error) {
 	p.discovery = doc
 	p.fetchedAt = time.Now()
 	return doc, nil
+}
+
+// ErrWrongIssuer refuses an answer that says it comes from another provider.
+var ErrWrongIssuer = errors.New("the answer comes from another provider")
+
+// CheckIssuer compares what an answer says about its sender with the issuer in
+// the provider's own discovery document, character by character (RFC 9207).
+func (p *Provider) CheckIssuer(ctx context.Context, said []string) error {
+	discovery, err := p.Discover(ctx)
+	if err != nil {
+		return err
+	}
+	if len(said) != 1 || said[0] != discovery.Issuer {
+		slog.Warn("an answer from another provider was refused", "provider", p.Name, "issuer", discovery.Issuer, "said", said)
+		return ErrWrongIssuer
+	}
+	return nil
 }
 
 // fetchDiscovery asks once for the discovery document. What is wrong with the

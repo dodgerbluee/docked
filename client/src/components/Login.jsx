@@ -3,7 +3,7 @@
  * Handles user authentication
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import "./Login.css";
 import { API_BASE_URL } from "../constants/api";
@@ -12,6 +12,7 @@ import ImportUsersModal from "./ImportUsersModal";
 import { graphqlClient } from "../graphql/client";
 import { SIGN_UP_STATUS_QUERY } from "../graphql/queries";
 import { beginSession } from "../utils/session";
+import LoadError from "./ui/LoadError";
 import { Upload, UserPlus, LogIn } from "lucide-react";
 
 const AuthentikIcon = ({ size = 18 }) => (
@@ -35,10 +36,23 @@ function Login({ onLogin }) {
   const [showImportUsersModal, setShowImportUsersModal] = useState(false);
   const [createUserSuccess, setCreateUserSuccess] = useState("");
   const [oauthProviders, setOauthProviders] = useState([]);
+  const [providersFailed, setProvidersFailed] = useState(false);
   const [allowLocalLogin, setAllowLocalLogin] = useState(true);
   // With password sign-in off, instance admins can still use theirs: SSO may be down.
   const [adminPassword, setAdminPassword] = useState(false);
   const [signUp, setSignUp] = useState({ open: false, first: false });
+
+  // Without the list, whoever has no password would see no way in, so say it failed.
+  const loadProviders = useCallback(async () => {
+    try {
+      const { data } = await axios.get(`${API_BASE_URL}/api/auth/oauth/providers`);
+      setOauthProviders(data?.providers || []);
+      setAllowLocalLogin(data?.allowLocalLogin !== false);
+      setProvidersFailed(false);
+    } catch {
+      setProvidersFailed(true);
+    }
+  }, []);
 
   // NOTE: deliberately does NOT clear authToken/refreshToken/username here.
   // Mounting Login is not proof that this browser's session is over: a
@@ -47,21 +61,7 @@ function Login({ onLogin }) {
   // event that logged the healthy tab out too. Every in-tab path that really
   // ends a session already clears storage through useAuth.handleLogout.
   useEffect(() => {
-    // Fetch available OAuth providers
-    const fetchProviders = async () => {
-      try {
-        const response = await axios.get(`${API_BASE_URL}/api/auth/oauth/providers`);
-        if (response.data.success && response.data.providers) {
-          setOauthProviders(response.data.providers);
-          if (response.data.allowLocalLogin !== undefined) {
-            setAllowLocalLogin(response.data.allowLocalLogin);
-          }
-        }
-      } catch {
-        // OAuth not available - that's fine, just show password login
-      }
-    };
-    fetchProviders();
+    loadProviders();
 
     graphqlClient
       .query(SIGN_UP_STATUS_QUERY, {})
@@ -70,7 +70,7 @@ function Login({ onLogin }) {
         if (!data) return;
         setSignUp({ open: data.registrationOpen, first: data.registrationCodeRequired });
       });
-  }, []);
+  }, [loadProviders]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -214,6 +214,13 @@ function Login({ onLogin }) {
               {loading ? "Signing in…" : "Sign in"}
             </button>
           </form>
+        )}
+        {providersFailed && (
+          <div className="providers-failed">
+            <LoadError onRetry={loadProviders}>
+              Other ways to sign in could not be loaded. Try again in a few minutes.
+            </LoadError>
+          </div>
         )}
         {oauthProviders.length > 0 && (
           <>

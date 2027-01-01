@@ -1,7 +1,9 @@
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const button = (name) => (page) => page.getByRole("button", { name, exact: true }).first().click();
+const editKim = (page) => page.getByText("kim", { exact: true }).first().click();
 const screens = [
   ["summary", "/"],
   ["containers", "/containers"],
@@ -30,6 +32,20 @@ const screens = [
   ["add user", "/admin/users", button("Add user")],
   ["import users", "/admin/users", button("Import users")],
   ["add provider", "/admin/sign-in", button("Add provider")],
+  ["edit provider", "/admin/sign-in", button(/^Edit/)],
+  ["remove provider", "/admin/sign-in", button(/^Remove/)],
+  ["connect", "/settings/account", button(/^Connect/)],
+  ["disconnect", "/settings/account", button(/^Disconnect/)],
+  ["edit a person", "/admin/users", editKim],
+  [
+    "disconnect a person",
+    "/admin/users",
+    async (page) => {
+      await editKim(page);
+      await button(/^Disconnect/)(page);
+      await expect(page.getByRole("heading", { name: /^Disconnect .* for kim/ })).toBeVisible();
+    },
+  ],
   ["add source", "/settings/sources", button("Add source")],
   ["add token", "/settings/integrations", button("Add token")],
   ["add webhook", "/settings/integrations", button("Add webhook")],
@@ -54,6 +70,10 @@ for (const theme of ["light", "dark"]) {
   test.describe(theme, () => {
     test.beforeEach(async ({ page }) => {
       await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+      // One address may ask for this list 20 times in 15 minutes, and the tests need more.
+      await page.route("**/api/auth/oauth/providers", (route) =>
+        route.fulfill({ path: join(process.env.E2E_DATA, "providers.json") })
+      );
     });
 
     for (const [name, path, open] of screens) {
@@ -63,7 +83,7 @@ for (const theme of ["light", "dark"]) {
         await page.waitForLoadState("networkidle").catch(() => {});
         if (open) {
           await open(page);
-          if (name !== "account menu") await expect(page.getByRole("dialog")).toBeVisible();
+          if (name !== "account menu") await expect(page.getByRole("dialog").last()).toBeVisible();
         }
         await page.waitForTimeout(1000); // colours are only final after the fade-in
         expect(await problems(page)).toEqual([]);
@@ -79,6 +99,17 @@ for (const theme of ["light", "dark"]) {
       await expect(page.getByLabel("Username")).toBeVisible();
       await page.waitForTimeout(1000);
       expect(await problems(page)).toEqual([]);
+
+      await page.route("**/api/auth/oauth/providers", (route) => route.fulfill({ status: 429 }));
+      await page.reload();
+      await expect(page.getByText("Other ways to sign in could not be loaded")).toBeVisible();
+      await page.waitForTimeout(1000);
+      expect(await problems(page)).toEqual([]);
+      const { width } = page.viewportSize();
+      if (process.env.SHOTS)
+        await page.screenshot({
+          path: `${process.env.SHOTS}/multi-docked-${width}-${theme}-sign-in-failed.png`,
+        });
       await context.close();
     });
   });

@@ -41,7 +41,7 @@ func TestPrepareDatabaseBacksUpThenEncrypts(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "users.db")
 	database := openAt(t, path)
-	if err := prepareDatabase(ctx, database, path); err != nil {
+	if err := prepareDatabase(ctx, database, path, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := backups(t, path); len(got) != 0 {
@@ -62,7 +62,7 @@ func TestPrepareDatabaseBacksUpThenEncrypts(t *testing.T) {
 			t.Fatalf("%s: %v", stmt, err)
 		}
 	}
-	if err := prepareDatabase(ctx, database, path); err != nil {
+	if err := prepareDatabase(ctx, database, path, ""); err != nil {
 		t.Fatal(err)
 	}
 	files := backups(t, path)
@@ -96,7 +96,7 @@ func TestPrepareDatabaseBacksUpThenEncrypts(t *testing.T) {
 	}
 
 	// Another start changes nothing and makes no further backup.
-	if err := prepareDatabase(ctx, database, path); err != nil {
+	if err := prepareDatabase(ctx, database, path, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := backups(t, path); len(got) != 1 {
@@ -107,7 +107,7 @@ func TestPrepareDatabaseBacksUpThenEncrypts(t *testing.T) {
 	if err := os.Remove(filepath.Join(filepath.Dir(path), secret.KeyFile)); err != nil {
 		t.Fatal(err)
 	}
-	if err := prepareDatabase(ctx, database, path); err != nil {
+	if err := prepareDatabase(ctx, database, path, ""); err != nil {
 		t.Fatalf("start with a lost key: %v", err)
 	}
 	if tokens, err := db.GetRepositoryTokens(ctx, database, 1); err != nil || tokens[0].AccessToken != "" {
@@ -120,7 +120,7 @@ func TestResetPasswordCommand(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "users.db")
 	database := openAt(t, path)
-	if err := prepareDatabase(ctx, database, path); err != nil {
+	if err := prepareDatabase(ctx, database, path, ""); err != nil {
 		t.Fatal(err)
 	}
 	id, err := db.CreateUser(ctx, database, "gardener", "lost", "Administrator", 1)
@@ -158,7 +158,7 @@ func TestCredentialsAreGoneFromTheFiles(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "users.db")
 	database := openAt(t, path)
-	if err := prepareDatabase(ctx, database, path); err != nil {
+	if err := prepareDatabase(ctx, database, path, ""); err != nil {
 		t.Fatal(err)
 	}
 	canaries := func() (found []string) {
@@ -187,7 +187,7 @@ func TestCredentialsAreGoneFromTheFiles(t *testing.T) {
 	if len(canaries()) == 0 {
 		t.Fatal("the test does not see plain text")
 	}
-	if err := prepareDatabase(ctx, database, path); err != nil {
+	if err := prepareDatabase(ctx, database, path, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := canaries(); got != nil {
@@ -205,7 +205,7 @@ func TestCredentialsAreGoneFromTheFiles(t *testing.T) {
 	if _, err := database.Exec("DELETE FROM settings WHERE key = 'secrets_scrubbed'"); err != nil {
 		t.Fatal(err)
 	}
-	if err := prepareDatabase(ctx, database, path); err != nil {
+	if err := prepareDatabase(ctx, database, path, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := canaries(); got != nil {
@@ -228,20 +228,20 @@ func TestAWrongKeyIsReported(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(old) })
 
 	t.Setenv(secret.KeyEnv, "the right key")
-	if err := prepareDatabase(ctx, database, path); err != nil {
+	if err := prepareDatabase(ctx, database, path, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := database.Exec(`INSERT INTO runners (user_id, name, url, api_key) VALUES (1, 'shed', 'http://runner.example.com', 'plain')`); err != nil {
 		t.Fatal(err)
 	}
-	if err := prepareDatabase(ctx, database, path); err != nil {
+	if err := prepareDatabase(ctx, database, path, ""); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(logged.String(), "is not the one") {
 		t.Fatal("the right key is reported as wrong")
 	}
 	t.Setenv(secret.KeyEnv, "another key")
-	if err := prepareDatabase(ctx, database, path); err != nil {
+	if err := prepareDatabase(ctx, database, path, ""); err != nil {
 		t.Fatalf("a wrong key must not stop the server: %v", err)
 	}
 	if !strings.Contains(logged.String(), "is not the one") || !strings.Contains(logged.String(), `"unreadable":1`) {
@@ -254,7 +254,7 @@ func TestTheServerEnforcesForeignKeys(t *testing.T) {
 	t.Setenv(secret.KeyEnv, "")
 	path := filepath.Join(t.TempDir(), "users.db")
 	insert := `INSERT INTO runners (user_id, name, url, api_key) VALUES (404, 'shed', 'http://runner.example.com', 'k')`
-	database, err := openDatabase(t.Context(), path)
+	database, err := openDatabase(t.Context(), path, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func TestTheServerEnforcesForeignKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	plain.Close()
-	if database, err = openDatabase(t.Context(), path); err != nil {
+	if database, err = openDatabase(t.Context(), path, ""); err != nil {
 		t.Fatal(err)
 	}
 	defer database.Close()

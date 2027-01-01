@@ -26,6 +26,30 @@ const aboutProvider = ({ autoRegister, hasClientSecret }) => {
     : "New people need an account first";
 };
 
+const aboutRemoval = ({ connectedCount: n = 0, strandedCount: stranded = 0, ...provider }) => {
+  if (n === 0) return "Nobody is connected to it. To pause it, turn it off in Edit.";
+  const text =
+    n === 1
+      ? "1 person is connected. Their connection is deleted, and they sign in with their password or another provider. Their account stays. To pause it, turn it off in Edit."
+      : `${n} people are connected. Their connections are deleted, and they sign in with their password or another provider. Their accounts stay. To pause it, turn it off in Edit.`;
+  if (stranded === 0) return text;
+  const who = `${stranded} of them ${stranded === 1 ? "has" : "have"} no other way to sign in.`;
+  const first =
+    provider.passwordsWorkWithoutIt === false
+      ? "Turn password sign-in on first, and set a password for anyone without one in Users."
+      : "Set a password for them in Users first.";
+  return (
+    <>
+      {text}
+      <br />
+      <br />
+      <strong>
+        {who} {first}
+      </strong>
+    </>
+  );
+};
+
 /** Who can get in, and how. */
 export default function SignInTab() {
   const sso = useSSOProviders();
@@ -214,7 +238,7 @@ export default function SignInTab() {
         onClose={close}
         onConfirm={() => sso.deleteProvider(dialog.provider.id)}
         title={`Remove ${dialog?.provider?.displayName}?`}
-        message="People who sign in with it need a password instead, which you can set in Users. Their accounts stay. To pause it, turn it off in Edit."
+        message={aboutRemoval(dialog?.provider || {})}
         confirmText="Remove provider"
         busyText="Removing…"
       />

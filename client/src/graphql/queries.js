@@ -12,7 +12,13 @@ export const ME_QUERY = /* GraphQL */ `
       role
       instanceAdmin
       hasPassword
-      ssoProvider
+      ssoConnections {
+        provider
+        displayName
+        enabled
+        connectedAt
+        lastUsedAt
+      }
       passwordChanged
       createdAt
       updatedAt
@@ -87,7 +93,13 @@ export const USERS_QUERY = /* GraphQL */ `
       instanceAdmin
       disabled
       hasPassword
-      ssoProvider
+      ssoConnections {
+        provider
+        displayName
+        enabled
+        connectedAt
+        lastUsedAt
+      }
       email
       lastLogin
       createdAt
@@ -133,16 +145,16 @@ export const DELETE_ACCOUNT_MUTATION = /* GraphQL */ `
 `;
 
 export const DISCONNECT_USER_SSO_MUTATION = /* GraphQL */ `
-  mutation DisconnectUserSSO($userId: ID!) {
-    disconnectUserSSO(userId: $userId) {
+  mutation DisconnectUserSSO($userId: ID!, $provider: String) {
+    disconnectUserSSO(userId: $userId, provider: $provider) {
       success
     }
   }
 `;
 
 export const DISCONNECT_SSO_MUTATION = /* GraphQL */ `
-  mutation DisconnectSSO($currentPassword: String!) {
-    disconnectSSO(currentPassword: $currentPassword) {
+  mutation DisconnectSSO($currentPassword: String!, $provider: String) {
+    disconnectSSO(currentPassword: $currentPassword, provider: $provider) {
       success
       message
     }
@@ -1212,6 +1224,9 @@ export const SSO_PROVIDERS_QUERY = /* GraphQL */ `
       autoRegister
       defaultRole
       enabled
+      connectedCount
+      strandedCount
+      passwordsWorkWithoutIt
       createdAt
       updatedAt
     }

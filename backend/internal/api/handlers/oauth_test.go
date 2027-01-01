@@ -409,8 +409,8 @@ func TestOAuthCallbackAutoRegisterFirstUser(t *testing.T) {
 		providerID sql.NullString
 		admin      int
 	)
-	err := database.QueryRow(`SELECT password_hash, oauth_provider, oauth_provider_id, instance_admin
-		FROM users WHERE username = 'ssouser'`).Scan(&pwNull, &provider, &providerID, &admin)
+	err := database.QueryRow(`SELECT password_hash, p.name, c.subject, instance_admin
+		FROM users u JOIN sso_connections c ON c.user_id = u.id JOIN oauth_providers p ON p.id = c.provider_id WHERE username = 'ssouser'`).Scan(&pwNull, &provider, &providerID, &admin)
 	if err != nil {
 		t.Fatalf("user row: %v", err)
 	}
@@ -583,7 +583,7 @@ func link(t *testing.T, h http.Handler, method, cookie, password string) (int, m
 func linkedSubject(t *testing.T, database *sql.DB) string {
 	t.Helper()
 	var subject sql.NullString
-	if err := database.QueryRow("SELECT oauth_provider_id FROM users WHERE username = 'localuser'").Scan(&subject); err != nil {
+	if err := database.QueryRow("SELECT (SELECT subject FROM sso_connections WHERE user_id = users.id) FROM users WHERE username = 'localuser'").Scan(&subject); err != nil {
 		t.Fatal(err)
 	}
 	return subject.String
@@ -627,7 +627,7 @@ func TestOAuthConnectByPassword(t *testing.T) {
 		t.Fatalf("connected to %q", got)
 	}
 	// It works once.
-	if _, err := database.Exec("UPDATE users SET oauth_provider = NULL, oauth_provider_id = NULL, oauth_issuer = NULL"); err != nil {
+	if _, err := database.Exec("DELETE FROM sso_connections"); err != nil {
 		t.Fatal(err)
 	}
 	if status, _ = link(t, h, http.MethodPost, cookie, "Str0ngPass!"); status != http.StatusBadRequest || linkedSubject(t, database) != "" {
@@ -661,7 +661,7 @@ func TestOAuthPendingConnectionEnds(t *testing.T) {
 		{"deleted", "DELETE FROM users"},
 		{"provider moved", "UPDATE oauth_providers SET issuer_url = 'https://other.example.com'"},
 		{"provider turned off", "UPDATE oauth_providers SET enabled = 0"},
-		{"connected to another identity", "UPDATE users SET oauth_provider = 'myidp', oauth_provider_id = 'first', oauth_issuer = (SELECT issuer_url FROM oauth_providers)"},
+		{"connected to another identity", "INSERT INTO sso_connections (user_id, provider_id, issuer, subject) SELECT 1, id, issuer_url, 'first' FROM oauth_providers"},
 		{"cancelled", ""},
 	} {
 		t.Run(end.name, func(t *testing.T) {
@@ -682,7 +682,7 @@ func TestOAuthPendingConnectionEnds(t *testing.T) {
 				t.Fatalf("connect = %d %v", status, body)
 			}
 			var linked int
-			if err := database.QueryRow("SELECT COUNT(*) FROM users WHERE oauth_provider_id = 'oidc-sub-1'").Scan(&linked); err != nil || linked != 0 {
+			if err := database.QueryRow("SELECT COUNT(*) FROM sso_connections WHERE subject = 'oidc-sub-1'").Scan(&linked); err != nil || linked != 0 {
 				t.Fatalf("connected anyway: %d, %v", linked, err)
 			}
 		})
@@ -694,7 +694,7 @@ func TestOAuthPendingConnectionEnds(t *testing.T) {
 func TestOAuthConnectTriesAreLimited(t *testing.T) {
 	h, database, _, browser := linkSetup(t)
 	other := "someone-else"
-	if err := db.CreatePendingLink(t.Context(), database, other, db.PendingLink{UserID: 1, Provider: "myidp", Issuer: providerAddress(t, database), Subject: other}); err != nil {
+	if err := db.CreatePendingLink(t.Context(), database, other, db.PendingLink{UserID: 1, Provider: db.ProviderRef{ID: 1, Name: "myidp", Issuer: providerAddress(t, database)}, Subject: other}); err != nil {
 		t.Fatal(err)
 	}
 	for i := range 21 {
@@ -716,8 +716,8 @@ func providerAddress(t *testing.T, database *sql.DB) (address string) {
 	return address
 }
 
-// An account that is connected already is never connected to someone else by its
-// name or email, unless its provider is gone for good.
+// An account that is connected already is never connected to someone else at the
+// same provider by its name or email. Other providers do not matter.
 func TestOAuthConnectRefusesAConnectedAccount(t *testing.T) {
 	for _, c := range []struct {
 		name, provider, issuer string
@@ -726,28 +726,28 @@ func TestOAuthConnectRefusesAConnectedAccount(t *testing.T) {
 	}{
 		{"same provider, by email", "myidp", "", "email = 'sso@example.com'", true},
 		{"same provider, by username", "myidp", "", "username = 'ssouser', email = NULL", true},
-		{"another provider that is turned off", "paused", "https://paused.example.com", "email = 'sso@example.com'", true},
-		{"a provider that was removed", "removed", "https://removed.example.com", "email = 'sso@example.com'", false},
-		{"an earlier provider with this name", "myidp", "https://earlier.example.com", "email = 'sso@example.com'", false},
+		{"another provider", "other", "https://other.example.com", "email = 'sso@example.com'", false},
+		{"this provider at an earlier address", "myidp", "https://earlier.example.com", "email = 'sso@example.com'", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h, database, idp, _ := linkSetup(t)
-			insertOAuthProvider(t, database, "paused", "https://paused.example.com", 1)
+			insertOAuthProvider(t, database, "other", "https://other.example.com", 1)
 			issuer := c.issuer
 			if issuer == "" {
 				issuer = idp.srv.URL
 			}
-			if _, err := database.Exec("UPDATE oauth_providers SET enabled = 0 WHERE name = 'paused'"); err != nil {
+			if _, err := database.Exec("UPDATE users SET " + c.match); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := database.Exec("UPDATE users SET oauth_provider = ?, oauth_provider_id = 'mine', oauth_issuer = ?, "+c.match, c.provider, issuer); err != nil {
+			if _, err := database.Exec(`INSERT INTO sso_connections (user_id, provider_id, issuer, subject)
+				SELECT 1, id, ?, 'mine' FROM oauth_providers WHERE name = ?`, issuer, c.provider); err != nil {
 				t.Fatal(err)
 			}
 			state, nonce, _, cookie := startFlow(t, h, database, "myidp")
 			idp.nonce = nonce
 			resp := doOAuthGet(t, h, "/auth/oauth/callback?code=thecode&state="+state, map[string]string{"Cookie": cookie})
 			loc, _ := url.Parse(resp.Header.Get("Location"))
-			if got := strings.Contains(loc.Query().Get("error"), "already exists and is connected to another single sign-on account"); got != c.refused {
+			if got := strings.Contains(loc.Query().Get("error"), "already exists and is connected to another account at SSO Test"); got != c.refused {
 				t.Fatalf("ended at %v", loc)
 			}
 			var pending int
@@ -755,28 +755,6 @@ func TestOAuthConnectRefusesAConnectedAccount(t *testing.T) {
 				t.Fatalf("%d pending, %v", pending, err)
 			}
 		})
-	}
-}
-
-func TestOAuthCallbackEmailLinkedToOtherProviderRejected(t *testing.T) {
-	database := newOAuthTestDB(t)
-	idp := newFakeIdP(t)
-	insertOAuthProvider(t, database, "myidp", idp.srv.URL, 1)
-	h := newOAuthRouter(database, config.OAuthConfig{})
-
-	if _, err := database.Exec(
-		`INSERT INTO users (username, email, role, oauth_provider, oauth_provider_id)
-		 VALUES ('otheruser', 'sso@example.com', 'Member', 'otheridp', 'x')`); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
-
-	state, nonce, _, cookie := startFlow(t, h, database, "myidp")
-	idp.nonce = nonce
-
-	resp := doOAuthGet(t, h, "/auth/oauth/callback?code=thecode&state="+state, map[string]string{"Cookie": cookie})
-	loc, _ := url.Parse(resp.Header.Get("Location"))
-	if got := loc.Query().Get("error"); got != "An account named otheruser already exists, but it has no password to confirm that it is yours. Ask an admin to set one." {
-		t.Fatalf("error = %q", got)
 	}
 }
 
@@ -881,7 +859,7 @@ func TestOAuthCallbackUnverifiedEmailSkipsAccountMatch(t *testing.T) {
 
 	var linked int
 	if err := database.QueryRow(
-		`SELECT COUNT(*) FROM users WHERE username = 'localuser' AND oauth_provider IS NULL`).Scan(&linked); err != nil {
+		`SELECT COUNT(*) FROM users WHERE username = 'localuser' AND id NOT IN (SELECT user_id FROM sso_connections)`).Scan(&linked); err != nil {
 		t.Fatalf("query: %v", err)
 	}
 	if linked != 1 {
@@ -889,7 +867,7 @@ func TestOAuthCallbackUnverifiedEmailSkipsAccountMatch(t *testing.T) {
 	}
 	var attackerID int64
 	if err := database.QueryRow(
-		`SELECT id FROM users WHERE username = 'attacker' AND oauth_provider = 'myidp'`).Scan(&attackerID); err != nil {
+		`SELECT id FROM users WHERE username = 'attacker' AND id IN (SELECT user_id FROM sso_connections WHERE provider_id = 1)`).Scan(&attackerID); err != nil {
 		t.Fatalf("attacker auto-registered: %v", err)
 	}
 }
@@ -903,8 +881,8 @@ func TestOAuthCallbackPasswordlessEmailMatchRejected(t *testing.T) {
 	// Passwordless account already linked to a DIFFERENT identity at the
 	// same provider: a matching email must not hand the account over.
 	if _, err := database.Exec(
-		`INSERT INTO users (username, email, role, oauth_provider, oauth_provider_id)
-		 VALUES ('ssouser', 'sso@example.com', 'Administrator', 'myidp', 'different-sub')`); err != nil {
+		`INSERT INTO users (id, username, email, role) VALUES (1, 'ssouser', 'sso@example.com', 'Administrator');
+		 INSERT INTO sso_connections (user_id, provider_id, issuer, subject) VALUES (1, 1, '', 'different-sub')`); err != nil {
 		t.Fatalf("insert user: %v", err)
 	}
 
@@ -913,12 +891,12 @@ func TestOAuthCallbackPasswordlessEmailMatchRejected(t *testing.T) {
 
 	resp := doOAuthGet(t, h, "/auth/oauth/callback?code=thecode&state="+state, map[string]string{"Cookie": cookie})
 	loc, _ := url.Parse(resp.Header.Get("Location"))
-	if got := loc.Query().Get("error"); got != "An account named ssouser already exists and is connected to another single sign-on account. Ask an admin for help." {
+	if got := loc.Query().Get("error"); got != "An account named ssouser already exists and is connected to another account at SSO Test. Ask an admin for help." {
 		t.Fatalf("error = %q", got)
 	}
 	var linked int
 	if err := database.QueryRow(
-		`SELECT COUNT(*) FROM users WHERE username = 'ssouser' AND oauth_provider_id = 'different-sub'`).Scan(&linked); err != nil {
+		`SELECT COUNT(*) FROM sso_connections WHERE subject = 'different-sub'`).Scan(&linked); err != nil {
 		t.Fatalf("query: %v", err)
 	}
 	if linked != 1 {
@@ -956,7 +934,7 @@ func TestOAuthCallbackPasswordlessUsernameCollisionRejected(t *testing.T) {
 	}
 	var linked int
 	if err := database.QueryRow(
-		`SELECT COUNT(*) FROM users WHERE username = 'ssouser' AND oauth_provider IS NULL`).Scan(&linked); err != nil {
+		`SELECT COUNT(*) FROM users WHERE username = 'ssouser' AND id NOT IN (SELECT user_id FROM sso_connections)`).Scan(&linked); err != nil {
 		t.Fatalf("query: %v", err)
 	}
 	if linked != 1 {
@@ -1008,7 +986,7 @@ func TestOAuthConnectAsksForThePassword(t *testing.T) {
 	connect("", http.StatusBadRequest, "Enter your current password")
 	connect("wrong", http.StatusForbidden, "incorrect")
 	// Replacing a connection asks too.
-	exec("UPDATE users SET oauth_provider = 'myidp', oauth_provider_id = 'old' WHERE username = 'alice'")
+	exec("INSERT INTO sso_connections (user_id, provider_id, issuer, subject) SELECT id, 1, '', 'old' FROM users WHERE username = 'alice'")
 	for range 19 {
 		connect("wrong", http.StatusForbidden, "incorrect")
 	}
@@ -1094,7 +1072,7 @@ func TestOAuthConnectWhileSignedIn(t *testing.T) {
 			t.Fatalf("%s: connected", why)
 		}
 		var linked int
-		if err := database.QueryRow("SELECT COUNT(*) FROM users WHERE oauth_provider_id IS NOT NULL").Scan(&linked); err != nil || linked != 0 {
+		if err := database.QueryRow("SELECT COUNT(*) FROM sso_connections").Scan(&linked); err != nil || linked != 0 {
 			t.Fatalf("%s: %d linked, %v", why, linked, err)
 		}
 	}
@@ -1127,7 +1105,7 @@ func TestOAuthConnectWhileSignedIn(t *testing.T) {
 	if loc := connect(alice, "alice"); loc.Path != "/settings/account" || loc.Query().Get("sso") != "connected" {
 		t.Fatalf("connect ended at %v", loc)
 	}
-	user, err := db.GetUserByOAuthID(t.Context(), database, "myidp", idp.srv.URL, "oidc-sub-1")
+	user, err := db.GetUserByOAuthID(t.Context(), database, db.ProviderRef{ID: 1, Issuer: idp.srv.URL}, "oidc-sub-1")
 	if err != nil || user == nil || user.ID != alice {
 		t.Fatalf("linked user = %+v, %v", user, err)
 	}

@@ -582,19 +582,19 @@ func (r *mutationResolver) DeleteAccount(ctx context.Context, currentPassword st
 }
 
 // DisconnectSso is the resolver for the disconnectSSO field.
-func (r *mutationResolver) DisconnectSso(ctx context.Context, currentPassword string) (*model.SuccessResult, error) {
+func (r *mutationResolver) DisconnectSso(ctx context.Context, currentPassword string, provider *string) (*model.SuccessResult, error) {
 	uid, err := requireUser(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := r.disconnectSelf(ctx, uid, currentPassword); err != nil {
+	if err := r.disconnectSelf(ctx, uid, currentPassword, provider); err != nil {
 		return nil, err
 	}
 	return &model.SuccessResult{Success: true}, nil
 }
 
 // DisconnectUserSso is the resolver for the disconnectUserSSO field.
-func (r *mutationResolver) DisconnectUserSso(ctx context.Context, userID string) (*model.SuccessResult, error) {
+func (r *mutationResolver) DisconnectUserSso(ctx context.Context, userID string, provider *string) (*model.SuccessResult, error) {
 	adminID, err := requireAdmin(ctx, r.DB)
 	if err != nil {
 		return nil, err
@@ -603,7 +603,7 @@ func (r *mutationResolver) DisconnectUserSso(ctx context.Context, userID string)
 	if err != nil {
 		return nil, fmt.Errorf("invalid user id")
 	}
-	if err := r.disconnectUser(ctx, adminID, uid); err != nil {
+	if err := r.disconnectUser(ctx, adminID, uid, provider); err != nil {
 		return nil, err
 	}
 	return &model.SuccessResult{Success: true}, nil
@@ -2682,7 +2682,7 @@ func (r *mutationResolver) CreateSSOProvider(ctx context.Context, input model.Cr
 	if err := r.confirmAdmin(ctx, adminID, input.CurrentPassword); err != nil {
 		return nil, err
 	}
-	if err := db.AddOAuthProvider(ctx, r.DB, &row, input.SameProvider, r.envProvider()); err != nil {
+	if err := db.AddOAuthProvider(ctx, r.DB, adminID, &row, input.SameProvider, r.envProvider()); err != nil {
 		return nil, providerError(err, row.Name)
 	}
 	r.OAuth.Invalidate()
@@ -2762,7 +2762,7 @@ func (r *mutationResolver) UpdateSSOProvider(ctx context.Context, id string, inp
 			return nil, err
 		}
 	}
-	if err := db.ChangeOAuthProvider(ctx, r.DB, existing, updates, input.SameProvider, r.envProvider()); err != nil {
+	if err := db.ChangeOAuthProvider(ctx, r.DB, adminID, existing, updates, input.SameProvider, r.envProvider()); err != nil {
 		return nil, providerError(err, existing.Name)
 	}
 	r.OAuth.Invalidate()
@@ -2771,7 +2771,8 @@ func (r *mutationResolver) UpdateSSOProvider(ctx context.Context, id string, inp
 
 // DeleteSSOProvider is the resolver for the deleteSSOProvider field.
 func (r *mutationResolver) DeleteSSOProvider(ctx context.Context, id string) (*model.SuccessResult, error) {
-	if _, err := requireAdmin(ctx, r.DB); err != nil {
+	adminID, err := requireAdmin(ctx, r.DB)
+	if err != nil {
 		return nil, err
 	}
 	pid, err := strconv.ParseInt(id, 10, 64)
@@ -2785,9 +2786,11 @@ func (r *mutationResolver) DeleteSSOProvider(ctx context.Context, id string) (*m
 	if existing == nil {
 		return nil, fmt.Errorf("provider not found")
 	}
-	if err := db.RemoveOAuthProvider(ctx, r.DB, existing, r.envProvider()); err != nil {
+	deleted, err := db.RemoveOAuthProvider(ctx, r.DB, adminID, existing, r.envProvider())
+	if err != nil {
 		return nil, err
 	}
+	slog.Info("an admin removed a sign-in provider", "adminID", adminID, "provider", existing.Name, "connectionsDeleted", deleted)
 	r.OAuth.Invalidate()
 	return &model.SuccessResult{Success: true, Message: strPtr("Provider deleted")}, nil
 }
@@ -3022,9 +3025,13 @@ func (r *queryResolver) SsoProviders(ctx context.Context) ([]*model.SSOProvider,
 	if err != nil {
 		return nil, err
 	}
+	people, err := db.PeopleOfProviders(ctx, r.DB, r.envProvider(), r.passwordSetting(ctx))
+	if err != nil {
+		return nil, err
+	}
 	out := make([]*model.SSOProvider, len(rows))
 	for i := range rows {
-		out[i] = ssoProviderToModel(&rows[i])
+		out[i] = ssoProviderToModel(&rows[i], people[rows[i].ID])
 	}
 	return out, nil
 }
@@ -4391,6 +4398,20 @@ func (r *upgradeRecordResolver) Source(ctx context.Context, obj *model.UpgradeRe
 // Intent is the resolver for the UpgradeRecord.intent field.
 func (r *upgradeRecordResolver) Intent(ctx context.Context, obj *model.UpgradeRecord) (*model.Intent, error) {
 	return hydrateIntent(ctx, r.DB, obj.IntentID)
+}
+
+// SsoConnections is the resolver for the ssoConnections field.
+func (r *userResolver) SsoConnections(ctx context.Context, obj *model.User) ([]*model.SSOConnection, error) {
+	return r.ssoConnections(ctx, obj.ID)
+}
+
+// SsoProvider is the resolver for the ssoProvider field.
+func (r *userResolver) SsoProvider(ctx context.Context, obj *model.User) (*string, error) {
+	found, err := r.ssoConnections(ctx, obj.ID)
+	if err != nil || len(found) == 0 {
+		return nil, err
+	}
+	return &found[0].Provider, nil
 }
 
 // Containers is the resolver for the containers field.

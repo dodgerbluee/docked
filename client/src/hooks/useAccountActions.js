@@ -79,10 +79,10 @@ export function useAccountActions({
   }, []);
 
   const disconnectSSO = useCallback(
-    async (currentPassword) => {
+    async (provider, currentPassword) => {
       const payload = await run(
         DISCONNECT_SSO_MUTATION,
-        { currentPassword },
+        { provider, currentPassword },
         "disconnectSSO",
         "The provider could not be disconnected."
       );

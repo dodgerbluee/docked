@@ -175,8 +175,12 @@ type User {
   # A disabled account cannot sign in. Its data stays.
   disabled: Boolean!
   hasPassword: Boolean!
-  # Slug of the connected SSO provider, if any.
-  ssoProvider: String
+  # The single sign-on providers the account is connected to, in the order of
+  # their buttons. Connections made at an earlier address of a provider are left
+  # out: they do not sign in.
+  ssoConnections: [SSOConnection!]!
+  # Name of the first of them, from when there could only be one.
+  ssoProvider: String @deprecated(reason: "Use ssoConnections.")
   email: String
   lastLogin: DateTime
   createdAt: DateTime!
@@ -649,8 +653,30 @@ type SSOProvider {
   autoRegister: Boolean!
   defaultRole: String!
   enabled: Boolean!
+  # How many accounts are connected to it. Removing it deletes their connections.
+  connectedCount: Int!
+  # How many of them could not sign in any more without it. Disabled accounts do
+  # not count.
+  strandedCount: Int!
+  # False when passwords would let only instance admins in without it, because
+  # password sign-in is off.
+  passwordsWorkWithoutIt: Boolean!
   createdAt: DateTime!
   updatedAt: DateTime!
+}
+
+# A single sign-on provider that an account is connected to.
+type SSOConnection {
+  # The identifier of the provider, for disconnectSSO and disconnectUserSSO.
+  provider: String!
+  # The name on its button.
+  displayName: String!
+  # False while the provider is turned off.
+  enabled: Boolean!
+  # null when it was made before this was recorded.
+  connectedAt: DateTime
+  # null when it was not used since it was made, or since this is recorded.
+  lastUsedAt: DateTime
 }
 
 type SSOSettings {
@@ -679,16 +705,18 @@ input TestSSOProviderInput {
 
 input CreateSSOProviderInput {
   # The identifier, which never changes. Made from displayName when left out. If
-  # accounts are still connected to this address under the name of a provider
-  # that is gone, that name is used, so they stay connected.
+  # accounts are connected to this address and client through the provider set in
+  # the environment, its name is used: the new one replaces it and they stay
+  # connected.
   name: String
+  # The name on the button. No two providers may have the same.
   displayName: String!
   # authentik or generic_oidc, which is the default.
   providerType: String
   clientId: String!
   clientSecret: String!
   issuerUrl: String!
-  # Needed when accounts are still connected under this name to another address,
+  # Needed when accounts are connected under this name to another address,
   # with the same meaning as below. The error then has the code SAME_PROVIDER
   # and the name, to send with the answer.
   sameProvider: Boolean
@@ -1316,12 +1344,14 @@ type Mutation {
   updateProfile(input: UpdateProfileInput!): UpdateUsernameResult!
   deleteAccount(currentPassword: String!): SuccessResult!
   # Refused when the account could not be signed in to with its password afterwards.
-  disconnectSSO(currentPassword: String!): SuccessResult!
+  # provider says which connection to remove. It may be left out when there is one.
+  disconnectSSO(currentPassword: String!, provider: String): SuccessResult!
 
   # Admin user management
-  # Removes someone else's single sign-on connection and ends their sessions.
-  # Refused when they could not sign in with a password afterwards.
-  disconnectUserSSO(userId: ID!): SuccessResult!
+  # Removes a single sign-on connection of someone else and ends their sessions.
+  # Refused when they could not sign in with a password afterwards. provider says
+  # which connection. It may be left out when there is one.
+  disconnectUserSSO(userId: ID!, provider: String): SuccessResult!
   createUser(input: CreateUserInput!): User!
   updateUser(id: ID!, input: UpdateUserInput!): User!
   # currentPassword is the caller's own. Setting a password always needs it, a
@@ -1413,6 +1443,7 @@ type Mutation {
   # ── SSO / OAuth admin (instance admin only) ───────────────────────────────
   createSSOProvider(input: CreateSSOProviderInput!): SuccessResult!
   updateSSOProvider(id: ID!, input: UpdateSSOProviderInput!): SuccessResult!
+  # Also deletes everyone's connection to it. Adding it again connects nobody.
   deleteSSOProvider(id: ID!): SuccessResult!
   testSSOProvider(input: TestSSOProviderInput!): SSOProviderTestResult!
   setSSOSettings(allowLocalLogin: Boolean!): SuccessResult!
