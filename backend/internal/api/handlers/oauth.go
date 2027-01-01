@@ -23,6 +23,7 @@ import (
 	"github.com/dockedapp/backend/internal/auth"
 	"github.com/dockedapp/backend/internal/config"
 	"github.com/dockedapp/backend/internal/db"
+	"github.com/dockedapp/backend/internal/limit"
 	"github.com/dockedapp/backend/internal/oauth"
 )
 
@@ -294,6 +295,7 @@ func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *s
 
 		frontendBase := fmt.Sprintf("%s://%s", requestProtocol(r), requestHost(r))
 		redirectErr := func(message string) {
+			slog.Warn("sign-in refused", "method", "single sign-on", "address", limit.ClientFrom(r.Context()).Address, "reason", message)
 			http.Redirect(w, r,
 				frontendBase+oauthRedirectTarget+"?error="+url.QueryEscape(message), http.StatusFound)
 		}
@@ -381,7 +383,6 @@ func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *s
 			redirectErr(catchAllRedirectMessage(err))
 			return
 		}
-		slog.Info("OAuth user info normalized", "username", normalizedUser.Username, "id", normalizedUser.ID)
 
 		if storedState.LinkUserID.Valid {
 			target := frontendBase + oauthAccountPage + "?sso=connected"
@@ -423,6 +424,7 @@ func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *s
 			return
 		}
 
+		slog.Info("signed in", "userID", result.ID, "provider", providerName, "address", limit.ClientFrom(r.Context()).Address)
 		if luerr := db.UpdateLastLogin(r.Context(), database, result.Username); luerr != nil {
 			slog.Warn("Failed to update last login for OAuth user", "error", luerr.Error())
 		}

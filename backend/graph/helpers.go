@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -331,6 +332,8 @@ func releaseIdempotency(ctx context.Context, database *sql.DB, userID int64, ope
 	}
 }
 
+var errNotAdmin = errors.New("insufficient privileges: instance administrator required")
+
 // requireAdmin returns the caller's user id only if that user is an INSTANCE
 // administrator (instance_admin=1). This deliberately matches the Node backend,
 // which gates privileged endpoints on req.user.instanceAdmin (see
@@ -350,7 +353,7 @@ func requireAdmin(ctx context.Context, database *sql.DB) (int64, error) {
 		return 0, fmt.Errorf("authentication required")
 	}
 	if u.InstanceAdmin != 1 {
-		return 0, fmt.Errorf("insufficient privileges: instance administrator required")
+		return 0, errNotAdmin
 	}
 	return uid, nil
 }

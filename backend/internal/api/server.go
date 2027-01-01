@@ -359,6 +359,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 	srv.AddTransport(transport.MultipartForm{})
 	srv.SetQueryCache(smallQueries{lru.New[*ast.QueryDocument](maxCachedQueries)})
 	srv.SetErrorPresenter(graph.PresentError)
+	srv.AroundFields(graph.LogAccountChanges)
 	srv.Use(extension.Introspection{})
 	srv.Use(extension.AutomaticPersistedQuery{
 		Cache: lru.New[string](100),

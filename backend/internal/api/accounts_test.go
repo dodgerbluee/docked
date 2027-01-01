@@ -7,10 +7,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/cookiejar"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -1056,4 +1058,60 @@ func TestDatabaseErrorsStayInTheLog(t *testing.T) {
 	if r.hasErrorContaining("settings") || r.hasErrorContaining("SQL") {
 		t.Errorf("the answer shows the database: %+v", r.Errors)
 	}
+}
+
+func TestSignInsAndAccountChangesAreLogged(t *testing.T) {
+	env := newTestEnv(t, true)
+	var logged lockedBuffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(before) })
+
+	env.login(t, http.DefaultClient, "192.0.2.1", "admin", "adminpass")
+	env.login(t, http.DefaultClient, "192.0.2.2", "typed-in-the-wrong-field", "invented-guess")
+	setRole := `mutation($id: ID!) { setUserRole(userId: $id, role: MEMBER) { success } }`
+	member := map[string]any{"id": strconv.FormatInt(env.memberID, 10)}
+	mustGQL(t, env.gqlAs(t, "192.0.2.3", env.token(t, env.adminID, "admin"), setRole, member))
+	wantGQLError(t, env.gqlAs(t, "192.0.2.4", env.token(t, env.memberID, "member"), setRole, member), "instance administrator required")
+	own := `mutation { updatePassword(input: {currentPassword: "invented-guess", newPassword: "invented-password"}) { success } }`
+	wantGQLError(t, env.gqlAs(t, "192.0.2.5", env.token(t, env.memberID, "member"), own, nil), "incorrect")
+
+	text := logged.String()
+	for _, want := range []string{
+		fmt.Sprintf(`msg="signed in" address=192.0.2.1 userID=%d`, env.adminID),
+		`msg="sign-in refused" address=192.0.2.2 reason=`,
+		fmt.Sprintf(`msg="account change" action=setUserRole by=%d address=192.0.2.3 target=%d`, env.adminID, env.memberID),
+		fmt.Sprintf(`msg="account change refused" action=setUserRole by=%d address=192.0.2.4`, env.memberID),
+		fmt.Sprintf(`msg="account change refused" action=updatePassword by=%d address=192.0.2.5`, env.memberID),
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the log lacks %s", want)
+		}
+	}
+	for _, private := range []string{"wrong-field", "invented"} {
+		if strings.Contains(text, private) {
+			t.Errorf("the log has %q", private)
+		}
+	}
+	if t.Failed() {
+		t.Log(text)
+	}
+}
+
+// lockedBuffer takes lines of several requests at once.
+type lockedBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *lockedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
 }

@@ -279,8 +279,6 @@ func (r *Resolver) disconnectUser(ctx context.Context, adminID, id int64) error 
 	if !done {
 		return errors.New("The account changed meanwhile. Try again.")
 	}
-	slog.Info("an admin disconnected the single sign-on of an account",
-		"adminID", adminID, "userID", id, "username", user.Username, "provider", user.OAuthProvider.String)
 	return nil
 }
 
