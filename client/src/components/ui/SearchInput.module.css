@@ -85,3 +85,10 @@
   background: var(--bg-tertiary);
   color: var(--text-primary);
 }
+
+/* iOS zooms in on a field with smaller text. */
+@media (max-width: 768px) {
+  .searchInput {
+    font-size: 1rem;
+  }
+}

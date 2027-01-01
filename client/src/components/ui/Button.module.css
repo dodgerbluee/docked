@@ -24,8 +24,8 @@
 .sm {
   padding: 6px 10px;
   font-size: 0.875rem;
-  min-height: 36px; /* Smaller minimum for small buttons */
-  min-width: 36px;
+  min-height: 40px;
+  min-width: 40px;
 }
 
 @media (max-width: 768px) {
