@@ -105,8 +105,8 @@
   align-items: flex-start;
   gap: 8px;
   padding: 10px 12px;
-  background: rgba(239, 62, 66, 0.08);
-  border: 1px solid rgba(239, 62, 66, 0.2);
+  background: var(--c-dodger-red-08);
+  border: 1px solid var(--c-dodger-red-20);
   border-radius: 8px;
   color: var(--text-danger);
   font-size: 0.8125rem;

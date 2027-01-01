@@ -160,3 +160,29 @@ func TestRealIPFrom(t *testing.T) {
 		t.Fatalf("garbage xff = %q, want 127.0.0.1:1", got)
 	}
 }
+
+func TestForwardedHostNeedsAProxy(t *testing.T) {
+	_, own, _ := net.ParseCIDR("203.0.113.7/32")
+	serve := func(peer string) string {
+		var got string
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.RemoteAddr = net.JoinHostPort(peer, "1234")
+		req.Header.Set("X-Forwarded-Host", "docked.example.com")
+		req.Header.Set("X-Forwarded-Proto", "https")
+		RealIPFrom([]*net.IPNet{own})(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			got = r.Header.Get("X-Forwarded-Proto") + "://" + r.Header.Get("X-Forwarded-Host")
+		})).ServeHTTP(httptest.NewRecorder(), req)
+		return got
+	}
+	for peer, want := range map[string]string{
+		"198.51.100.9": "://", // a visitor
+		"203.0.113.7":  "https://docked.example.com",
+		"172.18.0.2":   "https://docked.example.com",
+		"100.64.1.2":   "https://docked.example.com",
+		"::1":          "https://docked.example.com",
+	} {
+		if got := serve(peer); got != want {
+			t.Errorf("from %s the address is %s, want %s", peer, got, want)
+		}
+	}
+}

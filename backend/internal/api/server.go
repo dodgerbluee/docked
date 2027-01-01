@@ -358,6 +358,8 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 	srv.AddTransport(transport.POST{})
 	srv.AddTransport(transport.MultipartForm{})
 	srv.SetQueryCache(smallQueries{lru.New[*ast.QueryDocument](maxCachedQueries)})
+	srv.SetErrorPresenter(graph.PresentError)
+	srv.AroundFields(graph.LogAccountChanges)
 	srv.Use(extension.Introspection{})
 	srv.Use(extension.AutomaticPersistedQuery{
 		Cache: lru.New[string](100),
@@ -645,9 +647,12 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 		r.With(apimiddleware.RateLimit(oauthLimiter, apimiddleware.RESTTooManyRequests)).
 			Get("/auth/oauth/login", handlers.OAuthLogin(oauthRegistry, cfg.OAuth, database))
 		r.With(apimiddleware.RateLimit(oauthLimiter, apimiddleware.RESTTooManyRequests)).
-			Get("/auth/oauth/callback", handlers.OAuthCallback(oauthRegistry, cfg.OAuth, database, cfg.JWTSecret))
+			Get("/auth/oauth/callback", handlers.OAuthCallback(oauthRegistry, cfg.OAuth, database))
 		r.With(apimiddleware.RateLimit(oauthLimiter, apimiddleware.RESTTooManyRequests)).
-			Post("/auth/oauth/link", handlers.OAuthLink(database, cfg.JWTSecret))
+			Post("/auth/oauth/link", handlers.OAuthLink(oauthRegistry, database))
+		// Both only look up the browser's own random token.
+		r.Get("/auth/oauth/link", handlers.OAuthPendingLink(oauthRegistry, database))
+		r.Delete("/auth/oauth/link", handlers.OAuthCancelLink(database))
 
 		// Browser-facing enrollment endpoints behind the strict auth twin of
 		// Node's authenticate (signature + user exists + not revoked), plus
@@ -676,6 +681,8 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 			// with no per-route limiter).
 			r.Get("/auth/export-users", handlers.ExportUsers(database))
 			r.Get("/user/export-config", handlers.ExportUserConfig(database))
+			r.With(apimiddleware.RateLimit(writeLimiter, apimiddleware.RESTTooManyRequests)).
+				Post("/user/import-config", handlers.ImportUserConfig(database))
 			r.Post("/auth/logout", handlers.Logout(database, cfg.JWTSecret))
 
 			// The web app's cookie session (see auth.CookieSessions).
@@ -739,6 +746,11 @@ func spaHandler(dir string) http.HandlerFunc {
 			candidate := filepath.Join(dir, filepath.Clean("/"+r.URL.Path))
 			if st, err := os.Stat(candidate); err == nil {
 				if !st.IsDir() {
+					if strings.HasPrefix(r.URL.Path, "/assets/") {
+						// The build puts a hash of the content in these names.
+						w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+						w.Header().Del("Pragma")
+					}
 					fileServer.ServeHTTP(w, r)
 					return
 				}

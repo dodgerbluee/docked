@@ -45,37 +45,37 @@
 }
 
 .updateAvailable {
-  border-left: 2px solid #f59e0b !important;
+  border-left: 2px solid var(--c-amber) !important;
 }
 
 .updateAvailable:hover {
-  border-left: 2px solid #f59e0b !important;
+  border-left: 2px solid var(--c-amber) !important;
   border-color: var(--border-color);
 }
 
 :global(body.dark-mode) .updateAvailable {
-  border-left: 2px solid #f59e0b !important;
+  border-left: 2px solid var(--c-amber) !important;
 }
 
 :global(body.dark-mode) .updateAvailable:hover {
-  border-left: 2px solid #f59e0b !important;
+  border-left: 2px solid var(--c-amber) !important;
 }
 
 .noUpdate {
-  border-left: 2px solid #10b981 !important;
+  border-left: 2px solid var(--c-emerald) !important;
 }
 
 .noUpdate:hover {
-  border-left: 2px solid #10b981 !important;
+  border-left: 2px solid var(--c-emerald) !important;
   border-color: var(--border-color);
 }
 
 :global(body.dark-mode) .noUpdate {
-  border-left: 2px solid #10b981 !important;
+  border-left: 2px solid var(--c-emerald) !important;
 }
 
 :global(body.dark-mode) .noUpdate:hover {
-  border-left: 2px solid #10b981 !important;
+  border-left: 2px solid var(--c-emerald) !important;
 }
 
 .noCurrentVersion {
@@ -174,11 +174,11 @@
 }
 
 :global(body.dark-mode) .repoInfoWithUpdates .repoName {
-  color: #ffffff;
+  color: var(--c-white);
 }
 
 :global(body.dark-mode) .repoInfoWithUpdates .repoName:hover {
-  color: #ffffff;
+  color: var(--c-white);
   opacity: 0.8;
 }
 

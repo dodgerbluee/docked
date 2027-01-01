@@ -4,8 +4,12 @@ import (
 	"bufio"
 	"errors"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
+	"net/url"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5/middleware"
@@ -54,12 +58,31 @@ func (w *requestLogger) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return conn, bufrw, err
 }
 
+// installPath is followed by an enrollment token, which adds a runner for whoever
+// has it.
+const installPath = "/api/runners/install/"
+
+// loggedPath is the path of a request without a secret in it.
+func loggedPath(path string) string {
+	if len(path) > len(installPath) && strings.EqualFold(path[:len(installPath)], installPath) {
+		return installPath + "[hidden]"
+	}
+	return path
+}
+
+// queryNames lists the parameters of a request without their values, which can
+// be secrets, such as the code and state of a single sign-on.
+func queryNames(u *url.URL) string {
+	return strings.Join(slices.Sorted(maps.Keys(u.Query())), ",")
+}
+
 // Logger logs every request at INFO level. When debug logging is active
 // (slog default level <= Debug) it also logs the request ID and latency
 // at DEBUG level for easier tracing.
 func Logger(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
+		path := loggedPath(r.URL.Path)
 		rw := &requestLogger{ResponseWriter: w, status: http.StatusOK}
 
 		next.ServeHTTP(rw, r)
@@ -69,7 +92,7 @@ func Logger(next http.Handler) http.Handler {
 
 		slog.Info("request",
 			"method", r.Method,
-			"path", r.URL.Path,
+			"path", path,
 			"status", rw.status,
 			"latency_ms", latency.Milliseconds(),
 		)
@@ -77,8 +100,8 @@ func Logger(next http.Handler) http.Handler {
 		slog.Debug("request detail",
 			"request_id", reqID,
 			"method", r.Method,
-			"path", r.URL.Path,
-			"query", r.URL.RawQuery,
+			"path", path,
+			"query", queryNames(r.URL),
 			"status", rw.status,
 			"latency_ms", latency.Milliseconds(),
 			"remote_addr", r.RemoteAddr,

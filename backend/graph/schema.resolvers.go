@@ -2845,6 +2845,9 @@ func (r *mutationResolver) UploadAvatar(ctx context.Context, file model.Upload) 
 	if len(data) > maxAvatarBytes {
 		return nil, fmt.Errorf("uploaded file exceeds %d bytes", maxAvatarBytes)
 	}
+	if err := checkAvatar(data); err != nil {
+		return nil, err
+	}
 
 	// Match Node's avatarController layout: DATA_DIR/avatars/<uid>/avatar.jpg
 	// plus timestamped copies in avatars/<uid>/recent (newest 3 kept).

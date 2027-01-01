@@ -119,7 +119,7 @@ const WelcomeModal = ({ isOpen, onClose, onAddInstance, onAddTrackedApp }) => {
                 </svg>
               </div>
               <div className={styles.featureContent}>
-                <h3 className={styles.featureTitle}>Connect Sources</h3>
+                <h3 className={styles.featureTitle}>Connect sources</h3>
                 <p className={styles.featureDescription}>
                   Add your sources to monitor and manage all your containers from one place.
                 </p>
@@ -131,7 +131,7 @@ const WelcomeModal = ({ isOpen, onClose, onAddInstance, onAddTrackedApp }) => {
                 <Server className={styles.icon} size={24} />
               </div>
               <div className={styles.featureContent}>
-                <h3 className={styles.featureTitle}>Track Container Updates</h3>
+                <h3 className={styles.featureTitle}>Track container updates</h3>
                 <p className={styles.featureDescription}>
                   Automatically detect when your containers have updates available and upgrade them
                   with ease.
@@ -144,7 +144,7 @@ const WelcomeModal = ({ isOpen, onClose, onAddInstance, onAddTrackedApp }) => {
                 <MonitorSmartphone className={styles.icon} size={24} />
               </div>
               <div className={styles.featureContent}>
-                <h3 className={styles.featureTitle}>Track App Updates</h3>
+                <h3 className={styles.featureTitle}>Track app updates</h3>
                 <p className={styles.featureDescription}>
                   Monitor GitHub and GitLab repositories to track version updates and stay informed
                   when new releases are available.

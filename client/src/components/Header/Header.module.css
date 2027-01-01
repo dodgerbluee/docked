@@ -98,7 +98,7 @@
 
 :global(body.dark-mode) .logo {
   color: white;
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+  text-shadow: 2px 2px 4px var(--c-black-30);
 }
 
 .logoImage {

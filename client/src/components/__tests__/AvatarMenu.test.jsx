@@ -17,7 +17,7 @@ const open = (props) => {
       />
     </MemoryRouter>
   );
-  fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+  fireEvent.click(screen.getByRole("button", { name: /Account menu/ }));
 };
 
 describe("AvatarMenu", () => {
@@ -34,14 +34,14 @@ describe("AvatarMenu", () => {
 
   it("shows only the username at the top of the open menu", () => {
     open({ name: "Robin Example", userRole: "Administrator" });
-    const button = screen.getByRole("button", { name: "Account menu" });
+    const button = screen.getByRole("button", { name: /Account menu/ });
     const menu = document.getElementById(button.getAttribute("aria-controls"));
     expect(menu.firstElementChild.textContent).toBe("robin");
   });
 
   it("shows the username and role beside the avatar", () => {
     open({ name: "Robin Example", userRole: "Administrator" });
-    const button = screen.getByRole("button", { name: "Account menu" });
+    const button = screen.getByRole("button", { name: /Account menu/ });
     expect(button.textContent).toContain("robin");
     expect(button.textContent).toContain("Administrator");
     expect(button.textContent).not.toContain("Robin Example");
@@ -58,6 +58,6 @@ describe("AvatarMenu", () => {
     expect(screen.getByRole("link", { name: "Admin" })).toBeTruthy();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("link", { name: "Admin" })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Account menu" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Account menu/ }));
   });
 });

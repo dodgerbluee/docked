@@ -19,37 +19,37 @@
 }
 
 .updateAvailable {
-  border-left: 2px solid #f59e0b !important;
+  border-left: 2px solid var(--c-amber) !important;
 }
 
 .updateAvailable:hover {
-  border-left: 2px solid #f59e0b !important;
+  border-left: 2px solid var(--c-amber) !important;
   border-color: var(--border-color);
 }
 
 :global(body.dark-mode) .updateAvailable {
-  border-left: 2px solid #f59e0b !important;
+  border-left: 2px solid var(--c-amber) !important;
 }
 
 :global(body.dark-mode) .updateAvailable:hover {
-  border-left: 2px solid #f59e0b !important;
+  border-left: 2px solid var(--c-amber) !important;
 }
 
 .currentCard {
-  border-left: 2px solid #10b981 !important;
+  border-left: 2px solid var(--c-emerald) !important;
 }
 
 .currentCard:hover {
-  border-left: 2px solid #10b981 !important;
+  border-left: 2px solid var(--c-emerald) !important;
   border-color: var(--border-color);
 }
 
 :global(body.dark-mode) .currentCard {
-  border-left: 2px solid #10b981 !important;
+  border-left: 2px solid var(--c-emerald) !important;
 }
 
 :global(body.dark-mode) .currentCard:hover {
-  border-left: 2px solid #10b981 !important;
+  border-left: 2px solid var(--c-emerald) !important;
 }
 
 .portainerDisabled {
@@ -101,7 +101,7 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: rgba(239, 62, 66, 0.15);
+  background: var(--c-dodger-red-15);
   color: var(--text-danger);
   font-size: 0.8125rem;
   font-weight: bold;
@@ -115,7 +115,7 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: rgba(34, 197, 94, 0.15);
+  background: var(--c-green-15);
   color: var(--text-success);
   font-size: 0.8125rem;
   font-weight: bold;
@@ -180,14 +180,14 @@
 .portainerBadge:hover {
   color: var(--dodger-blue);
   border-color: var(--dodger-blue);
-  background: rgba(30, 144, 255, 0.1);
+  background: var(--c-sky-10);
   text-decoration: none;
 }
 
 :global(body.dark-mode) .portainerBadge:hover {
   color: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
-  background: rgba(30, 136, 229, 0.15);
+  background: var(--c-azure-15);
 }
 
 .checkbox {
@@ -230,12 +230,12 @@
 
 .checkbox:hover::before {
   border-color: var(--dodger-blue);
-  box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.1);
+  box-shadow: 0 0 0 3px var(--c-sky-10);
 }
 
 :global(body.dark-mode) .checkbox:hover::before {
   border-color: var(--dodger-blue-light);
-  box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.15);
+  box-shadow: 0 0 0 3px var(--c-azure-15);
 }
 
 .checkbox:has(input[type="checkbox"]:checked)::before {
@@ -272,12 +272,12 @@
 
 .checkbox:has(input[type="checkbox"]:focus-visible)::before {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.2);
+  box-shadow: 0 0 0 3px var(--c-sky-20);
   border-color: var(--dodger-blue);
 }
 
 :global(body.dark-mode) .checkbox:has(input[type="checkbox"]:focus-visible)::before {
-  box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.3);
+  box-shadow: 0 0 0 3px var(--c-azure-30);
   border-color: var(--dodger-blue-light);
 }
 
@@ -349,7 +349,7 @@
 }
 
 :global(body.dark-mode) .imageHeader {
-  color: #ffffff;
+  color: var(--c-white);
 }
 
 .imageHeader:hover {
@@ -372,11 +372,11 @@
 }
 
 :global(body.dark-mode) .imageHeaderWithUpdates {
-  color: #ffffff;
+  color: var(--c-white);
 }
 
 :global(body.dark-mode) .imageHeaderWithUpdates:hover {
-  color: #ffffff;
+  color: var(--c-white);
   opacity: 0.8;
 }
 
@@ -452,7 +452,7 @@
 }
 
 :global(body.dark-mode) .digestLink {
-  color: #ffffff;
+  color: var(--c-white);
 }
 
 :global(body.dark-mode) .digestLink:hover {
@@ -523,7 +523,7 @@
 }
 
 :global(body.dark-mode) .rebuildButton:hover {
-  color: #ffffff;
+  color: var(--c-white);
   border-color: var(--dodger-blue-light);
 }
 
@@ -548,8 +548,8 @@
   font-size: 0.8125rem;
   font-weight: 500;
   color: var(--text-warning);
-  background: rgba(245, 158, 11, 0.1);
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  background: var(--c-amber-10);
+  border: 1px solid var(--c-amber-30);
   border-radius: 4px;
   white-space: nowrap;
   width: fit-content;
@@ -559,8 +559,8 @@
 
 :global(body.dark-mode) .noDigestBadge {
   color: var(--text-warning);
-  background: rgba(251, 191, 36, 0.15);
-  border-color: rgba(251, 191, 36, 0.4);
+  background: var(--c-amber-light-15);
+  border-color: var(--c-amber-light-40);
 }
 
 .noDigestBadge svg {
@@ -661,7 +661,7 @@
 
 .starButton[aria-pressed="true"],
 .starButton:hover {
-  color: #d99008;
+  color: var(--c-amber-dark);
 }
 
 /* Fingers need more room than the drawn box. */

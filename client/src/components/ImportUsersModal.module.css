@@ -182,7 +182,7 @@
 
 .skipUserButton:hover:not(:disabled) {
   color: var(--text-danger) !important;
-  background: rgba(239, 62, 66, 0.1) !important;
+  background: var(--c-dodger-red-10) !important;
 }
 
 :global(body.dark-mode) .skipUserButton {
@@ -191,7 +191,7 @@
 
 :global(body.dark-mode) .skipUserButton:hover:not(:disabled) {
   color: var(--text-danger) !important;
-  background: rgba(239, 62, 66, 0.15) !important;
+  background: var(--c-dodger-red-15) !important;
 }
 
 .skipHelperText {

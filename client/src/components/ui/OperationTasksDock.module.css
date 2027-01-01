@@ -18,7 +18,7 @@
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 6px 20px var(--c-black-18);
   transition:
     background 0.15s,
     border-color 0.15s;

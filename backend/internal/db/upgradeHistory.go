@@ -122,12 +122,15 @@ func InsertUpgradeHistory(ctx context.Context, database *sql.DB, in *UpgradeHist
 		}
 		return *p
 	}
+	// The source or runner can be deleted during an upgrade. Its name is in the
+	// row, so the record is kept without the reference.
 	res, err := database.ExecContext(ctx,
 		`INSERT INTO upgrade_history (
 			user_id, source_instance_id, source_instance_name, runner_id, runner_name,
 			container_id, container_name, endpoint_id, source_url,
 			old_image, new_image, status, error_message, upgrade_duration_ms, intent_id
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		) VALUES (?, (SELECT id FROM source_instances WHERE id = ?), ?, (SELECT id FROM runners WHERE id = ?), ?,
+			?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		in.UserID, nullInt(in.SourceInstanceID), nullStr(in.SourceName), nullInt(in.RunnerID), nullStr(in.RunnerName),
 		in.ContainerID, in.ContainerName, nullInt(in.EndpointID), nullStr(in.SourceURL),
 		in.OldImage, in.NewImage, status, nullStr(in.ErrorMessage), nullInt(in.UpgradeDurationMs), nullInt(in.IntentID))

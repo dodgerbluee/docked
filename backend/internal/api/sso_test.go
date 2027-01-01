@@ -115,6 +115,11 @@ func TestAnAdminDisconnectsSingleSignOn(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if err := db.CreatePendingLink(t.Context(), env.database, "browser", db.PendingLink{UserID: env.memberID,
+		Provider: "sso", Issuer: "https://two.example.com", Subject: "p"}); err != nil {
+		t.Fatal(err)
+	}
+
 	code, _, err := db.CreateEnrollmentToken(t.Context(), env.database, env.memberID)
 	if err != nil {
 		t.Fatal(err)
@@ -157,6 +162,10 @@ func TestAnAdminDisconnectsSingleSignOn(t *testing.T) {
 	}
 	if state, err := db.ConsumeOAuthState(t.Context(), env.database, "state"); state != nil || err != nil {
 		t.Fatalf("the pending connection is still there: %+v, %v", state, err)
+	}
+	var waiting int
+	if err := env.database.QueryRow("SELECT COUNT(*) FROM oauth_pending_links").Scan(&waiting); err != nil || waiting != 0 {
+		t.Fatalf("%d identities still wait for a password, %v", waiting, err)
 	}
 	var addresses int
 	if err := env.database.QueryRow("SELECT COUNT(*) FROM known_addresses WHERE user_id = ?", env.memberID).Scan(&addresses); err != nil || addresses != 0 {

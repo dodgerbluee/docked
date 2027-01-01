@@ -78,14 +78,14 @@
 }
 
 .sidebarItem.active {
-  background: rgba(30, 144, 255, 0.1);
+  background: var(--c-sky-10);
   border-color: var(--dodger-blue);
   color: var(--dodger-blue);
   font-weight: 600;
 }
 
 :global(body.dark-mode) .sidebarItem.active {
-  background: rgba(30, 144, 255, 0.15);
+  background: var(--c-sky-15);
   border-color: var(--dodger-blue-light);
   color: var(--dodger-blue-light);
 }
@@ -184,12 +184,12 @@
 
 .checkbox:hover::before {
   border-color: var(--dodger-blue);
-  box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.1);
+  box-shadow: 0 0 0 3px var(--c-sky-10);
 }
 
 :global(body.dark-mode) .checkbox:hover::before {
   border-color: var(--dodger-blue-light);
-  box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.15);
+  box-shadow: 0 0 0 3px var(--c-azure-15);
 }
 
 .checkbox:has(input[type="checkbox"]:checked)::before {
@@ -226,12 +226,12 @@
 
 .checkbox:has(input[type="checkbox"]:focus-visible)::before {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.2);
+  box-shadow: 0 0 0 3px var(--c-sky-20);
   border-color: var(--dodger-blue);
 }
 
 :global(body.dark-mode) .checkbox:has(input[type="checkbox"]:focus-visible)::before {
-  box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.3);
+  box-shadow: 0 0 0 3px var(--c-azure-30);
   border-color: var(--dodger-blue-light);
 }
 

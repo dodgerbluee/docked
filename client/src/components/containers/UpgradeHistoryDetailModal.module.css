@@ -12,13 +12,13 @@
 }
 
 .statusSuccess {
-  background: rgba(16, 185, 129, 0.1);
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: var(--c-emerald-10);
+  border: 1px solid var(--c-emerald-30);
 }
 
 .statusFailed {
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: var(--c-red-10);
+  border: 1px solid var(--c-red-30);
 }
 
 .statusIcon {
@@ -180,8 +180,8 @@
 
 .errorMessage {
   padding: 16px;
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: var(--c-red-10);
+  border: 1px solid var(--c-red-30);
   border-radius: 6px;
   color: var(--text-danger);
   font-family: monospace;

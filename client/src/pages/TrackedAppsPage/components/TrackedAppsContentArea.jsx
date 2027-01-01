@@ -158,7 +158,7 @@ const TrackedAppsContentArea = ({
                   {appsWithUpdates.length > 0 && appsWithoutUpdates.length > 0 && (
                     <SectionHeader
                       sectionKey="all-other-apps"
-                      title="All Other Apps"
+                      title="All other apps"
                       count={appsWithoutUpdates.length}
                       isCollapsed={collapsedSections.has("all-other-apps")}
                       onToggle={onToggleSection}

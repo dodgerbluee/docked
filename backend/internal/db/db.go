@@ -9,25 +9,28 @@ import (
 )
 
 // Open opens the SQLite database at path and configures it for concurrent
-// read access alongside the Node.js backend (WAL mode, 5-second busy timeout).
-func Open(path string) (*sql.DB, error) {
+// read access alongside the Node.js backend (WAL mode, 10-second busy timeout).
+//
+// It does not enforce foreign keys, which is what the migrations need; see
+// OpenEnforced.
+func Open(path string) (*sql.DB, error) { return open(path, false) }
+
+// OpenEnforced is Open for a database that is migrated and whose foreign keys
+// are sound (see ForeignKeysSound): SQLite then refuses a row whose owner does
+// not exist, and deletes or clears what points at a deleted one.
+func OpenEnforced(path string) (*sql.DB, error) { return open(path, true) }
+
+func open(path string, foreignKeys bool) (*sql.DB, error) {
 	// modernc.org/sqlite applies PRAGMAs only through the _pragma query
 	// parameter (the _journal_mode/_busy_timeout form is mattn/go-sqlite3
 	// syntax and is silently ignored here). Using the wrong form meant WAL and
 	// the busy timeout were never actually installed.
 	//
-	// foreign_keys is deliberately NOT enabled: Node (better-sqlite3) never
-	// enforced it either, and the users-rebuild migration left child tables
-	// whose FK text points at the dropped "users_old" — enforcement would
-	// turn every insert into those tables into an error. Cascade deletes are
-	// therefore done explicitly (DeleteUser / DeleteRunner). ensureSchema
-	// repairs the orphans the unenforced era accumulated.
-	//
 	// secure_delete overwrites what is deleted or replaced, so an old value of a
 	// credential does not stay in the file.
 	dsn := fmt.Sprintf(
-		"file:%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=cache_size(-8000)&_pragma=secure_delete(ON)",
-		path,
+		"file:%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(10000)&_pragma=cache_size(-8000)&_pragma=secure_delete(ON)&_pragma=foreign_keys(%t)",
+		path, foreignKeys,
 	)
 
 	database, err := sql.Open("sqlite", dsn)
@@ -126,7 +129,7 @@ func Open(path string) (*sql.DB, error) {
 // statement-prefix allowlist cannot enforce this (WITH ... INSERT and PRAGMA
 // writes slip through string checks), so arbitrary SQL runs here instead.
 func OpenReadOnly(path string) (*sql.DB, error) {
-	dsn := fmt.Sprintf("file:%s?mode=ro&_pragma=busy_timeout(5000)", path)
+	dsn := fmt.Sprintf("file:%s?mode=ro&_pragma=busy_timeout(10000)", path)
 	database, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite read-only: %w", err)

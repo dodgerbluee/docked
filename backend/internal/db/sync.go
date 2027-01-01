@@ -79,7 +79,7 @@ var ErrRunnerGone = errors.New("runner no longer exists")
 
 // runnerExists reports whether runnerID is enrolled for userID. Checked inside
 // the write transaction: DeleteRunner removes the runner row and its container
-// rows explicitly (foreign-key enforcement is off), so a scan that started
+// rows explicitly (foreign keys may not be enforced), so a scan that started
 // before a delete would otherwise resurrect orphaned container rows.
 func runnerExists(ctx context.Context, tx *sql.Conn, userID, runnerID int64) (bool, error) {
 	var one int

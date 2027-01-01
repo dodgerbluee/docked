@@ -20,7 +20,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: var(--c-black-50);
   backdrop-filter: blur(2px);
   opacity: 0;
   transition: opacity 0.3s ease;
@@ -47,7 +47,7 @@
   will-change: transform;
   pointer-events: auto;
   -webkit-overflow-scrolling: touch;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 8px 32px var(--c-black-30);
 
   /* Safe area padding */
   padding-top: env(safe-area-inset-top);

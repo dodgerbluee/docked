@@ -1,9 +1,12 @@
 package config
 
 import (
+	"bytes"
+	"log"
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -195,4 +198,22 @@ func ipInAny(nets []*net.IPNet, ip net.IP) bool {
 		}
 	}
 	return false
+}
+
+func TestUnclearSettingsAreNamed(t *testing.T) {
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	t.Setenv("OAUTH_AUTO_REGISTER", "False")
+	t.Setenv("OAUTH_ALLOW_LOCAL_LOGIN", "false")
+	t.Setenv("OAUTH_DEFAULT_ROLE", "admin")
+	t.Setenv("JWT_SECRET", "invented")
+	t.Setenv("DATA_DIR", t.TempDir())
+	if !Load().OAuth.AutoRegister {
+		t.Error("the meaning of the value changed")
+	}
+	got := out.String()
+	if !strings.Contains(got, `OAUTH_AUTO_REGISTER is "False" and counts as true`) || !strings.Contains(got, "OAUTH_DEFAULT_ROLE") || strings.Contains(got, "ALLOW_LOCAL") {
+		t.Errorf("warnings = %s", got)
+	}
 }

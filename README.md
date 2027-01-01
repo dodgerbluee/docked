@@ -40,7 +40,7 @@ volumes:
   docked-data:
 ```
 
-An existing folder works too: use `./data:/data`. Docked runs as user 10001. When it starts, the container gives that user ownership of everything in `/data`, so use a folder that holds nothing else. If it may not do that, for example with `cap_drop: ALL`, Docked runs as root and says so in its log. To avoid that, set `user: "10001:10001"` and make that user the owner of the folder. Do the same if you add `cap_drop: ALL` later: the files then belong to user 10001 already, and root without capabilities cannot write to them.
+An existing folder works too: use `./data:/data`. Docked runs as user 10001. When it starts, the container gives that user ownership of the files Docked writes in `/data`, and of the folder itself if that user cannot write to it. Other files and folders in it keep their owner. If it may not do that, for example with `cap_drop: ALL`, Docked runs as root and says so in its log. To avoid that, set `user: "10001:10001"` and make that user the owner of the folder. Do the same if you add `cap_drop: ALL` later: the files then belong to user 10001 already, and root without capabilities cannot write to them.
 
 ## First run
 

@@ -66,9 +66,8 @@ func ensureSchema(ctx context.Context, database *sql.DB) error {
 		return nil
 	}
 
-	// Orphan repair: FK enforcement is deliberately OFF (see db.go — the
-	// migration scar makes enabling it unsafe), so deletes must cascade by
-	// hand and the early Go era could accumulate child rows whose parents
+	// Orphan repair: foreign keys are not enforced while migrating, and were
+	// not at all before migration 23, so the early Go era could accumulate child rows whose parents
 	// were deleted. Those rows would now fail UPDATEs and the containers
 	// table rebuilds, so clear them before anything else touches the
 	// schema. Every statement is soft: on a fresh DB the referenced tables
@@ -572,6 +571,8 @@ var migrations = []migration{
 	{19, "Require registry verification after an image change", migrateRegistryPending},
 	{20, "Add account names and disabled accounts", migrateAccounts},
 	{21, "Remember the issuer of SSO identities and known addresses", migrateSignInRecords},
+	{22, "Keep unfinished SSO connections on the server", migratePendingLinks},
+	{23, "Repair foreign keys that point at a dropped table", migrateForeignKeys},
 }
 
 // runMigrations ports db/migrations/index.js: create the tracking table,

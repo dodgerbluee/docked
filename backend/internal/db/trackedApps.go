@@ -202,9 +202,8 @@ func UpdateTrackedApp(ctx context.Context, database *sql.DB, id, userID int64,
 
 // DeleteTrackedApp removes the app and detaches its upgrade history in one
 // transaction. The schema declares tracked_app_upgrade_history.tracked_app_id
-// as ON DELETE SET NULL, but foreign keys are deliberately not enabled on this
-// database (Node parity), so that clause never fires: without the explicit
-// detach, history rows keep pointing at an app id that no longer exists and
+// as ON DELETE SET NULL, which only fires where foreign keys are enforced (see
+// OpenEnforced): without the explicit detach, history rows keep pointing at an app id that no longer exists and
 // later joins on tracked_app_id resolve nothing. app_name and repository are
 // denormalized onto the history row, so the audit trail stays readable.
 func DeleteTrackedApp(ctx context.Context, database *sql.DB, id, userID int64) error {
@@ -421,7 +420,7 @@ func InsertTrackedAppUpgradeHistory(ctx context.Context, database *sql.DB, h Tra
 			user_id, tracked_app_id, app_name, provider, repository,
 			old_version, new_version, old_tag, new_tag,
 			old_commit_sha, new_commit_sha, status
-		 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 ) VALUES (?, (SELECT id FROM tracked_apps WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		h.UserID, h.TrackedAppID, h.AppName, h.Provider, h.Repository,
 		h.OldVersion, h.NewVersion, h.OldTag, h.NewTag,
 		h.OldCommitSHA, h.NewCommitSHA, status)

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import Button from "../ui/Button";
+import ConfirmDialog from "../ui/ConfirmDialog";
+import LoadError from "../ui/LoadError";
 import Modal from "../ui/Modal";
 import { AppResults } from "./AppIntentForm";
 import card from "./IntentCard.module.css";
@@ -18,6 +20,7 @@ export default function AppIntentCard({
   const [dialog, setDialog] = useState("");
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const { id, name, appPolicy: p, enabled, dryRun } = intent;
   useEffect(() => {
     if (dialog !== "history") return undefined;
@@ -35,7 +38,7 @@ export default function AppIntentCard({
       active = false;
       clearTimeout(timer);
     };
-  }, [dialog, id, fetchExecutions]);
+  }, [dialog, id, fetchExecutions, attempt]);
   const run = async (test) => {
     setBusy(true);
     try {
@@ -44,6 +47,7 @@ export default function AppIntentCard({
         setHistory(null);
         setDialog("history");
       }
+      return result;
     } finally {
       setBusy(false);
     }
@@ -95,45 +99,48 @@ export default function AppIntentCard({
           </Button>
         )}
       </div>
-      {dialog && (
-        <Modal
-          isOpen
-          onClose={() => setDialog("")}
-          title={dialog === "confirm" ? "Run " + name + "?" : "History · " + name}
-        >
-          {dialog === "confirm" ? (
-            <>
-              <p>
-                This will run {p.action} on all currently eligible apps in this intent. Services may
-                briefly go offline.
-              </p>
-              <div className={styles.buttons}>
-                <Button variant="outline" onClick={() => setDialog("")}>
-                  Cancel
-                </Button>
-                <Button disabled={busy} onClick={() => run(false)}>
-                  Run {p.action}
-                </Button>
-              </div>
-            </>
-          ) : !history ? (
+      <ConfirmDialog
+        isOpen={dialog === "confirm"}
+        onClose={() => setDialog("")}
+        onConfirm={async () => {
+          const result = await run(false);
+          if (!result.success) throw new Error(result.error || "The intent could not be run.");
+        }}
+        closeOnConfirm={false}
+        variant="primary"
+        title={`Run ${name}?`}
+        message={`This will run ${p.action} on all currently eligible apps in this intent. Services may briefly go offline.`}
+        confirmText={`Run ${p.action}`}
+        busyText="Starting…"
+      />
+      {dialog === "history" && (
+        <Modal isOpen onClose={() => setDialog("")} title={"History · " + name}>
+          {!history ? (
             "Loading…"
+          ) : history.error ? (
+            <LoadError
+              onRetry={() => {
+                setHistory(null);
+                setAttempt((n) => n + 1);
+              }}
+            >
+              The history could not be loaded: {history.error}
+            </LoadError>
+          ) : !history.executions.length ? (
+            "No executions yet."
           ) : (
-            history.error ||
-            (!history.executions.length
-              ? "No executions yet."
-              : history.executions.map((row, i) => (
-                  <details key={row.id} open={i === 0}>
-                    <summary>
-                      {new Date(row.startedAt).toLocaleString()} · {row.appReport?.action}{" "}
-                      {row.appReport?.dryRun && "· Dry run"} · {row.status}
-                    </summary>
-                    <p>
-                      {row.triggerType?.replaceAll("_", " ")} {row.errorMessage}
-                    </p>
-                    <AppResults items={row.appReport?.items || []} />
-                  </details>
-                )))
+            history.executions.map((row, i) => (
+              <details key={row.id} open={i === 0}>
+                <summary>
+                  {new Date(row.startedAt).toLocaleString()} · {row.appReport?.action}{" "}
+                  {row.appReport?.dryRun && "· Dry run"} · {row.status}
+                </summary>
+                <p>
+                  {row.triggerType?.replaceAll("_", " ")} {row.errorMessage}
+                </p>
+                <AppResults items={row.appReport?.items || []} />
+              </details>
+            ))
           )}
         </Modal>
       )}

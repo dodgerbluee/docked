@@ -70,27 +70,27 @@
 }
 
 .iconWrapper.success {
-  background: rgba(16, 185, 129, 0.1);
-  border-color: #10b981;
+  background: var(--c-emerald-10);
+  border-color: var(--c-emerald);
   color: var(--text-success);
 }
 
 .iconWrapper.error {
-  background: rgba(239, 68, 68, 0.1);
-  border-color: #ef4444;
+  background: var(--c-red-10);
+  border-color: var(--c-red);
   color: var(--text-danger);
 }
 
 .iconWrapper.warning {
-  background: rgba(245, 158, 11, 0.1);
-  border-color: #f59e0b;
+  background: var(--c-amber-10);
+  border-color: var(--c-amber);
   color: var(--text-warning);
 }
 
 .iconWrapper.batch {
-  background: rgba(99, 102, 241, 0.1);
-  border-color: #6366f1;
-  color: #6366f1;
+  background: var(--c-indigo-10);
+  border-color: var(--c-indigo);
+  color: var(--c-indigo);
 }
 
 .activityContent {

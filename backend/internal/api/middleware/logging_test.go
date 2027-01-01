@@ -1,8 +1,11 @@
 package middleware
 
 import (
+	"bytes"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -28,5 +31,37 @@ func TestLoggerAllowsResponseControllerDeadlines(t *testing.T) {
 
 	if deadlineErr != nil {
 		t.Errorf("SetWriteDeadline through the logger wrapper: %v", deadlineErr)
+	}
+}
+
+func TestLoggerKeepsSecretsOut(t *testing.T) {
+	var log bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(before) })
+
+	var seen []string
+	handler := Logger(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.URL.String())
+	}))
+	targets := []string{
+		"/api/runners/install/invented-token",
+		"/api/auth/oauth/callback?state=invented-state&code=invented-code",
+		"/api/runners/enrollment-status?token=invented-token",
+	}
+	for _, target := range targets {
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, target, nil))
+	}
+	if strings.Contains(log.String(), "invented") {
+		t.Errorf("a secret is in the log:\n%s", log.String())
+	}
+	for _, want := range []string{`"path":"/api/runners/install/[hidden]"`, `"query":"code,state"`, `"path":"/api/runners/enrollment-status"`} {
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("the log lacks %s:\n%s", want, log.String())
+		}
+	}
+	// The handler still gets the real address.
+	if got := strings.Join(seen, " "); got != strings.Join(targets, " ") {
+		t.Errorf("the handlers saw %s", got)
 	}
 }

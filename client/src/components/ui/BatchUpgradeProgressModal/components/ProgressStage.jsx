@@ -35,7 +35,7 @@ const ProgressStage = ({
           <Loader2 size={32} className={styles.spinner} />
         </div>
         <div className={styles.progressInfo}>
-          <h3 className={styles.title}>Upgrading Containers</h3>
+          <h3 className={styles.title}>Upgrading containers</h3>
           <p className={styles.progressText}>
             {completedCount} of {totalCount} completed
             {successCount > 0 && ` • ${successCount} successful`}

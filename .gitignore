@@ -56,6 +56,7 @@ tmp/
 temp/
 dockhand
 test-results/
+playwright-report/
 
 # Go cross-build artifacts
 backend/api

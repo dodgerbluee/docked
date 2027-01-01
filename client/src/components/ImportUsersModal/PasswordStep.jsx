@@ -29,7 +29,7 @@ function PasswordStep({
     <div className={styles.stepContent}>
       <div className={styles.stepHeader}>
         <Lock size={24} className={styles.stepIcon} />
-        <h3 className={styles.stepTitle}>Set Password</h3>
+        <h3 className={styles.stepTitle}>Set password</h3>
       </div>
       <p className={styles.stepDescription}>
         Set a password for user <strong>{username}</strong>. This password is required for user
@@ -49,7 +49,7 @@ function PasswordStep({
       </div>
 
       <div className={styles.formGroup}>
-        <label className={styles.label}>Confirm Password</label>
+        <label className={styles.label}>Confirm password</label>
         <Input
           type="password"
           value={confirmPassword}

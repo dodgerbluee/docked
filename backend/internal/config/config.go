@@ -105,6 +105,7 @@ type OAuthConfig struct {
 // both processes see identical secrets and paths in .env-based deployments.
 func Load() *Config {
 	loadDotenv()
+	warnUnclearSettings()
 	trusted := trustedProxies()
 	var likely []*net.IPNet
 	if len(trusted) == 0 {
@@ -132,6 +133,26 @@ func Load() *Config {
 			AllowLocalLogin: os.Getenv("OAUTH_ALLOW_LOCAL_LOGIN") != "false",
 		},
 		Edge: loadEdge(),
+	}
+}
+
+// warnUnclearSettings names values that are neither true nor false. They count as
+// the default, which for "False" in OAUTH_AUTO_REGISTER is the opposite of what
+// was meant. Refusing to start would stop installations that work today.
+func warnUnclearSettings() {
+	for _, s := range []struct {
+		name string
+		def  bool
+	}{
+		{"OAUTH_AUTO_REGISTER", true}, {"OAUTH_ALLOW_LOCAL_LOGIN", true},
+		{"DEBUG", false}, {"DISABLE_CSP", false}, {"HTTPS", false}, {"EDGE_SERVE", false},
+	} {
+		if v := os.Getenv(s.name); v != "" && v != "true" && v != "false" {
+			log.Printf("WARNING: %s is %q and counts as %t; write true or false in lower case", s.name, v, s.def)
+		}
+	}
+	if v := os.Getenv("OAUTH_DEFAULT_ROLE"); v != "" && v != "Administrator" && v != "Member" {
+		log.Printf("WARNING: OAUTH_DEFAULT_ROLE is %q, which is not a role; write Administrator or Member", v)
 	}
 }
 

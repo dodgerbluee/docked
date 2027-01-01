@@ -91,7 +91,7 @@ const CorrelatedRecordsView = ({
     return (
       <div className={styles.databaseRecordsView}>
         <div className={styles.dataSection}>
-          <div className={styles.dataHeader}>Correlated Database Records</div>
+          <div className={styles.dataHeader}>Correlated database records</div>
           <p>No correlated records available.</p>
         </div>
       </div>

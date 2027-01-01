@@ -64,7 +64,7 @@ const ImageStatistics = ({
                 cy="60"
                 r="48"
                 fill="none"
-                stroke="#10b981"
+                stroke="var(--c-emerald)"
                 strokeWidth="12"
                 strokeDasharray={`${(imageStats.inUsePercentage / 100) * 302} 302`}
                 strokeLinecap="round"
@@ -89,7 +89,7 @@ const ImageStatistics = ({
                 <div className={styles.statValue}>
                   {shouldShowEmptyState ? 0 : imageStats.inUse}
                 </div>
-                <div className={styles.statLabel}>In Use</div>
+                <div className={styles.statLabel}>In use</div>
                 <div className={styles.statPercentage}>{imageStats.inUsePercentage}%</div>
               </div>
             </div>
@@ -147,7 +147,7 @@ const ImageStatistics = ({
             <div className={styles.progressBarLegend}>
               <div className={styles.legendItem}>
                 <span className={`${styles.legendDot} ${styles.inUse}`} />
-                <span className={styles.legendLabel}>In Use</span>
+                <span className={styles.legendLabel}>In use</span>
               </div>
               <div className={styles.legendItem}>
                 <span className={`${styles.legendDot} ${styles.unused}`} />

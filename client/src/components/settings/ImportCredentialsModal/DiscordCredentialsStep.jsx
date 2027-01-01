@@ -10,7 +10,7 @@ import styles from "../ImportCredentialsModal.module.css";
 function DiscordCredentialsStep({ webhooks, credentials, errors, onUpdateCredential }) {
   return (
     <div className={styles.stepContent}>
-      <h3 className={styles.stepTitle}>Discord Webhooks</h3>
+      <h3 className={styles.stepTitle}>Discord webhooks</h3>
       <p className={styles.stepDescription}>Enter webhook URLs for each Discord server.</p>
 
       {webhooks.map((webhook, index) => {

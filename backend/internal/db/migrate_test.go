@@ -98,15 +98,15 @@ func TestMigrateFreshSchema(t *testing.T) {
 	migrate(t, database)
 	ctx := context.Background()
 
-	if v := schemaVersion(t, database); v != 21 {
-		t.Errorf("schema version = %d, want 21", v)
+	if v := schemaVersion(t, database); v != 23 {
+		t.Errorf("schema version = %d, want 23", v)
 	}
 	var rows int
 	if err := database.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&rows); err != nil {
 		t.Fatal(err)
 	}
-	if rows != 21 {
-		t.Errorf("schema_migrations rows = %d, want 21", rows)
+	if rows != 23 {
+		t.Errorf("schema_migrations rows = %d, want 23", rows)
 	}
 
 	wantTables := []string{
@@ -169,8 +169,8 @@ func TestMigrateFreshSchema(t *testing.T) {
 	if err := Migrate(ctx, database); err != nil {
 		t.Fatalf("second Migrate: %v", err)
 	}
-	if v := schemaVersion(t, database); v != 21 {
-		t.Errorf("schema version after re-run = %d, want 21", v)
+	if v := schemaVersion(t, database); v != 23 {
+		t.Errorf("schema version after re-run = %d, want 23", v)
 	}
 }
 
@@ -371,8 +371,8 @@ func TestMigrateLegacyDatabase(t *testing.T) {
 
 	migrate(t, database)
 
-	if v := schemaVersion(t, database); v != 21 {
-		t.Fatalf("schema version = %d, want 21", v)
+	if v := schemaVersion(t, database); v != 23 {
+		t.Fatalf("schema version = %d, want 23", v)
 	}
 
 	// Migration 5: users rebuilt, row preserved, password_hash now nullable.
@@ -528,11 +528,16 @@ func TestMigrateVersionGate(t *testing.T) {
 		VALUES (1, 7, 'rcid', 'rc', 'i:1', 'r'), (1, 7, 'rcid', 'rc', 'i:1', 'r')`)
 	execOK(t, database, `INSERT INTO runners (user_id, name, url, api_key, docker_enabled, updated_at)
 		VALUES (1, 'r1', 'http://r1', 'k', 0, '2026-02-02 00:00:00')`)
+	execOK(t, database, `INSERT INTO runners (id, user_id, name, url, api_key) VALUES (7, 1, 'r7', 'http://r7', 'k')`)
+	execOK(t, database, `CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, password_hash TEXT,
+		email TEXT, role TEXT, instance_admin INTEGER DEFAULT 0, last_login DATETIME, oauth_provider TEXT, oauth_provider_id TEXT,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)`)
+	execOK(t, database, `INSERT INTO users (id, username) VALUES (1, 'robin')`)
 
 	migrate(t, database)
 
-	if v := schemaVersion(t, database); v != 21 {
-		t.Fatalf("schema version = %d, want 21", v)
+	if v := schemaVersion(t, database); v != 23 {
+		t.Fatalf("schema version = %d, want 23", v)
 	}
 	// Dedup keeps the highest id per identity: 3+2 rows collapse to 2.
 	var count int
@@ -598,9 +603,11 @@ func TestMigrateMatchesNodeSchemaShape(t *testing.T) {
 
 	// Go-specific cross-process tables that Node's dump does not contain.
 	goOnly := map[string]bool{
-		"table:upgrade_locks":      true,
-		"table:idempotency_claims": true,
-		"table:known_addresses":    true,
+		"table:upgrade_locks":                   true,
+		"table:idempotency_claims":              true,
+		"table:known_addresses":                 true,
+		"table:oauth_pending_links":             true,
+		"index:idx_oauth_pending_links_user_id": true,
 	}
 	// Node's fresh DB carries the users_old FK scar and its own naming; the
 	// name sets must otherwise match the reference list below.

@@ -111,7 +111,7 @@ const RunCard = React.memo(function RunCard({ run, isSelected, onClick }) {
         <Modal
           isOpen={showErrorModal}
           onClose={() => setShowErrorModal(false)}
-          title="Run Failed"
+          title="Run failed"
           size="md"
           showCloseButton={true}
           className={`${styles.errorModal} error-modal-red`}

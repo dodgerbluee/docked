@@ -158,7 +158,7 @@ function TrackedAppUpgradeHistoryTab() {
             <History size={20} className={styles.statIcon} />
             <div className={styles.statContent}>
               <div className={styles.statValue}>{stats.total_upgrades || 0}</div>
-              <div className={styles.statLabel}>Total Upgrades</div>
+              <div className={styles.statLabel}>Total upgrades</div>
             </div>
           </div>
           <div className={styles.statCard}>
@@ -182,7 +182,7 @@ function TrackedAppUpgradeHistoryTab() {
               <Clock size={20} className={styles.statIcon} />
               <div className={styles.statContent}>
                 <div className={styles.statValue}>{formatDuration(stats.avg_duration_ms)}</div>
-                <div className={styles.statLabel}>Avg Duration</div>
+                <div className={styles.statLabel}>Avg duration</div>
               </div>
             </div>
           )}
@@ -222,7 +222,7 @@ function TrackedAppUpgradeHistoryTab() {
             onChange={(e) => setProviderFilter(e.target.value)}
             className={styles.filterSelect}
           >
-            <option value="all">All Providers</option>
+            <option value="all">All providers</option>
             <option value="github">GitHub</option>
             <option value="gitlab">GitLab</option>
             <option value="docker">Docker</option>

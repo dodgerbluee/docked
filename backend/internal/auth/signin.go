@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/dockedapp/backend/internal/db"
@@ -31,6 +33,18 @@ const MaxUsernameLength = 100
 // UsernameTooLong reports whether a name is over the limit.
 func UsernameTooLong(name string) bool {
 	return len(name) > MaxUsernameLength && utf8.RuneCountInString(name) > MaxUsernameLength
+}
+
+// UsernameBadCharacter is the message for a name with a character nobody can see.
+const UsernameBadCharacter = "Username must not contain control characters"
+
+// UsernameHasControl reports whether a name has a character that is invisible
+// and changes how text around it reads, such as a line break or a switch of the
+// writing direction. Such a name can pass for another one.
+func UsernameHasControl(name string) bool {
+	return strings.ContainsFunc(name, func(r rune) bool {
+		return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)
+	})
 }
 
 const (
@@ -134,6 +148,26 @@ func SignIn(ctx context.Context, database *sql.DB, username, password string, pa
 	if err != nil {
 		return nil, fmt.Errorf("look up user: %w", err)
 	}
+	signedIn, err := signIn(ctx, database, user, username, password, passwordAllowed)
+	logSignIn(ctx, user, err)
+	return signedIn, err
+}
+
+// logSignIn names an account by its id. What was typed as a name is left out: it
+// can be a password in the wrong field.
+func logSignIn(ctx context.Context, user *db.UserRow, err error) {
+	about := []any{"address", limit.ClientFrom(ctx).Address}
+	if user != nil {
+		about = append(about, "userID", user.ID)
+	}
+	if err != nil {
+		slog.Warn("sign-in refused", append(about, "reason", err.Error())...)
+		return
+	}
+	slog.Info("signed in", about...)
+}
+
+func signIn(ctx context.Context, database *sql.DB, user *db.UserRow, username, password string, passwordAllowed bool) (*db.UserRow, error) {
 	refund, isKnown, slow, ok := reserve(ctx, database, user, username)
 	if !ok {
 		return nil, ErrTooManyAttempts

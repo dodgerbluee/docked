@@ -11,12 +11,18 @@ import styles from "./LogsTab.module.css";
 
 const DEFAULT_TAIL_LINES = 500;
 const MAX_TAIL_LINES = 5000;
+const REFRESH_MS = 2000;
 
 /** What each view leaves in; null leaves everything. */
 const VIEWS = [
-  { value: "all", label: "Everything", levels: null },
-  { value: "warnings", label: "Warnings", levels: ["warn", "error"] },
-  { value: "errors", label: "Errors", levels: ["error"] },
+  { value: "all", label: "Everything", none: "The log is empty.", levels: null },
+  {
+    value: "warnings",
+    label: "Warnings",
+    none: "No warnings or errors",
+    levels: ["warn", "error"],
+  },
+  { value: "errors", label: "Errors", none: "No errors", levels: ["error"] },
 ];
 
 function normalizeLevel(level) {
@@ -172,7 +178,7 @@ function LogsTab() {
     let timer;
     const schedule = () => {
       if (cancelled) return;
-      timer = setTimeout(() => fetchLogs(hasTail.current).then(schedule), 5000);
+      timer = setTimeout(() => fetchLogs(hasTail.current).then(schedule), REFRESH_MS);
     };
     logsQueueRef.current.then(schedule);
     return () => {
@@ -369,7 +375,7 @@ function LogsTab() {
             )}
             {isExpanded && metadata.stack && (
               <div className={styles.logStack}>
-                <div className={styles.stackHeader}>Stack Trace</div>
+                <div className={styles.stackHeader}>Stack trace</div>
                 <pre className={styles.logStackContent}>{metadata.stack}</pre>
               </div>
             )}
@@ -421,6 +427,8 @@ function LogsTab() {
     });
   }, [logLines, expandedLogs, view]);
 
+  const shownView = VIEWS.find(({ value }) => value === view);
+
   if (loading) return <LoadingSpinner size="md" message="Loading the log…" />;
 
   return (
@@ -464,7 +472,9 @@ function LogsTab() {
           <div className={styles.logContent}>{formattedLogs}</div>
         ) : (
           <div className={styles.empty}>
-            {view === "all" ? "The log is empty." : "Nothing of this kind in these lines."}
+            {shownView.levels
+              ? `${shownView.none} in the last ${tailLines} lines.`
+              : shownView.none}
           </div>
         )}
       </div>

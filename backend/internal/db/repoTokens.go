@@ -96,8 +96,8 @@ func UpsertRepositoryToken(ctx context.Context, database *sql.DB, userID int64, 
 // tell a real delete from an id that matched nothing (stale UI, or another
 // user's row).
 //
-// The delete also clears every reference to the token. PRAGMA foreign_keys is
-// OFF, so the schema's ON DELETE clauses never fire, and the surviving
+// The delete also clears every reference to the token. No foreign key
+// covers repository_token_id, so nothing else does it, and the surviving
 // repository_token_id values are worse than no credential at all: the image
 // still looks associated, so its release lookups keep asking for a token that
 // does not exist instead of falling back, and the association UI lists images

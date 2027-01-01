@@ -276,6 +276,7 @@ func forgetPending(ctx context.Context, tx *sql.Tx, userID int64) error {
 func forgetSignIns(ctx context.Context, tx *sql.Tx, userID int64) error {
 	for _, stmt := range []string{
 		"DELETE FROM oauth_states WHERE link_user_id = ?",
+		"DELETE FROM oauth_pending_links WHERE user_id = ?",
 		"DELETE FROM known_addresses WHERE user_id = ?",
 	} {
 		if _, err := tx.ExecContext(ctx, stmt, userID); err != nil {
@@ -541,7 +542,7 @@ func DeleteUser(ctx context.Context, database *sql.DB, userID int64) (int, error
 		return 0, fmt.Errorf("begin delete user: %w", err)
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op after commit
-	// Grandchild tables have no user_id column and FK enforcement is off,
+	// Grandchild tables have no user_id column and FK enforcement can be off,
 	// so clear them through their parents BEFORE the parents go.
 	for _, stmt := range []struct{ label, sql string }{
 		{"runner_events", "DELETE FROM runner_events WHERE runner_id IN (SELECT id FROM runners WHERE user_id = ?)"},

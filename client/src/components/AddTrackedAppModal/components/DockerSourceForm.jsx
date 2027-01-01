@@ -53,7 +53,7 @@ const DockerSourceForm = ({
         selectedOption={selectedPredefinedImage}
         onSelectOption={setSelectedPredefinedImage}
         options={dockerImageOptions}
-        label="Image Selection"
+        label="Image selection"
         placeholder="Select a Docker image…"
         helperText="Choose from predefined Docker images"
         selectStyles={selectStyles}
@@ -63,7 +63,7 @@ const DockerSourceForm = ({
 
       {!usePredefinedDocker && (
         <Input
-          label="Image Name"
+          label="Image name"
           name="imageName"
           type="text"
           value={imageName}

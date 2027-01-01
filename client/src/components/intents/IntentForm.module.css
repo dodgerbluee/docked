@@ -16,8 +16,8 @@
 }
 
 .formWarning {
-  background: rgba(245, 166, 35, 0.1);
-  border: 1px solid rgba(245, 166, 35, 0.35);
+  background: var(--c-orange-10);
+  border: 1px solid var(--c-orange-35);
   color: var(--text-warning);
   padding: 10px 14px;
   border-radius: 8px;
@@ -85,12 +85,12 @@
 
 .matchTypeActive {
   border-color: var(--dodger-blue);
-  background: rgba(30, 144, 255, 0.1);
+  background: var(--c-sky-10);
   color: var(--dodger-blue);
 }
 
 :global(body.dark-mode) .matchTypeActive {
-  background: rgba(30, 136, 229, 0.15);
+  background: var(--c-azure-15);
   color: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
 }
@@ -170,13 +170,13 @@
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 4px 12px var(--c-black-12);
   max-height: 200px;
   overflow-y: auto;
 }
 
 :global(body.dark-mode) .dropdown {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 4px 12px var(--c-black-40);
 }
 
 .dropdownItem {
@@ -226,7 +226,7 @@
   align-items: center;
   gap: 4px;
   padding: 4px 10px;
-  background: rgba(30, 144, 255, 0.1);
+  background: var(--c-sky-10);
   border: 1px solid var(--dodger-blue);
   border-radius: 6px;
   font-size: 0.8125rem;
@@ -236,7 +236,7 @@
 }
 
 :global(body.dark-mode) .tag {
-  background: rgba(30, 136, 229, 0.15);
+  background: var(--c-azure-15);
   border-color: var(--dodger-blue-light);
   color: var(--dodger-blue-light);
 }
@@ -284,7 +284,7 @@
 }
 
 .tagRemove:hover {
-  background: rgba(239, 62, 66, 0.1);
+  background: var(--c-dodger-red-10);
   color: var(--text-danger);
 }
 
@@ -293,7 +293,7 @@
 }
 
 :global(body.dark-mode) .tagRemove:hover {
-  background: rgba(239, 62, 66, 0.2);
+  background: var(--c-dodger-red-20);
   color: var(--text-danger);
 }
 
@@ -329,12 +329,12 @@
 
 .scheduleTypeActive {
   border-color: var(--dodger-blue);
-  background: rgba(30, 144, 255, 0.1);
+  background: var(--c-sky-10);
   color: var(--dodger-blue);
 }
 
 :global(body.dark-mode) .scheduleTypeActive {
-  background: rgba(30, 136, 229, 0.15);
+  background: var(--c-azure-15);
   color: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
 }
@@ -405,7 +405,7 @@
 .presetButtonActive {
   border-color: var(--dodger-blue);
   color: var(--dodger-blue);
-  background: rgba(30, 144, 255, 0.08);
+  background: var(--c-sky-08);
 }
 
 :global(body.dark-mode) .presetButton:hover {
@@ -416,7 +416,7 @@
 :global(body.dark-mode) .presetButtonActive {
   border-color: var(--dodger-blue-light);
   color: var(--dodger-blue-light);
-  background: rgba(30, 136, 229, 0.12);
+  background: var(--c-azure-12);
 }
 
 @media (max-width: 500px) {
@@ -498,7 +498,7 @@
   height: 18px;
   background: white;
   border-radius: 50%;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 1px 3px var(--c-black-20);
   transition: transform 0.2s ease;
 }
 

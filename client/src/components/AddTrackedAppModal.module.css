@@ -47,12 +47,12 @@
 
 .sourceTypeButton.active {
   border-color: var(--dodger-blue);
-  background: rgba(30, 144, 255, 0.1);
+  background: var(--c-sky-10);
   color: var(--dodger-blue);
 }
 
 :global(body.dark-mode) .sourceTypeButton.active {
-  background: rgba(30, 136, 229, 0.15);
+  background: var(--c-azure-15);
   color: var(--dodger-blue-light);
   border-color: var(--dodger-blue-light);
 }
@@ -71,7 +71,7 @@
 }
 
 :global(body.dark-mode) .icon {
-  color: #ffffff;
+  color: var(--c-white);
 }
 
 .dockerIcon {

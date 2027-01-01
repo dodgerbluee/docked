@@ -38,6 +38,11 @@ func TestSPAHandler(t *testing.T) {
 			if rec.Code != tc.status || !strings.Contains(rec.Body.String(), tc.body) {
 				t.Fatalf("got %d %q, want %d containing %q", rec.Code, rec.Body.String(), tc.status, tc.body)
 			}
+			// Only a build file may be kept: its name changes with its content.
+			kept := strings.Contains(rec.Header().Get("Cache-Control"), "immutable")
+			if want := tc.path == "/assets/index-new.js"; kept != want {
+				t.Errorf("kept by the browser = %v, want %v", kept, want)
+			}
 		})
 	}
 }

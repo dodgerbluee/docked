@@ -51,19 +51,14 @@ func main() {
 		slog.Debug("debug logging enabled")
 	}
 
-	database, err := db.Open(cfg.DBPath)
-	if err != nil {
-		slog.Error("failed to open database", "path", cfg.DBPath, "error", err)
-		os.Exit(1)
-	}
-	defer database.Close()
-
 	// The schema is brought up to date before the listener opens, so an open
 	// port means the database is ready.
-	if err := prepareDatabase(context.Background(), database, cfg.DBPath); err != nil {
+	database, err := openDatabase(context.Background(), cfg.DBPath)
+	if err != nil {
 		slog.Error("failed to prepare the database", "path", cfg.DBPath, "error", err)
 		os.Exit(1)
 	}
+	defer database.Close()
 
 	if err := oauth.PrepareLinks(context.Background(), database, cfg.OAuth); err != nil {
 		slog.Error("could not check the accounts connected to single sign-on", "error", err)
@@ -98,6 +93,9 @@ func main() {
 				slog.Error("failed to clean expired oauth states", "error", err)
 			} else if n > 0 {
 				slog.Info("cleaned expired oauth states", "count", n)
+			}
+			if _, err := db.CleanExpiredPendingLinks(ctx, database); err != nil {
+				slog.Error("failed to clean expired connections", "error", err)
 			}
 		}
 		sweep()

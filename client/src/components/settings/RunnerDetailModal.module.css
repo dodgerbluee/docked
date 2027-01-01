@@ -105,25 +105,25 @@
 }
 
 .statusOnline {
-  background: rgba(34, 197, 94, 0.12);
+  background: var(--c-green-12);
   color: var(--text-success);
 }
 
 :global(body.dark-mode) .statusOnline {
-  background: rgba(34, 197, 94, 0.18);
+  background: var(--c-green-18);
 }
 
 .statusOffline {
-  background: rgba(239, 68, 68, 0.1);
+  background: var(--c-red-10);
   color: var(--text-danger);
 }
 
 :global(body.dark-mode) .statusOffline {
-  background: rgba(239, 68, 68, 0.16);
+  background: var(--c-red-16);
 }
 
 .statusChecking {
-  background: rgba(156, 163, 175, 0.12);
+  background: var(--c-silver-12);
   color: var(--text-secondary);
   font-style: italic;
 }
@@ -165,25 +165,25 @@
 }
 
 .dockerConnected {
-  background: rgba(34, 197, 94, 0.12);
+  background: var(--c-green-12);
   color: var(--text-success);
 }
 
 :global(body.dark-mode) .dockerConnected {
-  background: rgba(34, 197, 94, 0.18);
+  background: var(--c-green-18);
 }
 
 .dockerUnavailable {
-  background: rgba(239, 68, 68, 0.1);
+  background: var(--c-red-10);
   color: var(--text-danger);
 }
 
 :global(body.dark-mode) .dockerUnavailable {
-  background: rgba(239, 68, 68, 0.16);
+  background: var(--c-red-16);
 }
 
 .dockerUnknown {
-  background: rgba(156, 163, 175, 0.12);
+  background: var(--c-silver-12);
   color: var(--text-secondary);
 }
 
@@ -208,8 +208,8 @@
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
-  background: rgba(245, 158, 11, 0.07);
-  border: 1px solid rgba(245, 158, 11, 0.25);
+  background: var(--c-amber-07);
+  border: 1px solid var(--c-amber-25);
   border-radius: 8px;
   font-size: 0.8125rem;
   color: var(--text-warning);
@@ -225,8 +225,8 @@
   padding: 4px 12px;
   font-size: 0.8125rem;
   font-weight: 500;
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.4);
+  background: var(--c-amber-12);
+  border: 1px solid var(--c-amber-40);
   border-radius: 5px;
   color: var(--text-warning);
   cursor: pointer;
@@ -235,7 +235,7 @@
 }
 
 .updateBannerBtn:hover:not(:disabled) {
-  background: rgba(245, 158, 11, 0.22);
+  background: var(--c-amber-22);
 }
 
 .updateBannerBtn:disabled {
@@ -251,8 +251,8 @@
   padding: 6px 14px;
   font-size: 0.82rem;
   font-weight: 500;
-  background: rgba(30, 144, 255, 0.08);
-  border: 1px solid rgba(30, 144, 255, 0.25);
+  background: var(--c-sky-08);
+  border: 1px solid var(--c-sky-25);
   border-radius: 8px;
   color: var(--dodger-blue);
   cursor: pointer;
@@ -263,7 +263,7 @@
 }
 
 .checkUpdatesBtn:hover:not(:disabled) {
-  background: rgba(30, 144, 255, 0.15);
+  background: var(--c-sky-15);
   border-color: var(--dodger-blue);
 }
 
@@ -273,13 +273,13 @@
 }
 
 :global(body.dark-mode) .checkUpdatesBtn {
-  background: rgba(30, 136, 229, 0.12);
-  border-color: rgba(30, 136, 229, 0.3);
+  background: var(--c-azure-12);
+  border-color: var(--c-azure-30);
   color: var(--dodger-blue-light);
 }
 
 :global(body.dark-mode) .checkUpdatesBtn:hover:not(:disabled) {
-  background: rgba(30, 136, 229, 0.22);
+  background: var(--c-azure-22);
   border-color: var(--dodger-blue-light);
 }
 
@@ -460,7 +460,7 @@
 }
 
 .logsContainer {
-  background: #1a1a2e;
+  background: var(--c-night-blue);
   border-radius: 8px;
   padding: 10px 12px;
   max-height: 350px;
@@ -471,7 +471,7 @@
 }
 
 .logLine {
-  color: #d4d4d8;
+  color: var(--c-zinc);
   white-space: pre-wrap;
   word-break: break-all;
 }
@@ -481,8 +481,8 @@
   align-items: center;
   gap: 6px;
   padding: 10px 12px;
-  background: rgba(239, 68, 68, 0.08);
-  border: 1px solid rgba(239, 68, 68, 0.2);
+  background: var(--c-red-08);
+  border: 1px solid var(--c-red-20);
   border-radius: 8px;
   font-size: 0.82rem;
   color: var(--text-danger);
@@ -494,8 +494,8 @@
   gap: 8px;
   margin-top: 8px;
   padding: 8px 12px;
-  background: rgba(239, 68, 68, 0.08);
-  border: 1px solid rgba(239, 68, 68, 0.2);
+  background: var(--c-red-08);
+  border: 1px solid var(--c-red-20);
   border-radius: 8px;
   font-size: 0.82rem;
   color: var(--text-danger);

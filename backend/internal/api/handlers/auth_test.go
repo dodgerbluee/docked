@@ -50,6 +50,7 @@ func newAuthTestDB(t *testing.T) *sql.DB {
 			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 			updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 		)`,
+		`CREATE TABLE oauth_pending_links (browser_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, token_version INTEGER NOT NULL, provider TEXT NOT NULL, issuer TEXT NOT NULL, subject TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
 		`CREATE TABLE known_addresses (
 			user_id INTEGER NOT NULL, address_hash TEXT NOT NULL,
 			last_used DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (user_id, address_hash)
@@ -133,6 +134,7 @@ func newAuthTestRouter(database *sql.DB) http.Handler {
 			r.Use(auth.StrictMiddleware(authTestSecret, database))
 			r.Get("/auth/export-users", ExportUsers(database))
 			r.Get("/user/export-config", ExportUserConfig(database))
+			r.Post("/user/import-config", ImportUserConfig(database))
 			r.Post("/auth/logout", Logout(database, authTestSecret))
 			r.Get("/avatars", GetAvatar(database))
 			r.Get("/avatars/user/{userId}", GetAvatarByUserId(database))
@@ -359,6 +361,12 @@ func TestCreateUserWithConfigGates(t *testing.T) {
 		map[string]any{"userData": map[string]any{"username": "bob", "password": "password123", "email": "nope"}}, "")
 	if code != http.StatusBadRequest || body["error"] != `Invalid email format for "bob"` {
 		t.Fatalf("bad email: code=%d body=%v", code, body)
+	}
+
+	code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
+		map[string]any{"userData": map[string]any{"username": "bob\n", "password": "password123"}}, "")
+	if code != http.StatusBadRequest || body["error"] != auth.UsernameBadCharacter {
+		t.Fatalf("control character: code=%d body=%v", code, body)
 	}
 
 	// Bootstrap window: no instance admin exists, member creation is open.

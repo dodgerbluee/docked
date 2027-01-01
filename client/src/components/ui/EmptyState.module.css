@@ -14,7 +14,7 @@
   justify-content: center;
   padding: 24px;
   border-radius: 50%;
-  background: linear-gradient(135deg, rgba(33, 150, 243, 0.08), rgba(33, 150, 243, 0.03));
+  background: linear-gradient(135deg, var(--c-info-08), var(--c-info-03));
   animation: float 3s ease-in-out infinite;
   transition: transform 0.3s ease;
 }
@@ -34,9 +34,9 @@
 }
 
 .icon {
-  color: #2196f3;
+  color: var(--c-info);
   opacity: 0.75;
-  filter: drop-shadow(0 2px 6px rgba(33, 150, 243, 0.2));
+  filter: drop-shadow(0 2px 6px var(--c-info-20));
   transition: opacity 0.3s ease;
 }
 

@@ -4,13 +4,13 @@
   background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-tertiary) 100%);
   border-radius: 12px;
   border: 2px solid var(--dodger-blue);
-  box-shadow: 0 4px 16px rgba(0, 90, 156, 0.15);
+  box-shadow: 0 4px 16px var(--c-dodger-navy-15);
   animation: slideIn 0.3s ease-out;
 }
 
 :global(body.dark-mode) .summaryCard {
   border-color: var(--dodger-blue-light);
-  box-shadow: 0 4px 16px rgba(30, 136, 229, 0.2);
+  box-shadow: 0 4px 16px var(--c-azure-20);
 }
 
 @keyframes slideIn {
@@ -69,7 +69,7 @@
 
 .summaryItem:hover {
   transform: translateX(4px);
-  box-shadow: 0 2px 8px rgba(0, 90, 156, 0.1);
+  box-shadow: 0 2px 8px var(--c-dodger-navy-10);
 }
 
 .summaryItemIcon {

@@ -71,8 +71,8 @@ func (r *Resolver) checkAccountFields(ctx context.Context, exceptID int64, usern
 
 var errUsernameTaken = db.ErrUsernameTaken
 
-// checkNewUsername refuses a name that is too long or, in any mix of upper and
-// lower case, belongs to another account. An account keeps the name it has.
+// checkNewUsername refuses a name that is too long, has control characters or,
+// in any mix of upper and lower case, belongs to another account. An account keeps the name it has.
 func (r *Resolver) checkNewUsername(ctx context.Context, exceptID int64, username string) error {
 	if exceptID != 0 {
 		if u, err := db.GetUserByID(ctx, r.DB, exceptID); err != nil {
@@ -83,6 +83,9 @@ func (r *Resolver) checkNewUsername(ctx context.Context, exceptID int64, usernam
 	}
 	if auth.UsernameTooLong(username) {
 		return fmt.Errorf("Username must be at most %d characters long", auth.MaxUsernameLength)
+	}
+	if auth.UsernameHasControl(username) {
+		return errors.New(auth.UsernameBadCharacter)
 	}
 	taken, err := db.UsernameTaken(ctx, r.DB, username, exceptID)
 	if err != nil {
@@ -276,8 +279,6 @@ func (r *Resolver) disconnectUser(ctx context.Context, adminID, id int64) error 
 	if !done {
 		return errors.New("The account changed meanwhile. Try again.")
 	}
-	slog.Info("an admin disconnected the single sign-on of an account",
-		"adminID", adminID, "userID", id, "username", user.Username, "provider", user.OAuthProvider.String)
 	return nil
 }
 
@@ -330,7 +331,8 @@ func (r *Resolver) removeAccount(ctx context.Context, id int64) error {
 		return errors.New("user not found")
 	}
 	if err := os.RemoveAll(fmt.Sprintf("%s/avatars/%d", getDataDir(), id)); err != nil {
-		return fmt.Errorf("the account is deleted, but its pictures are not: %w", err)
+		slog.Error("could not remove the pictures of a deleted account", "userID", id, "error", err.Error())
+		return errors.New("The account is deleted, but its pictures are not. The server log says why.")
 	}
 	return nil
 }

@@ -5,19 +5,19 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #005a9c 0%, #003d6b 100%);
+  background: linear-gradient(135deg, var(--c-dodger-navy) 0%, var(--c-dodger-navy-dark) 100%);
   padding: 20px;
 }
 
 body.dark-mode .login-container {
-  background: #1a1a1a;
+  background: var(--c-night);
 }
 
 .login-card {
   background: var(--bg-primary);
   border-radius: 12px;
   padding: 40px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 8px 32px var(--c-black-30);
   width: 100%;
   max-width: 480px;
   border: 1px solid var(--border-color);
@@ -32,7 +32,7 @@ body.dark-mode .login-container {
   font-size: 2.5rem;
   margin: 0 0 10px 0;
   color: var(--dodger-blue);
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+  text-shadow: 2px 2px 4px var(--c-black-10);
 }
 
 body.dark-mode .login-header h1 {
@@ -82,12 +82,12 @@ body:not(.dark-mode) .login-logo-text {
 .form-group input:focus {
   outline: none;
   border-color: var(--dodger-blue);
-  box-shadow: 0 0 0 3px rgba(0, 90, 156, 0.1);
+  box-shadow: 0 0 0 3px var(--c-dodger-navy-10);
 }
 
 body.dark-mode .form-group input:focus {
   border-color: var(--dodger-blue-light);
-  box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.2);
+  box-shadow: 0 0 0 3px var(--c-azure-20);
 }
 
 .form-group input:disabled {
@@ -96,7 +96,7 @@ body.dark-mode .form-group input:focus {
 }
 
 .error-message {
-  background: rgba(239, 62, 66, 0.1);
+  background: var(--c-dodger-red-10);
   border: 1px solid var(--dodger-red);
   border-radius: 6px;
   padding: 12px;
@@ -106,7 +106,7 @@ body.dark-mode .form-group input:focus {
 }
 
 .success-message {
-  background: rgba(34, 197, 94, 0.1);
+  background: var(--c-green-10);
   border: 1px solid var(--success-green);
   border-radius: 6px;
   padding: 12px;
@@ -136,11 +136,11 @@ body.dark-mode .login-button {
 
 .login-button:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 90, 156, 0.4);
+  box-shadow: 0 4px 12px var(--c-dodger-navy-40);
 }
 
 body.dark-mode .login-button:hover:not(:disabled) {
-  box-shadow: 0 4px 12px rgba(30, 136, 229, 0.4);
+  box-shadow: 0 4px 12px var(--c-azure-40);
 }
 
 .login-button:active:not(:disabled) {
@@ -196,14 +196,14 @@ body.dark-mode .login-button:hover:not(:disabled) {
 
 body.dark-mode .create-user-button,
 body.dark-mode .create-user-button:hover:not(:disabled) {
-  background: rgba(30, 144, 255, 0.1);
+  background: var(--c-sky-10);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 90, 156, 0.2);
+  box-shadow: 0 4px 12px var(--c-dodger-navy-20);
 }
 
 body.dark-mode .create-user-button:hover:not(:disabled) {
-  background: rgba(30, 136, 229, 0.15);
-  box-shadow: 0 4px 12px rgba(30, 136, 229, 0.3);
+  background: var(--c-azure-15);
+  box-shadow: 0 4px 12px var(--c-azure-30);
 }
 
 .create-user-button:active:not(:disabled) {
@@ -265,15 +265,15 @@ body.dark-mode .create-user-button:hover:not(:disabled) {
 
 .oauth-login-button:hover:not(:disabled) {
   border-color: var(--dodger-blue);
-  background: rgba(30, 144, 255, 0.05);
+  background: var(--c-sky-05);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 90, 156, 0.15);
+  box-shadow: 0 4px 12px var(--c-dodger-navy-15);
 }
 
 body.dark-mode .oauth-login-button:hover:not(:disabled) {
   border-color: var(--dodger-blue-light);
-  background: rgba(30, 136, 229, 0.1);
-  box-shadow: 0 4px 12px rgba(30, 136, 229, 0.2);
+  background: var(--c-azure-10);
+  box-shadow: 0 4px 12px var(--c-azure-20);
 }
 
 .oauth-login-button:active:not(:disabled) {

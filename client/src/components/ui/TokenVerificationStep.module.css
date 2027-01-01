@@ -211,7 +211,7 @@
 .verifyButton:hover:not(:disabled) {
   background: var(--dodger-blue-dark);
   transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(0, 90, 156, 0.3);
+  box-shadow: 0 2px 8px var(--c-dodger-navy-30);
 }
 
 :global(body.dark-mode) .verifyButton:hover:not(:disabled) {

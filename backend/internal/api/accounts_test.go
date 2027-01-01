@@ -7,10 +7,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/cookiejar"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -355,8 +357,12 @@ func TestNewNamesMayNotDifferInCaseAlone(t *testing.T) {
 	create := `mutation($n: String!) { createUser(input: {username: $n, password: "long enough"}) { id } }`
 	wantGQLError(t, env.gql(t, admin, create, map[string]any{"n": "MEMBER"}), "taken")
 	wantGQLError(t, env.gql(t, admin, create, map[string]any{"n": strings.Repeat("n", 101)}), "at most 100")
+	for _, name := range []string{"line\nbreak", "zero\x00byte", "right\u202eleft"} {
+		wantGQLError(t, env.gql(t, admin, create, map[string]any{"n": name}), "control characters")
+	}
 	rename := `mutation($n: String!) { updateUsername(input: {newUsername: $n, password: "memberpass"}) { success } }`
 	wantGQLError(t, env.gql(t, member, rename, map[string]any{"n": "Admin"}), "taken")
+	wantGQLError(t, env.gql(t, member, rename, map[string]any{"n": "mem\tber"}), "control characters")
 	mustGQL(t, env.gql(t, member, rename, map[string]any{"n": "Member"}))
 	openRegistration(t, env)
 	wantGQLError(t, env.gqlAs(t, "192.0.2.5", "", `mutation { register(input: {username: "ADMIN", password: "long enough"}) { token } }`, nil), "already exists")
@@ -536,7 +542,7 @@ func TestAPasswordChangeEndsWhatIsPending(t *testing.T) {
 	admin := env.token(t, env.adminID, "admin")
 	pending := func() (n int) {
 		if err := env.database.QueryRow(`SELECT (SELECT COUNT(*) FROM runner_enrollment_tokens WHERE user_id = ?1 AND used = 0)
-			+ (SELECT COUNT(*) FROM oauth_states WHERE link_user_id = ?1) + (SELECT COUNT(*) FROM known_addresses WHERE user_id = ?1)`,
+			+ (SELECT COUNT(*) FROM oauth_pending_links WHERE user_id = ?1) + (SELECT COUNT(*) FROM oauth_states WHERE link_user_id = ?1) + (SELECT COUNT(*) FROM known_addresses WHERE user_id = ?1)`,
 			env.memberID).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
@@ -558,10 +564,13 @@ func TestAPasswordChangeEndsWhatIsPending(t *testing.T) {
 		if err := db.CreateOAuthLinkState(t.Context(), env.database, change.name, "v", "n", nil, &name, env.memberID, 0); err != nil {
 			t.Fatal(err)
 		}
+		if err := db.CreatePendingLink(t.Context(), env.database, change.name, db.PendingLink{UserID: env.memberID, Provider: name, Subject: "1"}); err != nil {
+			t.Fatal(err)
+		}
 		if err := db.RememberAddress(t.Context(), env.database, env.memberID, "x"); err != nil {
 			t.Fatal(err)
 		}
-		if n := pending(); n != 3 {
+		if n := pending(); n != 4 {
 			t.Fatalf("%s: %d pending before", change.name, n)
 		}
 		if change.mutation != "" {
@@ -1036,4 +1045,73 @@ func TestOwnChangesAreRefusedWithoutAPassword(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDatabaseErrorsStayInTheLog(t *testing.T) {
+	env := newTestEnv(t, true)
+	admin := env.token(t, env.adminID, "admin")
+	if _, err := env.database.Exec("DROP TABLE settings"); err != nil {
+		t.Fatal(err)
+	}
+	r := env.gql(t, admin, `mutation { setAllowRegistration(allowed: true) { success } }`, nil)
+	wantGQLError(t, r, "Something went wrong on the server")
+	if r.hasErrorContaining("settings") || r.hasErrorContaining("SQL") {
+		t.Errorf("the answer shows the database: %+v", r.Errors)
+	}
+}
+
+func TestSignInsAndAccountChangesAreLogged(t *testing.T) {
+	env := newTestEnv(t, true)
+	var logged lockedBuffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(before) })
+
+	env.login(t, http.DefaultClient, "192.0.2.1", "admin", "adminpass")
+	env.login(t, http.DefaultClient, "192.0.2.2", "typed-in-the-wrong-field", "invented-guess")
+	setRole := `mutation($id: ID!) { setUserRole(userId: $id, role: MEMBER) { success } }`
+	member := map[string]any{"id": strconv.FormatInt(env.memberID, 10)}
+	mustGQL(t, env.gqlAs(t, "192.0.2.3", env.token(t, env.adminID, "admin"), setRole, member))
+	wantGQLError(t, env.gqlAs(t, "192.0.2.4", env.token(t, env.memberID, "member"), setRole, member), "instance administrator required")
+	own := `mutation { updatePassword(input: {currentPassword: "invented-guess", newPassword: "invented-password"}) { success } }`
+	wantGQLError(t, env.gqlAs(t, "192.0.2.5", env.token(t, env.memberID, "member"), own, nil), "incorrect")
+
+	text := logged.String()
+	for _, want := range []string{
+		fmt.Sprintf(`msg="signed in" address=192.0.2.1 userID=%d`, env.adminID),
+		`msg="sign-in refused" address=192.0.2.2 reason=`,
+		fmt.Sprintf(`msg="account change" action=setUserRole by=%d address=192.0.2.3 target=%d`, env.adminID, env.memberID),
+		fmt.Sprintf(`msg="account change refused" action=setUserRole by=%d address=192.0.2.4`, env.memberID),
+		fmt.Sprintf(`msg="account change refused" action=updatePassword by=%d address=192.0.2.5`, env.memberID),
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the log lacks %s", want)
+		}
+	}
+	for _, private := range []string{"wrong-field", "invented"} {
+		if strings.Contains(text, private) {
+			t.Errorf("the log has %q", private)
+		}
+	}
+	if t.Failed() {
+		t.Log(text)
+	}
+}
+
+// lockedBuffer takes lines of several requests at once.
+type lockedBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *lockedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
 }
