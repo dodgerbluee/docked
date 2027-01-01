@@ -11,8 +11,11 @@ export default defineConfig({
   testDir: "./e2e",
   timeout: 30_000,
   workers: 2,
+  forbidOnly: Boolean(process.env.CI),
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   outputDir: "./test-results",
-  use: { baseURL: `http://127.0.0.1:${port}` },
+  use: { baseURL: `http://127.0.0.1:${port}`, trace: "on-first-retry" },
   projects: [
     { name: "account", testMatch: "account.setup.js" },
     {
