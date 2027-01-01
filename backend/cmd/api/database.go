@@ -13,13 +13,13 @@ import (
 
 // openDatabase brings the database up to date and opens it for the server, with
 // foreign keys enforced. The migrations need them off, so it is opened twice.
-func openDatabase(ctx context.Context, path string) (*sql.DB, error) {
+func openDatabase(ctx context.Context, path, envProvider string) (*sql.DB, error) {
 	database, err := db.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	sound := false
-	if err = prepareDatabase(ctx, database, path); err == nil {
+	if err = prepareDatabase(ctx, database, path, envProvider); err == nil {
 		sound, err = db.ForeignKeysSound(ctx, database)
 	}
 	if err != nil {
@@ -38,7 +38,8 @@ func openDatabase(ctx context.Context, path string) (*sql.DB, error) {
 
 // prepareDatabase backs up an existing database that is about to change, runs
 // the pending migrations and encrypts credentials that are still plain text.
-func prepareDatabase(ctx context.Context, database *sql.DB, path string) error {
+// envProvider is the single sign-on provider set in the environment, if any.
+func prepareDatabase(ctx context.Context, database *sql.DB, path, envProvider string) error {
 	backedUp := false
 	backup := func() error {
 		if backedUp {
@@ -60,7 +61,7 @@ func prepareDatabase(ctx context.Context, database *sql.DB, path string) error {
 			return err
 		}
 	}
-	if err := db.Migrate(ctx, database); err != nil {
+	if err := db.Migrate(ctx, database, envProvider); err != nil {
 		return err
 	}
 

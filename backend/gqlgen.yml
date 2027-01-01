@@ -53,6 +53,10 @@ models:
         resolver: true
       preferences:
         resolver: true
+      ssoConnections:
+        resolver: true
+      ssoProvider:
+        resolver: true
       containerCount:
         resolver: true
       sourceInstanceCount:

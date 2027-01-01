@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"database/sql"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -20,16 +21,8 @@ func openOld(t *testing.T, path string) {
 		password_hash TEXT NOT NULL, email TEXT, role TEXT DEFAULT 'Administrator', password_changed INTEGER DEFAULT 0,
 		instance_admin INTEGER DEFAULT 0, verification_token TEXT, last_login DATETIME,
 		created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)`)
-	all := migrations
-	defer func() { migrations = all }()
-	migrations = nil
-	for _, m := range all {
-		if m.version < 23 {
-			migrations = append(migrations, m)
-		}
-	}
-	migrate(t, database)
-	migrate(t, database) // every later start adds a few unused things
+	migrateTo(t, database, 22)
+	migrateTo(t, database, 22) // every later start adds a few unused things
 
 	for _, stmt := range []string{
 		`INSERT INTO users (id, username, password_hash) VALUES (1, 'robin', 'h'), (2, 'kim', 'h')`,
@@ -52,6 +45,20 @@ func openOld(t *testing.T, path string) {
 	} {
 		execOK(t, database, stmt)
 	}
+}
+
+// migrateTo is a start of the release whose last migration was this one.
+func migrateTo(t *testing.T, database *sql.DB, version int) {
+	t.Helper()
+	all := migrations
+	defer func() { migrations = all }()
+	migrations = nil
+	for _, m := range all {
+		if m.version <= version {
+			migrations = append(migrations, m)
+		}
+	}
+	migrate(t, database)
 }
 
 func TestForeignKeysOfAnOldDatabaseAreRepaired(t *testing.T) {
@@ -91,7 +98,7 @@ func TestForeignKeysOfAnOldDatabaseAreRepaired(t *testing.T) {
 		return strings.Join(all, "\n")
 	}
 	before := schema()
-	migrate(t, database)
+	migrateTo(t, database, 23)
 	if broken() != 0 {
 		t.Fatalf("%d tables still point at users_old", broken())
 	}

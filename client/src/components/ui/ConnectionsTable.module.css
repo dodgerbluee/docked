@@ -1,0 +1,104 @@
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.table th,
+.table td {
+  padding: 12px 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.table th {
+  font-weight: 500;
+}
+
+.table :is(th, td):first-child {
+  padding-left: 16px;
+}
+
+.table :is(th, td):last-child {
+  padding-right: 16px;
+}
+
+.table tbody tr {
+  border-top: 1px solid var(--border-color);
+}
+
+.name {
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.name > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.table .action {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 600px) {
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table tbody tr {
+    padding: 12px 16px;
+  }
+
+  .table tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .table tbody td,
+  .table tbody td:first-child,
+  .table tbody td:last-child {
+    display: flex;
+    gap: 12px;
+    width: auto;
+    padding: 4px 0;
+  }
+
+  .table td[data-label]::before {
+    flex: 0 0 84px;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.7;
+    content: attr(data-label);
+  }
+
+  .table tbody td.action {
+    padding-top: 8px;
+  }
+}

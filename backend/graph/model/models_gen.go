@@ -584,21 +584,32 @@ type RunnerStatusEvent struct {
 	LastHeartbeat *time.Time   `json:"lastHeartbeat,omitempty"`
 }
 
+type SSOConnection struct {
+	Provider    string     `json:"provider"`
+	DisplayName string     `json:"displayName"`
+	Enabled     bool       `json:"enabled"`
+	ConnectedAt *time.Time `json:"connectedAt,omitempty"`
+	LastUsedAt  *time.Time `json:"lastUsedAt,omitempty"`
+}
+
 type SSOProvider struct {
-	ID              string    `json:"id"`
-	Name            string    `json:"name"`
-	DisplayName     string    `json:"displayName"`
-	ProviderType    string    `json:"providerType"`
-	ClientID        string    `json:"clientId"`
-	ClientSecret    string    `json:"clientSecret"`
-	HasClientSecret bool      `json:"hasClientSecret"`
-	IssuerURL       string    `json:"issuerUrl"`
-	Scopes          string    `json:"scopes"`
-	AutoRegister    bool      `json:"autoRegister"`
-	DefaultRole     string    `json:"defaultRole"`
-	Enabled         bool      `json:"enabled"`
-	CreatedAt       time.Time `json:"createdAt"`
-	UpdatedAt       time.Time `json:"updatedAt"`
+	ID                     string    `json:"id"`
+	Name                   string    `json:"name"`
+	DisplayName            string    `json:"displayName"`
+	ProviderType           string    `json:"providerType"`
+	ClientID               string    `json:"clientId"`
+	ClientSecret           string    `json:"clientSecret"`
+	HasClientSecret        bool      `json:"hasClientSecret"`
+	IssuerURL              string    `json:"issuerUrl"`
+	Scopes                 string    `json:"scopes"`
+	AutoRegister           bool      `json:"autoRegister"`
+	DefaultRole            string    `json:"defaultRole"`
+	Enabled                bool      `json:"enabled"`
+	ConnectedCount         int       `json:"connectedCount"`
+	StrandedCount          int       `json:"strandedCount"`
+	PasswordsWorkWithoutIt bool      `json:"passwordsWorkWithoutIt"`
+	CreatedAt              time.Time `json:"createdAt"`
+	UpdatedAt              time.Time `json:"updatedAt"`
 }
 
 type SSOProviderTestResult struct {
@@ -919,6 +930,7 @@ type User struct {
 	InstanceAdmin    bool                     `json:"instanceAdmin"`
 	Disabled         bool                     `json:"disabled"`
 	HasPassword      bool                     `json:"hasPassword"`
+	SsoConnections   []*SSOConnection         `json:"ssoConnections"`
 	SsoProvider      *string                  `json:"ssoProvider,omitempty"`
 	Email            *string                  `json:"email,omitempty"`
 	LastLogin        *time.Time               `json:"lastLogin,omitempty"`

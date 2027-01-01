@@ -24,10 +24,51 @@ func isValidSSOSlug(name string) bool {
 
 // envProvider is the provider set in the environment.
 func (r *Resolver) envProvider() db.EnvProvider {
-	if r.Cfg == nil || !r.Cfg.OAuth.Enabled {
+	if r.Cfg == nil {
 		return db.EnvProvider{}
 	}
-	return db.EnvProvider{Name: r.Cfg.OAuth.Provider, IssuerURL: r.Cfg.OAuth.IssuerURL}
+	return oauth.EnvProvider(r.Cfg.OAuth)
+}
+
+func (r *Resolver) ssoConnections(ctx context.Context, userID string) ([]*model.SSOConnection, error) {
+	uid, err := strconv.ParseInt(userID, 10, 64)
+	if err != nil {
+		return nil, errors.New("invalid user id")
+	}
+	found, err := db.SSOConnections(ctx, r.DB, r.envProvider(), uid)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*model.SSOConnection, len(found))
+	for i, c := range found {
+		out[i] = &model.SSOConnection{Provider: c.Provider.Name, DisplayName: c.DisplayName, Enabled: c.Enabled,
+			ConnectedAt: nullTimePtr(c.ConnectedAt), LastUsedAt: nullTimePtr(c.LastUsedAt)}
+	}
+	return out, nil
+}
+
+// pickConnection finds the one to disconnect. Without a name there has to be
+// just one.
+func (r *Resolver) pickConnection(ctx context.Context, userID int64, name *string) (*db.SSOConnection, error) {
+	found, err := db.SSOConnections(ctx, r.DB, r.envProvider(), userID)
+	if err != nil {
+		return nil, err
+	}
+	if len(found) == 0 {
+		return nil, errors.New("This account is not connected to single sign-on")
+	}
+	if name == nil {
+		if len(found) > 1 {
+			return nil, errors.New("This account is connected to several providers. Say which one to disconnect.")
+		}
+		return &found[0], nil
+	}
+	for i := range found {
+		if found[i].Provider.Name == *name {
+			return &found[i], nil
+		}
+	}
+	return nil, errors.New("This account is not connected to that provider")
 }
 
 // providerError marks the question the form has to ask, so it need not read the
@@ -43,7 +84,7 @@ func validSSOProviderType(t string) bool {
 	return t == "authentik" || t == "generic_oidc"
 }
 
-func ssoProviderToModel(r *db.OAuthProviderRow) *model.SSOProvider {
+func ssoProviderToModel(r *db.OAuthProviderRow, people db.ProviderPeople) *model.SSOProvider {
 	return &model.SSOProvider{
 		ID:              strconv.FormatInt(r.ID, 10),
 		Name:            r.Name,
@@ -57,8 +98,13 @@ func ssoProviderToModel(r *db.OAuthProviderRow) *model.SSOProvider {
 		AutoRegister:    r.AutoRegister == 1,
 		DefaultRole:     r.DefaultRole,
 		Enabled:         r.Enabled == 1,
-		CreatedAt:       parseTime(r.CreatedAt),
-		UpdatedAt:       parseTime(r.UpdatedAt),
+		ConnectedCount:  people.Connected,
+		StrandedCount:   people.Stranded,
+
+		PasswordsWorkWithoutIt: people.PasswordsWork,
+
+		CreatedAt: parseTime(r.CreatedAt),
+		UpdatedAt: parseTime(r.UpdatedAt),
 	}
 }
 

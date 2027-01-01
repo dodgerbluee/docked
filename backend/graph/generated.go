@@ -384,8 +384,8 @@ type ComplexityRoot struct {
 		DeleteSSOProvider            func(childComplexity int, id string) int
 		DeleteTrackedApp             func(childComplexity int, id string) int
 		DeleteUser                   func(childComplexity int, userID string) int
-		DisconnectSso                func(childComplexity int, currentPassword string) int
-		DisconnectUserSso            func(childComplexity int, userID string) int
+		DisconnectSso                func(childComplexity int, currentPassword string, provider *string) int
+		DisconnectUserSso            func(childComplexity int, userID string, provider *string) int
 		DryRunIntent                 func(childComplexity int, id string) int
 		GenerateEnrollmentToken      func(childComplexity int) int
 		GenerateInstanceAdminToken   func(childComplexity int, username string) int
@@ -606,21 +606,32 @@ type ComplexityRoot struct {
 		Status        func(childComplexity int) int
 	}
 
+	SSOConnection struct {
+		ConnectedAt func(childComplexity int) int
+		DisplayName func(childComplexity int) int
+		Enabled     func(childComplexity int) int
+		LastUsedAt  func(childComplexity int) int
+		Provider    func(childComplexity int) int
+	}
+
 	SSOProvider struct {
-		AutoRegister    func(childComplexity int) int
-		ClientID        func(childComplexity int) int
-		ClientSecret    func(childComplexity int) int
-		CreatedAt       func(childComplexity int) int
-		DefaultRole     func(childComplexity int) int
-		DisplayName     func(childComplexity int) int
-		Enabled         func(childComplexity int) int
-		HasClientSecret func(childComplexity int) int
-		ID              func(childComplexity int) int
-		IssuerURL       func(childComplexity int) int
-		Name            func(childComplexity int) int
-		ProviderType    func(childComplexity int) int
-		Scopes          func(childComplexity int) int
-		UpdatedAt       func(childComplexity int) int
+		AutoRegister           func(childComplexity int) int
+		ClientID               func(childComplexity int) int
+		ClientSecret           func(childComplexity int) int
+		ConnectedCount         func(childComplexity int) int
+		CreatedAt              func(childComplexity int) int
+		DefaultRole            func(childComplexity int) int
+		DisplayName            func(childComplexity int) int
+		Enabled                func(childComplexity int) int
+		HasClientSecret        func(childComplexity int) int
+		ID                     func(childComplexity int) int
+		IssuerURL              func(childComplexity int) int
+		Name                   func(childComplexity int) int
+		PasswordsWorkWithoutIt func(childComplexity int) int
+		ProviderType           func(childComplexity int) int
+		Scopes                 func(childComplexity int) int
+		StrandedCount          func(childComplexity int) int
+		UpdatedAt              func(childComplexity int) int
 	}
 
 	SSOProviderTestResult struct {
@@ -816,6 +827,7 @@ type ComplexityRoot struct {
 		Preferences      func(childComplexity int) int
 		RepositoryTokens func(childComplexity int) int
 		Role             func(childComplexity int) int
+		SsoConnections   func(childComplexity int) int
 		SsoProvider      func(childComplexity int) int
 		TrackedAppCount  func(childComplexity int) int
 		TrackedApps      func(childComplexity int) int
@@ -875,8 +887,8 @@ type MutationResolver interface {
 	VerifyInstanceAdminToken(ctx context.Context, username string, token string) (*model.BootstrapResult, error)
 	UpdateProfile(ctx context.Context, input model.UpdateProfileInput) (*model.UpdateUsernameResult, error)
 	DeleteAccount(ctx context.Context, currentPassword string) (*model.SuccessResult, error)
-	DisconnectSso(ctx context.Context, currentPassword string) (*model.SuccessResult, error)
-	DisconnectUserSso(ctx context.Context, userID string) (*model.SuccessResult, error)
+	DisconnectSso(ctx context.Context, currentPassword string, provider *string) (*model.SuccessResult, error)
+	DisconnectUserSso(ctx context.Context, userID string, provider *string) (*model.SuccessResult, error)
 	CreateUser(ctx context.Context, input model.CreateUserInput) (*model.User, error)
 	UpdateUser(ctx context.Context, id string, input model.UpdateUserInput) (*model.User, error)
 	SetUserPassword(ctx context.Context, userID string, newPassword string, currentPassword *string) (*model.SuccessResult, error)
@@ -1017,6 +1029,9 @@ type UpgradeRecordResolver interface {
 	Intent(ctx context.Context, obj *model.UpgradeRecord) (*model.Intent, error)
 }
 type UserResolver interface {
+	SsoConnections(ctx context.Context, obj *model.User) ([]*model.SSOConnection, error)
+	SsoProvider(ctx context.Context, obj *model.User) (*string, error)
+
 	Containers(ctx context.Context, obj *model.User, first *int, after *string) (*model.ContainerConnection, error)
 	TrackedApps(ctx context.Context, obj *model.User) ([]*model.TrackedApp, error)
 	Intents(ctx context.Context, obj *model.User) ([]*model.Intent, error)
@@ -2635,7 +2650,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.DisconnectSso(childComplexity, args["currentPassword"].(string)), true
+		return e.ComplexityRoot.Mutation.DisconnectSso(childComplexity, args["currentPassword"].(string), args["provider"].(*string)), true
 	case "Mutation.disconnectUserSSO":
 		if e.ComplexityRoot.Mutation.DisconnectUserSso == nil {
 			break
@@ -2646,7 +2661,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.DisconnectUserSso(childComplexity, args["userId"].(string)), true
+		return e.ComplexityRoot.Mutation.DisconnectUserSso(childComplexity, args["userId"].(string), args["provider"].(*string)), true
 	case "Mutation.dryRunIntent":
 		if e.ComplexityRoot.Mutation.DryRunIntent == nil {
 			break
@@ -4064,6 +4079,37 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.RunnerStatusEvent.Status(childComplexity), true
 
+	case "SSOConnection.connectedAt":
+		if e.ComplexityRoot.SSOConnection.ConnectedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SSOConnection.ConnectedAt(childComplexity), true
+	case "SSOConnection.displayName":
+		if e.ComplexityRoot.SSOConnection.DisplayName == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SSOConnection.DisplayName(childComplexity), true
+	case "SSOConnection.enabled":
+		if e.ComplexityRoot.SSOConnection.Enabled == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SSOConnection.Enabled(childComplexity), true
+	case "SSOConnection.lastUsedAt":
+		if e.ComplexityRoot.SSOConnection.LastUsedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SSOConnection.LastUsedAt(childComplexity), true
+	case "SSOConnection.provider":
+		if e.ComplexityRoot.SSOConnection.Provider == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SSOConnection.Provider(childComplexity), true
+
 	case "SSOProvider.autoRegister":
 		if e.ComplexityRoot.SSOProvider.AutoRegister == nil {
 			break
@@ -4082,6 +4128,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SSOProvider.ClientSecret(childComplexity), true
+	case "SSOProvider.connectedCount":
+		if e.ComplexityRoot.SSOProvider.ConnectedCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SSOProvider.ConnectedCount(childComplexity), true
 	case "SSOProvider.createdAt":
 		if e.ComplexityRoot.SSOProvider.CreatedAt == nil {
 			break
@@ -4130,6 +4182,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SSOProvider.Name(childComplexity), true
+	case "SSOProvider.passwordsWorkWithoutIt":
+		if e.ComplexityRoot.SSOProvider.PasswordsWorkWithoutIt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SSOProvider.PasswordsWorkWithoutIt(childComplexity), true
 	case "SSOProvider.providerType":
 		if e.ComplexityRoot.SSOProvider.ProviderType == nil {
 			break
@@ -4142,6 +4200,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SSOProvider.Scopes(childComplexity), true
+	case "SSOProvider.strandedCount":
+		if e.ComplexityRoot.SSOProvider.StrandedCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SSOProvider.StrandedCount(childComplexity), true
 	case "SSOProvider.updatedAt":
 		if e.ComplexityRoot.SSOProvider.UpdatedAt == nil {
 			break
@@ -5027,6 +5091,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.User.Role(childComplexity), true
+	case "User.ssoConnections":
+		if e.ComplexityRoot.User.SsoConnections == nil {
+			break
+		}
+
+		return e.ComplexityRoot.User.SsoConnections(childComplexity), true
 	case "User.ssoProvider":
 		if e.ComplexityRoot.User.SsoProvider == nil {
 			break
@@ -5406,8 +5476,12 @@ type User {
   # A disabled account cannot sign in. Its data stays.
   disabled: Boolean!
   hasPassword: Boolean!
-  # Slug of the connected SSO provider, if any.
-  ssoProvider: String
+  # The single sign-on providers the account is connected to, in the order of
+  # their buttons. Connections made at an earlier address of a provider are left
+  # out: they do not sign in.
+  ssoConnections: [SSOConnection!]!
+  # Name of the first of them, from when there could only be one.
+  ssoProvider: String @deprecated(reason: "Use ssoConnections.")
   email: String
   lastLogin: DateTime
   createdAt: DateTime!
@@ -5880,8 +5954,30 @@ type SSOProvider {
   autoRegister: Boolean!
   defaultRole: String!
   enabled: Boolean!
+  # How many accounts are connected to it. Removing it deletes their connections.
+  connectedCount: Int!
+  # How many of them could not sign in any more without it. Disabled accounts do
+  # not count.
+  strandedCount: Int!
+  # False when passwords would let only instance admins in without it, because
+  # password sign-in is off.
+  passwordsWorkWithoutIt: Boolean!
   createdAt: DateTime!
   updatedAt: DateTime!
+}
+
+# A single sign-on provider that an account is connected to.
+type SSOConnection {
+  # The identifier of the provider, for disconnectSSO and disconnectUserSSO.
+  provider: String!
+  # The name on its button.
+  displayName: String!
+  # False while the provider is turned off.
+  enabled: Boolean!
+  # null when it was made before this was recorded.
+  connectedAt: DateTime
+  # null when it was not used since it was made, or since this is recorded.
+  lastUsedAt: DateTime
 }
 
 type SSOSettings {
@@ -5910,16 +6006,18 @@ input TestSSOProviderInput {
 
 input CreateSSOProviderInput {
   # The identifier, which never changes. Made from displayName when left out. If
-  # accounts are still connected to this address under the name of a provider
-  # that is gone, that name is used, so they stay connected.
+  # accounts are connected to this address and client through the provider set in
+  # the environment, its name is used: the new one replaces it and they stay
+  # connected.
   name: String
+  # The name on the button. No two providers may have the same.
   displayName: String!
   # authentik or generic_oidc, which is the default.
   providerType: String
   clientId: String!
   clientSecret: String!
   issuerUrl: String!
-  # Needed when accounts are still connected under this name to another address,
+  # Needed when accounts are connected under this name to another address,
   # with the same meaning as below. The error then has the code SAME_PROVIDER
   # and the name, to send with the answer.
   sameProvider: Boolean
@@ -6547,12 +6645,14 @@ type Mutation {
   updateProfile(input: UpdateProfileInput!): UpdateUsernameResult!
   deleteAccount(currentPassword: String!): SuccessResult!
   # Refused when the account could not be signed in to with its password afterwards.
-  disconnectSSO(currentPassword: String!): SuccessResult!
+  # provider says which connection to remove. It may be left out when there is one.
+  disconnectSSO(currentPassword: String!, provider: String): SuccessResult!
 
   # Admin user management
-  # Removes someone else's single sign-on connection and ends their sessions.
-  # Refused when they could not sign in with a password afterwards.
-  disconnectUserSSO(userId: ID!): SuccessResult!
+  # Removes a single sign-on connection of someone else and ends their sessions.
+  # Refused when they could not sign in with a password afterwards. provider says
+  # which connection. It may be left out when there is one.
+  disconnectUserSSO(userId: ID!, provider: String): SuccessResult!
   createUser(input: CreateUserInput!): User!
   updateUser(id: ID!, input: UpdateUserInput!): User!
   # currentPassword is the caller's own. Setting a password always needs it, a
@@ -6644,6 +6744,7 @@ type Mutation {
   # ── SSO / OAuth admin (instance admin only) ───────────────────────────────
   createSSOProvider(input: CreateSSOProviderInput!): SuccessResult!
   updateSSOProvider(id: ID!, input: UpdateSSOProviderInput!): SuccessResult!
+  # Also deletes everyone's connection to it. Adding it again connects nobody.
   deleteSSOProvider(id: ID!): SuccessResult!
   testSSOProvider(input: TestSSOProviderInput!): SSOProviderTestResult!
   setSSOSettings(allowLocalLogin: Boolean!): SuccessResult!
@@ -7629,6 +7730,22 @@ func (ec *executionContext) childFields_RunnerStatusEvent(ctx context.Context, f
 	return nil, fmt.Errorf("no field named %q was found under type RunnerStatusEvent", field.Name)
 }
 
+func (ec *executionContext) childFields_SSOConnection(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "provider":
+		return ec.fieldContext_SSOConnection_provider(ctx, field)
+	case "displayName":
+		return ec.fieldContext_SSOConnection_displayName(ctx, field)
+	case "enabled":
+		return ec.fieldContext_SSOConnection_enabled(ctx, field)
+	case "connectedAt":
+		return ec.fieldContext_SSOConnection_connectedAt(ctx, field)
+	case "lastUsedAt":
+		return ec.fieldContext_SSOConnection_lastUsedAt(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type SSOConnection", field.Name)
+}
+
 func (ec *executionContext) childFields_SSOProvider(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -7655,6 +7772,12 @@ func (ec *executionContext) childFields_SSOProvider(ctx context.Context, field g
 		return ec.fieldContext_SSOProvider_defaultRole(ctx, field)
 	case "enabled":
 		return ec.fieldContext_SSOProvider_enabled(ctx, field)
+	case "connectedCount":
+		return ec.fieldContext_SSOProvider_connectedCount(ctx, field)
+	case "strandedCount":
+		return ec.fieldContext_SSOProvider_strandedCount(ctx, field)
+	case "passwordsWorkWithoutIt":
+		return ec.fieldContext_SSOProvider_passwordsWorkWithoutIt(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_SSOProvider_createdAt(ctx, field)
 	case "updatedAt":
@@ -8013,6 +8136,8 @@ func (ec *executionContext) childFields_User(ctx context.Context, field graphql.
 		return ec.fieldContext_User_disabled(ctx, field)
 	case "hasPassword":
 		return ec.fieldContext_User_hasPassword(ctx, field)
+	case "ssoConnections":
+		return ec.fieldContext_User_ssoConnections(ctx, field)
 	case "ssoProvider":
 		return ec.fieldContext_User_ssoProvider(ctx, field)
 	case "email":
@@ -8580,6 +8705,14 @@ func (ec *executionContext) field_Mutation_disconnectSSO_args(ctx context.Contex
 		return nil, err
 	}
 	args["currentPassword"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "provider",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["provider"] = arg1
 	return args, nil
 }
 
@@ -8594,6 +8727,14 @@ func (ec *executionContext) field_Mutation_disconnectUserSSO_args(ctx context.Co
 		return nil, err
 	}
 	args["userId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "provider",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["provider"] = arg1
 	return args, nil
 }
 
@@ -15864,7 +16005,7 @@ func (ec *executionContext) _Mutation_disconnectSSO(ctx context.Context, field g
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().DisconnectSso(ctx, fc.Args["currentPassword"].(string))
+			return ec.Resolvers.Mutation().DisconnectSso(ctx, fc.Args["currentPassword"].(string), fc.Args["provider"].(*string))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.SuccessResult) graphql.Marshaler {
@@ -15908,7 +16049,7 @@ func (ec *executionContext) _Mutation_disconnectUserSSO(ctx context.Context, fie
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().DisconnectUserSso(ctx, fc.Args["userId"].(string))
+			return ec.Resolvers.Mutation().DisconnectUserSso(ctx, fc.Args["userId"].(string), fc.Args["provider"].(*string))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.SuccessResult) graphql.Marshaler {
@@ -22224,6 +22365,121 @@ func (ec *executionContext) fieldContext_RunnerStatusEvent_lastHeartbeat(_ conte
 	return graphql.NewScalarFieldContext("RunnerStatusEvent", field, false, false, "DateTime")
 }
 
+func (ec *executionContext) _SSOConnection_provider(ctx context.Context, field graphql.CollectedField, obj *model.SSOConnection) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SSOConnection_provider(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Provider, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SSOConnection_provider(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SSOConnection", field, false, false, "String")
+}
+
+func (ec *executionContext) _SSOConnection_displayName(ctx context.Context, field graphql.CollectedField, obj *model.SSOConnection) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SSOConnection_displayName(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DisplayName, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SSOConnection_displayName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SSOConnection", field, false, false, "String")
+}
+
+func (ec *executionContext) _SSOConnection_enabled(ctx context.Context, field graphql.CollectedField, obj *model.SSOConnection) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SSOConnection_enabled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Enabled, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SSOConnection_enabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SSOConnection", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _SSOConnection_connectedAt(ctx context.Context, field graphql.CollectedField, obj *model.SSOConnection) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SSOConnection_connectedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ConnectedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalODateTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_SSOConnection_connectedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SSOConnection", field, false, false, "DateTime")
+}
+
+func (ec *executionContext) _SSOConnection_lastUsedAt(ctx context.Context, field graphql.CollectedField, obj *model.SSOConnection) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SSOConnection_lastUsedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LastUsedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalODateTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_SSOConnection_lastUsedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SSOConnection", field, false, false, "DateTime")
+}
+
 func (ec *executionContext) _SSOProvider_id(ctx context.Context, field graphql.CollectedField, obj *model.SSOProvider) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -22497,6 +22753,75 @@ func (ec *executionContext) _SSOProvider_enabled(ctx context.Context, field grap
 	)
 }
 func (ec *executionContext) fieldContext_SSOProvider_enabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SSOProvider", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _SSOProvider_connectedCount(ctx context.Context, field graphql.CollectedField, obj *model.SSOProvider) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SSOProvider_connectedCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ConnectedCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SSOProvider_connectedCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SSOProvider", field, false, false, "Int")
+}
+
+func (ec *executionContext) _SSOProvider_strandedCount(ctx context.Context, field graphql.CollectedField, obj *model.SSOProvider) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SSOProvider_strandedCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.StrandedCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SSOProvider_strandedCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SSOProvider", field, false, false, "Int")
+}
+
+func (ec *executionContext) _SSOProvider_passwordsWorkWithoutIt(ctx context.Context, field graphql.CollectedField, obj *model.SSOProvider) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SSOProvider_passwordsWorkWithoutIt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PasswordsWorkWithoutIt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SSOProvider_passwordsWorkWithoutIt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("SSOProvider", field, false, false, "Boolean")
 }
 
@@ -25759,6 +26084,38 @@ func (ec *executionContext) fieldContext_User_hasPassword(_ context.Context, fie
 	return graphql.NewScalarFieldContext("User", field, false, false, "Boolean")
 }
 
+func (ec *executionContext) _User_ssoConnections(ctx context.Context, field graphql.CollectedField, obj *model.User) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_User_ssoConnections(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.User().SsoConnections(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.SSOConnection) graphql.Marshaler {
+			return ec.marshalNSSOConnection2ᚕᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐSSOConnectionᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_User_ssoConnections(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "User",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SSOConnection(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _User_ssoProvider(ctx context.Context, field graphql.CollectedField, obj *model.User) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -25768,7 +26125,7 @@ func (ec *executionContext) _User_ssoProvider(ctx context.Context, field graphql
 			return ec.fieldContext_User_ssoProvider(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.SsoProvider, nil
+			return ec.Resolvers.User().SsoProvider(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
@@ -25779,7 +26136,7 @@ func (ec *executionContext) _User_ssoProvider(ctx context.Context, field graphql
 	)
 }
 func (ec *executionContext) fieldContext_User_ssoProvider(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("User", field, false, false, "String")
+	return graphql.NewScalarFieldContext("User", field, true, true, "String")
 }
 
 func (ec *executionContext) _User_email(ctx context.Context, field graphql.CollectedField, obj *model.User) (ret graphql.Marshaler) {
@@ -33306,6 +33663,59 @@ func (ec *executionContext) _RunnerStatusEvent(ctx context.Context, sel ast.Sele
 	return out
 }
 
+var sSOConnectionImplementors = []string{"SSOConnection"}
+
+func (ec *executionContext) _SSOConnection(ctx context.Context, sel ast.SelectionSet, obj *model.SSOConnection) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, sSOConnectionImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SSOConnection")
+		case "provider":
+			out.Values[i] = ec._SSOConnection_provider(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "displayName":
+			out.Values[i] = ec._SSOConnection_displayName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "enabled":
+			out.Values[i] = ec._SSOConnection_enabled(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "connectedAt":
+			out.Values[i] = ec._SSOConnection_connectedAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "lastUsedAt":
+			out.Values[i] = ec._SSOConnection_lastUsedAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var sSOProviderImplementors = []string{"SSOProvider"}
 
 func (ec *executionContext) _SSOProvider(ctx context.Context, sel ast.SelectionSet, obj *model.SSOProvider) graphql.Marshaler {
@@ -33374,6 +33784,21 @@ func (ec *executionContext) _SSOProvider(ctx context.Context, sel ast.SelectionS
 			}
 		case "enabled":
 			out.Values[i] = ec._SSOProvider_enabled(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "connectedCount":
+			out.Values[i] = ec._SSOProvider_connectedCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "strandedCount":
+			out.Values[i] = ec._SSOProvider_strandedCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "passwordsWorkWithoutIt":
+			out.Values[i] = ec._SSOProvider_passwordsWorkWithoutIt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -34528,11 +34953,18 @@ func (ec *executionContext) _User(ctx context.Context, sel ast.SelectionSet, obj
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "ssoConnections":
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._User_ssoConnections(ctx, field, obj)
+				})
 		case "ssoProvider":
-			out.Values[i] = ec._User_ssoProvider(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
-				atomic.AddUint32(&out.Invalids, 1)
-			}
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, false,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._User_ssoProvider(ctx, field, obj)
+				})
 		case "email":
 			out.Values[i] = ec._User_email(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
@@ -36034,6 +36466,30 @@ func (ec *executionContext) marshalNRunnerStatusEvent2ᚖgithubᚗcomᚋdockedap
 		return graphql.Null
 	}
 	return ec._RunnerStatusEvent(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNSSOConnection2ᚕᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐSSOConnectionᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.SSOConnection) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNSSOConnection2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐSSOConnection(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNSSOConnection2ᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐSSOConnection(ctx context.Context, sel ast.SelectionSet, v *model.SSOConnection) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "SSOConnection!")
+		return graphql.Null
+	}
+	return ec._SSOConnection(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNSSOProvider2ᚕᚖgithubᚗcomᚋdockedappᚋbackendᚋgraphᚋmodelᚐSSOProviderᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.SSOProvider) graphql.Marshaler {

@@ -16,7 +16,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"sort"
 	"strings"
 	"time"
 
@@ -83,7 +82,6 @@ func GetOAuthProviders(registry *oauth.Registry, database *sql.DB) http.HandlerF
 		}
 
 		providers := registry.ConfiguredProviders()
-		sort.Slice(providers, func(i, j int) bool { return providers[i].Name < providers[j].Name })
 
 		// DB system setting wins over the env-var default (Node parity).
 		allowLocalLogin := registry.AllowLocalLoginDefault()
@@ -167,9 +165,9 @@ func startOAuthFlow(w http.ResponseWriter, r *http.Request, database *sql.DB, pr
 	}
 	callbackURL := CallbackURL(r)
 	if link != nil {
-		err = db.CreateOAuthLinkState(r.Context(), database, state, codeVerifier, nonce, &callbackURL, &provider.Name, link.UserID, link.TokenVersion)
+		err = db.CreateOAuthLinkState(r.Context(), database, state, codeVerifier, nonce, &callbackURL, provider.Ref(), link.UserID, link.TokenVersion)
 	} else {
-		err = db.CreateOAuthState(r.Context(), database, state, codeVerifier, nonce, &callbackURL, &provider.Name)
+		err = db.CreateOAuthState(r.Context(), database, state, codeVerifier, nonce, &callbackURL, provider.Ref())
 	}
 	if err != nil {
 		return "", fmt.Errorf("store OAuth state: %w", err)
@@ -253,7 +251,7 @@ const oauthAccountPage = "/settings/account"
 // returns the message to show when it cannot. That user must still be signed in
 // to this browser, with the sessions they had when they started: otherwise
 // whoever held an ended session could connect an identity of their own.
-func finishConnect(r *http.Request, database *sql.DB, state *db.OAuthStateRow, provider, issuer, subject string) string {
+func finishConnect(r *http.Request, database *sql.DB, state *db.OAuthStateRow, provider db.ProviderRef, subject string) string {
 	ctx, userID := r.Context(), state.LinkUserID.Int64
 	user, err := db.GetUserByID(ctx, database, userID)
 	if err != nil {
@@ -264,15 +262,18 @@ func finishConnect(r *http.Request, database *sql.DB, state *db.OAuthStateRow, p
 		state.LinkTokenVersion.Int64 != user.TokenVersion || !auth.HasSession(r, database, user) {
 		return "Your session ended before the account was connected. Sign in and connect it again."
 	}
-	taken, err := db.GetUserByOAuthID(ctx, database, provider, issuer, subject)
+	taken, err := db.GetUserByOAuthID(ctx, database, provider, subject)
 	if err != nil {
 		slog.Error("could not connect an account", "error", err.Error())
 		return "Your account could not be connected. Try again."
 	}
 	if taken != nil && taken.ID != userID {
-		return "That identity already belongs to another account."
+		return db.ErrIdentityTaken.Error()
 	}
-	if err := db.LinkOAuthToUser(ctx, database, userID, user.TokenVersion, provider, issuer, subject); err != nil {
+	if err := db.LinkOAuthToUser(ctx, database, userID, user.TokenVersion, provider, subject, false); err != nil {
+		if told := tellable(err); told != nil {
+			return told.Error()
+		}
 		slog.Error("could not connect an account", "error", err.Error())
 		return "Your account could not be connected. Try again."
 	}
@@ -352,6 +353,21 @@ func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *s
 			redirectErr("OAuth provider not available")
 			return
 		}
+		// One with the same name may have taken its place since. Its answers are
+		// about other people.
+		if provider.ID != storedState.ProviderID {
+			redirectErr(db.ErrProviderGone.Error())
+			return
+		}
+
+		// Another provider may have sent the browser here (RFC 9207). The code is
+		// then not for this one, and must not be sent to it.
+		if q.Has("iss") {
+			if err := provider.CheckIssuer(r.Context(), q["iss"]); err != nil {
+				redirectErr(catchAllRedirectMessage(err))
+				return
+			}
+		}
 
 		redirectURI := ""
 		if storedState.RedirectURI.Valid {
@@ -386,7 +402,7 @@ func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *s
 
 		if storedState.LinkUserID.Valid {
 			target := frontendBase + oauthAccountPage + "?sso=connected"
-			if msg := finishConnect(r, database, storedState, providerName, provider.IssuerURL, normalizedUser.ID); msg != "" {
+			if msg := finishConnect(r, database, storedState, provider.Ref(), normalizedUser.ID); msg != "" {
 				target = frontendBase + oauthAccountPage + "?ssoError=" + url.QueryEscape(msg)
 			}
 			http.Redirect(w, r, target, http.StatusFound)
@@ -427,6 +443,9 @@ func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *s
 		slog.Info("signed in", "userID", result.ID, "provider", providerName, "address", limit.ClientFrom(r.Context()).Address)
 		if luerr := db.UpdateLastLogin(r.Context(), database, result.Username); luerr != nil {
 			slog.Warn("Failed to update last login for OAuth user", "error", luerr.Error())
+		}
+		if uerr := db.RecordSSOSignIn(r.Context(), database, provider.Ref(), result.ID); uerr != nil {
+			slog.Warn("Failed to note the use of a connection", "error", uerr.Error())
 		}
 
 		// The token goes into an HttpOnly cookie. The cookies below hold nothing
@@ -492,8 +511,8 @@ func pendingLink(r *http.Request, registry *oauth.Registry, database *sql.DB) (t
 		return "", nil, nil, nil, err
 	}
 	registry.EnsureFresh(r.Context())
-	provider = registry.GetProvider(link.Provider)
-	if provider == nil || db.NormalizeIssuer(provider.IssuerURL) != link.Issuer {
+	provider = registry.GetProvider(link.Provider.Name)
+	if provider == nil || provider.ID != link.Provider.ID || db.NormalizeIssuer(provider.IssuerURL) != link.Provider.Issuer {
 		return "", nil, nil, nil, db.ErrPendingLinkGone
 	}
 	return cookie.Value, link, user, provider, nil
@@ -505,6 +524,11 @@ func linkFailed(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, db.ErrPendingLinkGone) {
 		setLinkCookie(w, r, "")
 		runnerFail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if told := tellable(err); told != nil {
+		setLinkCookie(w, r, "")
+		runnerFail(w, http.StatusBadRequest, told.Error())
 		return
 	}
 	slog.Error("Account linking failed", "error", err.Error())
@@ -558,22 +582,22 @@ func OAuthLink(registry *oauth.Registry, database *sql.DB) http.HandlerFunc {
 			linkFailed(w, r, err)
 			return
 		}
-		ctx := auth.WithIdentity(r.Context(), fmt.Sprintf("%q %q %q", link.Provider, link.Issuer, link.Subject))
+		ctx := auth.WithIdentity(r.Context(), fmt.Sprintf("%q %q %q", link.Provider.Name, link.Provider.Issuer, link.Subject))
 		if err := auth.ConfirmPassword(ctx, user, password); err != nil {
 			if errors.Is(err, auth.ErrTooManyAttempts) || errors.Is(err, auth.ErrBusy) {
 				runnerFail(w, http.StatusTooManyRequests, err.Error())
 			} else {
-				slog.Warn("wrong password while connecting single sign-on", "user", user.Username, "provider", link.Provider)
+				slog.Warn("wrong password while connecting single sign-on", "user", user.Username, "provider", link.Provider.Name)
 				runnerFail(w, http.StatusUnauthorized, "Incorrect password")
 			}
 			return
 		}
-		if err := db.FinishPendingLink(r.Context(), database, linkToken, registry.EnvProvider()); err != nil {
+		if err := db.FinishPendingLink(r.Context(), database, linkToken); err != nil {
 			linkFailed(w, r, err)
 			return
 		}
 		setLinkCookie(w, r, "")
-		slog.Info("single sign-on connected", "user", user.Username, "provider", link.Provider)
+		slog.Info("single sign-on connected", "user", user.Username, "provider", link.Provider.Name)
 
 		accessToken, refreshToken, terr := auth.GenerateTokens(user.ID, user.Username, user.Role, user.TokenVersion)
 		if terr != nil {
@@ -606,6 +630,20 @@ type signInRefusal string
 
 func (e signInRefusal) Error() string { return string(e) }
 
+// tellable returns the part of an error that may be shown, or nil.
+func tellable(err error) error {
+	var refusal signInRefusal
+	switch {
+	case errors.As(err, &refusal):
+		return refusal
+	case errors.Is(err, db.ErrProviderGone):
+		return db.ErrProviderGone
+	case errors.Is(err, db.ErrIdentityTaken):
+		return db.ErrIdentityTaken
+	}
+	return nil
+}
+
 // oauthResolvedUser is the outcome of account resolution: either a resolved
 // local account or the connection that waits for the password of the account
 // that has the name or email already.
@@ -623,10 +661,10 @@ type oauthResolvedUser struct {
 func resolveOAuthUser(r *http.Request, registry *oauth.Registry, database *sql.DB,
 	provider *oauth.Provider, user *oauth.NormalizedUser) (*oauthResolvedUser, error) {
 	ctx := r.Context()
-	providerName, issuer := provider.Name, provider.IssuerURL
+	providerName := provider.Name
 
 	// 1. Existing linked account.
-	existing, err := db.GetUserByOAuthID(ctx, database, providerName, issuer, user.ID)
+	existing, err := db.GetUserByOAuthID(ctx, database, provider.Ref(), user.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -650,7 +688,7 @@ func resolveOAuthUser(r *http.Request, registry *oauth.Registry, database *sql.D
 			return nil, err
 		}
 		if byEmail != nil {
-			return offerLink(ctx, registry, database, provider, user, byEmail)
+			return offerLink(ctx, database, provider, user, byEmail)
 		}
 	}
 
@@ -671,7 +709,7 @@ func resolveOAuthUser(r *http.Request, registry *oauth.Registry, database *sql.D
 		}
 	}
 	if byName != nil {
-		return offerLink(ctx, registry, database, provider, user, byName)
+		return offerLink(ctx, database, provider, user, byName)
 	}
 
 	// 4. Auto-register. The first-user privilege is decided atomically by
@@ -687,7 +725,7 @@ func resolveOAuthUser(r *http.Request, registry *oauth.Registry, database *sql.D
 		emailArg = &user.Email
 	}
 	newID, isFirstUser, err := db.CreateOAuthUser(ctx, database, user.Username, emailArg,
-		providerName, issuer, user.ID, settings.DefaultRole)
+		provider.Ref(), user.ID, settings.DefaultRole)
 	if err != nil {
 		return nil, err
 	}
@@ -700,24 +738,25 @@ func resolveOAuthUser(r *http.Request, registry *oauth.Registry, database *sql.D
 
 // offerLink answers a first sign-in whose email or username belongs to an
 // account. A match proves nothing, so the account's password has to connect the
-// two; without that possibility an admin has to help.
-func offerLink(ctx context.Context, registry *oauth.Registry, database *sql.DB, provider *oauth.Provider,
+// two; without that possibility an admin has to help. Connections to other
+// providers do not matter.
+func offerLink(ctx context.Context, database *sql.DB, provider *oauth.Provider,
 	identity *oauth.NormalizedUser, account *db.UserRow) (*oauthResolvedUser, error) {
 	if account.Disabled == 1 {
 		return nil, errAccountDisabled
 	}
-	connected, err := db.HasIdentity(ctx, database, account.ID, registry.EnvProvider())
+	connected, err := db.IsConnected(ctx, database, provider.Ref(), account.ID)
 	if err != nil {
 		return nil, err
 	}
 	if connected {
-		return nil, signInRefusal(fmt.Sprintf("An account named %s already exists and is connected to another single sign-on account. Ask an admin for help.", account.Username))
+		return nil, signInRefusal(fmt.Sprintf("An account named %s already exists and is connected to another account at %s. Ask an admin for help.", account.Username, provider.DisplayName))
 	}
 	if account.PasswordHash.String == "" {
 		return nil, signInRefusal(fmt.Sprintf("An account named %s already exists, but it has no password to confirm that it is yours. Ask an admin to set one.", account.Username))
 	}
 	return &oauthResolvedUser{link: &db.PendingLink{UserID: account.ID, TokenVersion: account.TokenVersion,
-		Provider: provider.Name, Issuer: provider.IssuerURL, Subject: identity.ID}}, nil
+		Provider: provider.Ref(), Subject: identity.ID}}, nil
 }
 
 // oauthProviderErrorMessage maps provider callback error codes to user
@@ -740,13 +779,12 @@ func oauthProviderErrorMessage(oauthError string) string {
 // catchAllRedirectMessage mirrors the callback catch-block message mapping.
 func catchAllRedirectMessage(err error) string {
 	msg := err.Error()
-	var refusal signInRefusal
 	switch {
-	case errors.As(err, &refusal):
-		return msg
+	case tellable(err) != nil:
+		return tellable(err).Error()
 	case strings.Contains(msg, "Token exchange failed"):
 		return "Unable to complete sign-in. The sign-in service may be experiencing issues. Please try again."
-	case strings.Contains(msg, "ID token validation failed"):
+	case strings.Contains(msg, "ID token validation failed"), errors.Is(err, oauth.ErrWrongIssuer):
 		return "Sign-in verification failed. Please try again or contact your administrator."
 	case strings.Contains(msg, "SSO provider unavailable"):
 		return "Sign-in service is currently unavailable. Please try again later."

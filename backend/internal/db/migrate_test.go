@@ -98,15 +98,15 @@ func TestMigrateFreshSchema(t *testing.T) {
 	migrate(t, database)
 	ctx := context.Background()
 
-	if v := schemaVersion(t, database); v != 23 {
-		t.Errorf("schema version = %d, want 23", v)
+	if v := schemaVersion(t, database); v != 24 {
+		t.Errorf("schema version = %d, want 24", v)
 	}
 	var rows int
 	if err := database.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&rows); err != nil {
 		t.Fatal(err)
 	}
-	if rows != 23 {
-		t.Errorf("schema_migrations rows = %d, want 23", rows)
+	if rows != 24 {
+		t.Errorf("schema_migrations rows = %d, want 24", rows)
 	}
 
 	wantTables := []string{
@@ -153,7 +153,6 @@ func TestMigrateFreshSchema(t *testing.T) {
 	columnInfo(t, database, "intents", "exclude_containers")
 	// Migration 3/4: OAuth support.
 	columnInfo(t, database, "oauth_states", "provider_name")
-	columnInfo(t, database, "users", "oauth_provider")
 	// Migration 9/12/15: runner health tracking.
 	for _, col := range []string{"version", "latest_version", "version_checked_at",
 		"docker_enabled", "last_seen", "docker_status", "docker_status_since"} {
@@ -169,8 +168,8 @@ func TestMigrateFreshSchema(t *testing.T) {
 	if err := Migrate(ctx, database); err != nil {
 		t.Fatalf("second Migrate: %v", err)
 	}
-	if v := schemaVersion(t, database); v != 23 {
-		t.Errorf("schema version after re-run = %d, want 23", v)
+	if v := schemaVersion(t, database); v != 24 {
+		t.Errorf("schema version after re-run = %d, want 24", v)
 	}
 }
 
@@ -371,8 +370,8 @@ func TestMigrateLegacyDatabase(t *testing.T) {
 
 	migrate(t, database)
 
-	if v := schemaVersion(t, database); v != 23 {
-		t.Fatalf("schema version = %d, want 23", v)
+	if v := schemaVersion(t, database); v != 24 {
+		t.Fatalf("schema version = %d, want 24", v)
 	}
 
 	// Migration 5: users rebuilt, row preserved, password_hash now nullable.
@@ -536,8 +535,8 @@ func TestMigrateVersionGate(t *testing.T) {
 
 	migrate(t, database)
 
-	if v := schemaVersion(t, database); v != 23 {
-		t.Fatalf("schema version = %d, want 23", v)
+	if v := schemaVersion(t, database); v != 24 {
+		t.Fatalf("schema version = %d, want 24", v)
 	}
 	// Dedup keeps the highest id per identity: 3+2 rows collapse to 2.
 	var count int
@@ -645,7 +644,7 @@ func TestMigrateMatchesNodeSchemaShape(t *testing.T) {
 		"index:idx_tracked_apps_name", "index:idx_tracked_apps_user_id",
 		"index:idx_upgrade_history_container_name", "index:idx_upgrade_history_created_at",
 		"index:idx_upgrade_history_intent_id", "index:idx_upgrade_history_user_id",
-		"index:idx_users_oauth_provider_id", "index:idx_users_username",
+		"index:idx_sso_connections_person", "index:idx_sso_connections_subject", "index:idx_users_username",
 		"table:batch_config", "table:batch_runs", "table:containers",
 		"table:deployed_images", "table:discord_notifications_sent", "table:discord_webhooks",
 		"table:docker_hub_credentials", "table:intent_execution_containers",
@@ -653,7 +652,7 @@ func TestMigrateMatchesNodeSchemaShape(t *testing.T) {
 		"table:oauth_states", "table:pending_auth_tokens", "table:registry_image_versions",
 		"table:repository_access_tokens", "table:revoked_tokens", "table:runner_enrollment_tokens",
 		"table:intent_app_versions", "table:runner_events", "table:runners", "table:schema_migrations",
-		"table:settings", "table:source_instances", "table:tracked_app_upgrade_history",
+		"table:settings", "table:source_instances", "table:sso_connections", "table:tracked_app_upgrade_history",
 		"table:tracked_apps", "table:upgrade_history", "table:users",
 	}
 	wantSet := map[string]bool{}

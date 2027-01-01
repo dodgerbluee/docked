@@ -41,6 +41,7 @@ type Registry struct {
 
 	mu         sync.Mutex
 	providers  map[string]*Provider
+	order      []string // names, as the buttons are shown
 	settings   map[string]Settings
 	lastLoaded time.Time
 	// loaded records whether at least one refresh has succeeded. Until then the
@@ -87,7 +88,7 @@ func (r *Registry) EnsureFresh(ctx context.Context) {
 // published on success: Login gates the local-login door on Enabled(), so a
 // half-loaded (empty) set would silently open that door for the whole TTL.
 func (r *Registry) reloadLocked(ctx context.Context) {
-	providers, settings, err := r.loadProviders(ctx)
+	providers, order, settings, err := r.loadProviders(ctx)
 	if err != nil {
 		// Keep serving the last good set and wait out the TTL before retrying,
 		// so a broken DB cannot turn into an SSO-bypass window or a reload storm.
@@ -103,7 +104,7 @@ func (r *Registry) reloadLocked(ctx context.Context) {
 		}
 		return
 	}
-	r.providers, r.settings = providers, settings
+	r.providers, r.order, r.settings = providers, order, settings
 	r.lastLoaded = time.Now()
 	r.loaded = true
 	if len(r.providers) == 0 {
@@ -115,15 +116,16 @@ func (r *Registry) reloadLocked(ctx context.Context) {
 // the env-var fallback. It returns an error only when the provider table
 // could not be read at all; a missing table is a fresh install and falls
 // through to the env vars, matching Node.
-func (r *Registry) loadProviders(ctx context.Context) (map[string]*Provider, map[string]Settings, error) {
+func (r *Registry) loadProviders(ctx context.Context) (map[string]*Provider, []string, map[string]Settings, error) {
 	providers := map[string]*Provider{}
+	var order []string
 	settings := map[string]Settings{}
 	disabled := map[string]bool{}
 
 	rows, err := db.GetAllOAuthProviders(ctx, r.database)
 	if err != nil {
 		if !isMissingTableErr(err) {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		slog.Debug("OAuth provider table not present yet, falling back to env vars", "error", err.Error())
 	}
@@ -148,7 +150,10 @@ func (r *Registry) loadProviders(ctx context.Context) (map[string]*Provider, map
 			slog.Warn("Unknown provider type, skipping", "type", row.ProviderType, "name", row.Name)
 			continue
 		}
-		registerProvider(providers, NewProvider(pt, row.Name, row.DisplayName, row.ClientID, row.ClientSecret, row.IssuerURL, splitScopes(row.Scopes)))
+		p := NewProvider(pt, row.Name, row.DisplayName, row.ClientID, row.ClientSecret, row.IssuerURL, splitScopes(row.Scopes))
+		p.ID = row.ID
+		registerProvider(providers, p)
+		order = append(order, row.Name)
 		role := row.DefaultRole
 		if role == "" {
 			role = "Administrator"
@@ -165,11 +170,12 @@ func (r *Registry) loadProviders(ctx context.Context) (map[string]*Provider, map
 				slog.Warn("OAuth env-var provider type is unsupported. Supported: authentik, generic_oidc")
 			} else {
 				registerProvider(providers, NewProvider(pt, r.cfg.Provider, "", r.cfg.ClientID, r.cfg.ClientSecret, r.cfg.IssuerURL, r.cfg.Scopes))
+				order = append([]string{r.cfg.Provider}, order...) // it was there first
 				settings[r.cfg.Provider] = Settings{AutoRegister: r.cfg.AutoRegister, DefaultRole: r.cfg.DefaultRole}
 			}
 		}
 	}
-	return providers, settings, nil
+	return providers, order, settings, nil
 }
 
 // isMissingTableErr reports the one DB error that is a normal state rather
@@ -233,6 +239,17 @@ func (r *Registry) Invalidate() {
 	r.lastLoaded = time.Time{}
 }
 
+// EnvProvider is the provider set in the environment, empty when there is none
+// that could be used.
+func EnvProvider(cfg config.OAuthConfig) db.EnvProvider {
+	pt := resolveProviderType(cfg.Provider)
+	if !cfg.Enabled || pt == "" || !validAbsoluteURL(cfg.IssuerURL) {
+		return db.EnvProvider{}
+	}
+	return db.EnvProvider{Name: cfg.Provider, ClientID: cfg.ClientID, IssuerURL: cfg.IssuerURL,
+		DisplayName: NewProvider(pt, cfg.Provider, "", "", "", "", nil).DisplayName}
+}
+
 // PrepareLinks records the issuer of the provider set in the environment for
 // the accounts connected to it. previous is its earlier address, when it moved.
 func PrepareLinks(ctx context.Context, database *sql.DB, cfg config.OAuthConfig) error {
@@ -262,14 +279,6 @@ func PrepareLinks(ctx context.Context, database *sql.DB, cfg config.OAuthConfig)
 	return err
 }
 
-// EnvProvider is the provider set in the environment, if any.
-func (r *Registry) EnvProvider() db.EnvProvider {
-	if !r.cfg.Enabled {
-		return db.EnvProvider{}
-	}
-	return db.EnvProvider{Name: r.cfg.Provider, IssuerURL: r.cfg.IssuerURL}
-}
-
 // GetProvider returns a registered provider or nil.
 func (r *Registry) GetProvider(name string) *Provider {
 	r.mu.Lock()
@@ -277,12 +286,14 @@ func (r *Registry) GetProvider(name string) *Provider {
 	return r.providers[name]
 }
 
-// ConfiguredProviders lists the active providers for the login page.
+// ConfiguredProviders lists the active providers for the login page, in the
+// order they were added.
 func (r *Registry) ConfiguredProviders() []PublicInfo {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	out := make([]PublicInfo, 0, len(r.providers))
-	for _, p := range r.providers {
+	for _, name := range r.order {
+		p := r.providers[name]
 		out = append(out, PublicInfo{Name: p.Name, DisplayName: p.DisplayName})
 	}
 	return out

@@ -260,3 +260,40 @@ it("says how to begin without a provider", () => {
   tab(true);
   expect(screen.getByText(/such as Authentik, Keycloak or Okta/)).toBeInTheDocument();
 });
+
+it("says what removing a provider does", async () => {
+  const none = "Nobody is connected to it. To pause it, turn it off in Edit.";
+  for (const [counts, want] of [
+    [{ connectedCount: 0, strandedCount: 0 }, none],
+    [
+      { connectedCount: 1, strandedCount: 1 },
+      "1 person is connected. Their connection is deleted, and they sign in with their password or another provider. Their account stays. To pause it, turn it off in Edit.1 of them has no other way to sign in. Set a password for them in Users first.",
+    ],
+    [
+      { connectedCount: 3, strandedCount: 0 },
+      "3 people are connected. Their connections are deleted, and they sign in with their password or another provider. Their accounts stay. To pause it, turn it off in Edit.",
+    ],
+    [
+      { connectedCount: 3, strandedCount: 2, passwordsWorkWithoutIt: false },
+      "2 of them have no other way to sign in. Turn password sign-in on first",
+    ],
+  ]) {
+    const deleteProvider = vi.fn(async () => {});
+    useSSOProviders.mockReturnValue({
+      settings: { allowLocalLogin: true },
+      providers: [
+        { id: "4", displayName: "Home", issuerUrl: "https://one.example.com", ...counts },
+      ],
+      deleteProvider,
+    });
+    const { unmount } = render(<SignInTab />);
+    await click("button", "Remove");
+    const question = screen.getByRole("dialog", { name: "Remove Home?" });
+    expect(question.textContent).toContain(want);
+    await act(async () =>
+      fireEvent.click(within(question).getByRole("button", { name: "Remove provider" }))
+    );
+    expect(deleteProvider).toHaveBeenCalledWith("4");
+    unmount();
+  }
+});

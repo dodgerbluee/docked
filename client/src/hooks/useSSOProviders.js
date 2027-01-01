@@ -108,7 +108,7 @@ export function useSSOProviders() {
       const { data, error: gqlError } = await graphqlClient
         .mutation(DELETE_SSO_PROVIDER_MUTATION, { id: String(id) })
         .toPromise();
-      if (gqlError) throw new Error(gqlError.message);
+      if (gqlError) throw new Error(gqlError.graphQLErrors?.[0]?.message || gqlError.message);
       requireSuccess(data?.deleteSSOProvider, "Could not delete the provider");
       await fetchProviders();
       return { success: true };

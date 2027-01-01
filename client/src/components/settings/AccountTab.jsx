@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import axios from "axios";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -7,6 +7,7 @@ import { toast } from "../../utils/toast";
 import { useAccountActions } from "../../hooks/useAccountActions";
 import { SettingRow, SettingRows, SettingSection } from "../ui/Settings";
 import Button from "../ui/Button";
+import ConnectionsTable from "../ui/ConnectionsTable";
 import LoadError from "../ui/LoadError";
 import LoadingSpinner from "../ui/LoadingSpinner";
 import ConnectModal from "./account/ConnectModal";
@@ -32,9 +33,11 @@ export default function AccountTab({
   const navigate = useNavigate();
   const [dialog, setDialog] = useState(null);
   const [providers, setProviders] = useState([]);
+  const [providersFailed, setProvidersFailed] = useState(false);
   const [passwordSignIn, setPasswordSignIn] = useState(true);
   const [expiresAt, setExpiresAt] = useState(null);
   const [connecting, setConnecting] = useState(null);
+  const [disconnecting, setDisconnecting] = useState(null);
   const actions = useAccountActions({
     refreshAccount,
     onUsernameUpdate,
@@ -42,16 +45,22 @@ export default function AccountTab({
     onSignOut,
   });
 
+  const loadProviders = useCallback(
+    () =>
+      axios
+        .get(`${API_BASE_URL}/api/auth/oauth/providers`)
+        .then(({ data }) => {
+          setProviders(data?.providers || []);
+          setPasswordSignIn(data?.allowLocalLogin !== false);
+          setProvidersFailed(false);
+        })
+        .catch(() => setProvidersFailed(true)),
+    []
+  );
+
   useEffect(() => {
     let current = true;
-    axios
-      .get(`${API_BASE_URL}/api/auth/oauth/providers`)
-      .then(({ data }) => {
-        if (!current) return;
-        setProviders(data?.providers || []);
-        setPasswordSignIn(data?.allowLocalLogin !== false);
-      })
-      .catch(() => {});
+    loadProviders();
     axios
       .get(`${API_BASE_URL}/api/auth/verify`)
       .then(({ data }) => current && setExpiresAt(data?.expiresAt || null))
@@ -59,7 +68,7 @@ export default function AccountTab({
     return () => {
       current = false;
     };
-  }, []);
+  }, [loadProviders]);
 
   // The provider sends the browser back here with the outcome in the address.
   useEffect(() => {
@@ -81,10 +90,10 @@ export default function AccountTab({
   if (!account) return <LoadingSpinner size="md" message="Loading your account…" />;
 
   const close = () => setDialog(null);
-  const connected = account.ssoProvider;
+  const connections = account.ssoConnections || [];
+  const others = providers.filter((p) => !connections.some((c) => c.provider === p.name));
   // With password sign-in off, only instance admins can use theirs.
   const canDisconnect = account.hasPassword && (passwordSignIn || account.instanceAdmin);
-  const providerName = (slug) => providers.find((p) => p.name === slug)?.displayName || slug;
 
   return (
     <>
@@ -126,51 +135,58 @@ export default function AccountTab({
               </Button>
             )}
           </SettingRow>
-          {connected && (
-            <SettingRow
-              title={providerName(connected)}
-              badge="Connected"
-              badgeTone="good"
-              detail={
-                canDisconnect
-                  ? "Single sign-on for this account."
-                  : "This is the only way into your account, so it cannot be disconnected."
-              }
-            >
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!canDisconnect}
-                onClick={() => setDialog("disconnect")}
-              >
-                Disconnect
-              </Button>
-            </SettingRow>
+        </SettingRows>
+      </SettingSection>
+
+      {(connections.length > 0 || others.length > 0 || providersFailed) && (
+        <SettingSection
+          title="Single sign-on"
+          description="Sign in with these instead of your password."
+        >
+          {providersFailed && (
+            <LoadError onRetry={loadProviders}>
+              The providers you can connect could not be loaded.
+            </LoadError>
           )}
-          {!connected &&
-            providers.map((provider) => (
+          <SettingRows>
+            {connections.length > 0 ? (
+              <ConnectionsTable
+                connections={connections}
+                disabled={!canDisconnect}
+                onDisconnect={setDisconnecting}
+              />
+            ) : (
+              <SettingRow detail="You have not connected any yet." />
+            )}
+            {others.map((provider) => (
               <SettingRow
                 key={provider.name}
                 title={provider.displayName}
-                badge="Not connected"
-                detail={
-                  account.hasPassword
-                    ? "Connect it to sign in without a password."
-                    : "Ask an admin to set a password for you first."
-                }
+                detail={!account.hasPassword && "Ask an admin to set a password for you first."}
               >
                 <Button
                   variant="outline"
                   size="sm"
                   disabled={!account.hasPassword}
+                  aria-label={`Connect ${provider.displayName}`}
                   onClick={() => setConnecting(provider)}
                 >
                   Connect
                 </Button>
               </SettingRow>
             ))}
-        </SettingRows>
-      </SettingSection>
+            {connections.length > 0 && !canDisconnect && (
+              <SettingRow
+                detail={
+                  account.hasPassword
+                    ? "Signing in with a password is turned off, so you can’t disconnect these."
+                    : "You have no password, so you can’t disconnect these."
+                }
+              />
+            )}
+          </SettingRows>
+        </SettingSection>
+      )}
 
       <SettingSection title="This device">
         <SettingRows>
@@ -215,13 +231,13 @@ export default function AccountTab({
           onConnect={(password) => actions.connectSSO(connecting.name, password)}
         />
       )}
-      {dialog === "disconnect" && (
+      {disconnecting && (
         <DisconnectModal
-          name={providerName(connected)}
-          onClose={close}
+          name={disconnecting.displayName}
+          onClose={() => setDisconnecting(null)}
           onDisconnect={async (password) => {
-            await actions.disconnectSSO(password);
-            toast.success("Single sign-on disconnected.");
+            await actions.disconnectSSO(disconnecting.provider, password);
+            toast.success(`${disconnecting.displayName} disconnected.`);
           }}
         />
       )}

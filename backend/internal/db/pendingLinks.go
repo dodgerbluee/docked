@@ -26,8 +26,7 @@ var ErrPendingLinkGone = errors.New("This connection has expired or was already 
 type PendingLink struct {
 	UserID       int64
 	TokenVersion int64
-	Provider     string
-	Issuer       string
+	Provider     ProviderRef
 	Subject      string
 }
 
@@ -44,16 +43,16 @@ func CreatePendingLink(ctx context.Context, database *sql.DB, token string, l Pe
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op after commit
-	issuer := NormalizeIssuer(l.Issuer)
+	issuer := NormalizeIssuer(l.Provider.Issuer)
 	if _, err := tx.ExecContext(ctx,
-		"DELETE FROM oauth_pending_links WHERE expires_at <= ? OR (provider = ? AND issuer = ? AND subject = ?)",
-		time.Now().Unix(), l.Provider, issuer, l.Subject); err != nil {
+		"DELETE FROM oauth_pending_links WHERE expires_at <= ? OR (COALESCE(provider_id, 0) = ? AND provider = ? AND issuer = ? AND subject = ?)",
+		time.Now().Unix(), l.Provider.ID, l.Provider.Name, issuer, l.Subject); err != nil {
 		return fmt.Errorf("clear pending connections: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO oauth_pending_links (browser_hash, user_id, token_version, provider, issuer, subject, expires_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		pendingLinkHash(token), l.UserID, l.TokenVersion, l.Provider, issuer, l.Subject,
+		`INSERT INTO oauth_pending_links (browser_hash, user_id, token_version, provider_id, provider, issuer, subject, expires_at)
+		 VALUES (?, ?, ?, NULLIF(?, 0), ?, ?, ?, ?)`,
+		pendingLinkHash(token), l.UserID, l.TokenVersion, l.Provider.ID, l.Provider.Name, issuer, l.Subject,
 		time.Now().Add(PendingLinkLifetime).Unix()); err != nil {
 		return fmt.Errorf("store a pending connection: %w", err)
 	}
@@ -66,8 +65,8 @@ func CreatePendingLink(ctx context.Context, database *sql.DB, token string, l Pe
 func GetPendingLink(ctx context.Context, database *sql.DB, token string) (*PendingLink, *UserRow, error) {
 	var l PendingLink
 	err := database.QueryRowContext(ctx,
-		"SELECT user_id, token_version, provider, issuer, subject FROM oauth_pending_links WHERE browser_hash = ? AND expires_at > ?",
-		pendingLinkHash(token), time.Now().Unix()).Scan(&l.UserID, &l.TokenVersion, &l.Provider, &l.Issuer, &l.Subject)
+		"SELECT user_id, token_version, COALESCE(provider_id, 0), provider, issuer, subject FROM oauth_pending_links WHERE browser_hash = ? AND expires_at > ?",
+		pendingLinkHash(token), time.Now().Unix()).Scan(&l.UserID, &l.TokenVersion, &l.Provider.ID, &l.Provider.Name, &l.Provider.Issuer, &l.Subject)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, ErrPendingLinkGone
 	}
@@ -85,8 +84,9 @@ func GetPendingLink(ctx context.Context, database *sql.DB, token string) (*Pendi
 }
 
 // FinishPendingLink connects the identity. Call it after the password was
-// checked. It works once, and not when the account got another identity since.
-func FinishPendingLink(ctx context.Context, database *sql.DB, token string, env EnvProvider) error {
+// checked. It works once, and not when the account got another identity at that
+// provider since, or the provider was removed, turned off or moved.
+func FinishPendingLink(ctx context.Context, database *sql.DB, token string) error {
 	tx, err := database.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -95,15 +95,15 @@ func FinishPendingLink(ctx context.Context, database *sql.DB, token string, env 
 	var l PendingLink
 	err = tx.QueryRowContext(ctx,
 		`DELETE FROM oauth_pending_links WHERE browser_hash = ? AND expires_at > ?
-		 RETURNING user_id, token_version, provider, issuer, subject`,
-		pendingLinkHash(token), time.Now().Unix()).Scan(&l.UserID, &l.TokenVersion, &l.Provider, &l.Issuer, &l.Subject)
+		 RETURNING user_id, token_version, COALESCE(provider_id, 0), provider, issuer, subject`,
+		pendingLinkHash(token), time.Now().Unix()).Scan(&l.UserID, &l.TokenVersion, &l.Provider.ID, &l.Provider.Name, &l.Provider.Issuer, &l.Subject)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrPendingLinkGone
 	}
 	if err != nil {
 		return fmt.Errorf("use a pending connection: %w", err)
 	}
-	connected, err := hasIdentity(ctx, tx, l.UserID, env)
+	connected, err := isConnected(ctx, tx, l.Provider, l.UserID)
 	if err != nil {
 		return err
 	}
@@ -111,9 +111,9 @@ func FinishPendingLink(ctx context.Context, database *sql.DB, token string, env 
 		return ErrPendingLinkGone
 	}
 	res, err := tx.ExecContext(ctx,
-		`UPDATE users SET oauth_provider = ?, oauth_provider_id = ?, oauth_issuer = ?, updated_at = CURRENT_TIMESTAMP
+		`UPDATE users SET updated_at = CURRENT_TIMESTAMP
 		 WHERE id = ? AND token_version = ? AND disabled = 0 AND COALESCE(password_hash, '') != ''`,
-		l.Provider, l.Subject, l.Issuer, l.UserID, l.TokenVersion)
+		l.UserID, l.TokenVersion)
 	if err != nil {
 		return fmt.Errorf("connect an identity: %w", err)
 	}
@@ -121,6 +121,9 @@ func FinishPendingLink(ctx context.Context, database *sql.DB, token string, env 
 		return err
 	} else if n == 0 {
 		return ErrPendingLinkGone
+	}
+	if err := connect(ctx, tx, l.Provider, l.UserID, l.Subject, true); err != nil {
+		return fmt.Errorf("connect an identity: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM oauth_pending_links WHERE user_id = ?", l.UserID); err != nil {
 		return fmt.Errorf("clear pending connections: %w", err)
@@ -141,44 +144,4 @@ func CleanExpiredPendingLinks(ctx context.Context, database *sql.DB) (int64, err
 		return 0, fmt.Errorf("clean pending connections: %w", err)
 	}
 	return res.RowsAffected()
-}
-
-type querier interface {
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-}
-
-// HasIdentity reports whether an account is connected to an identity at a
-// provider that still exists, turned on or off. A link to a provider that was
-// removed, or whose address now belongs to a different one, can never sign in
-// again, so it does not count: its owner connects again with their password.
-func HasIdentity(ctx context.Context, database *sql.DB, userID int64, env EnvProvider) (bool, error) {
-	return hasIdentity(ctx, database, userID, env)
-}
-
-func hasIdentity(ctx context.Context, q querier, userID int64, env EnvProvider) (bool, error) {
-	var provider, issuer string
-	err := q.QueryRowContext(ctx, "SELECT COALESCE(oauth_provider, ''), COALESCE(oauth_issuer, '') FROM users WHERE id = ?", userID).
-		Scan(&provider, &issuer)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && provider == "") {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("check the identity of an account: %w", err)
-	}
-	address := ""
-	if env.Name == provider {
-		address = env.IssuerURL
-	}
-	var saved string
-	err = q.QueryRowContext(ctx, "SELECT issuer_url FROM oauth_providers WHERE name = ?", provider).Scan(&saved)
-	switch {
-	case err == nil:
-		address = saved // a saved provider replaces the one in the environment
-	case !errors.Is(err, sql.ErrNoRows):
-		return false, fmt.Errorf("check the identity of an account: %w", err)
-	}
-	if address == "" {
-		return false, nil
-	}
-	return issuer == "" || issuer == NormalizeIssuer(address), nil
 }

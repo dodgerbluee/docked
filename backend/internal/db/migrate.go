@@ -19,7 +19,11 @@ import (
 // wraps each migration plus its schema_migrations record in one transaction:
 // same net effect, but a crash mid-migration cannot leave a half-applied
 // version stamped.
-func Migrate(ctx context.Context, database *sql.DB) error {
+//
+// envProvider is the name of the single sign-on provider set in the environment.
+// It has no row, so without the name its connections would look left over.
+func Migrate(ctx context.Context, database *sql.DB, envProvider ...string) error {
+	ctx = context.WithValue(ctx, envProviderKey{}, envProvider)
 	if err := ensureSchema(ctx, database); err != nil {
 		return err
 	}
@@ -573,6 +577,7 @@ var migrations = []migration{
 	{21, "Remember the issuer of SSO identities and known addresses", migrateSignInRecords},
 	{22, "Keep unfinished SSO connections on the server", migratePendingLinks},
 	{23, "Repair foreign keys that point at a dropped table", migrateForeignKeys},
+	{24, "Several single sign-on connections per account", migrateSSOConnections},
 }
 
 // runMigrations ports db/migrations/index.js: create the tracking table,

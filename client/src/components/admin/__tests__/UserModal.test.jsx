@@ -76,16 +76,22 @@ it("does not ask to demote or disable an instance admin", async () => {
   expect(sent()).not.toHaveProperty("currentPassword");
 });
 
-const connected = { ...sam, ssoProvider: "sso", hasPassword: true };
-const disconnectButton = () => screen.queryByRole("button", { name: "Disconnect" });
+const connected = {
+  ...sam,
+  hasPassword: true,
+  ssoConnections: [
+    { provider: "sso", displayName: "Home", enabled: true },
+    { provider: "work", displayName: "Work", enabled: false },
+  ],
+};
+const disconnectButton = (name = "Home") =>
+  screen.queryByRole("button", { name: `Disconnect ${name}` });
 
-it("disconnects single sign-on after a question and keeps the form open", async () => {
+it("disconnects one provider after a question and keeps the form open", async () => {
   const onClose = await show(connected);
   type(/^Name/, "Sam");
-  await click("button", "Disconnect");
-  const question = within(
-    screen.getByRole("dialog", { name: "Disconnect single sign-on for sam?" })
-  );
+  await click("button", "Disconnect Home");
+  const question = within(screen.getByRole("dialog", { name: "Disconnect Home for sam?" }));
   expect(question.getByText(/disable the account instead/)).toBeInTheDocument();
   expect(graphqlClient.mutation).not.toHaveBeenCalled();
 
@@ -98,9 +104,10 @@ it("disconnects single sign-on after a question and keeps the form open", async 
 
   answer({ data: { disconnectUserSSO: { success: true } } });
   await act(async () => fireEvent.click(confirm));
-  expect(graphqlClient.mutation.mock.calls.at(-1)[1]).toEqual({ userId: "2" });
+  expect(graphqlClient.mutation.mock.calls.at(-1)[1]).toEqual({ userId: "2", provider: "sso" });
   expect(onSaved).toHaveBeenCalledOnce();
   expect(disconnectButton()).toBeNull();
+  expect(disconnectButton("Work")).toBeEnabled();
   expect(onClose).not.toHaveBeenCalled();
   expect(screen.getByLabelText(/^Name/)).toHaveValue("Sam");
 });

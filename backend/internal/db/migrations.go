@@ -1161,3 +1161,116 @@ func migratePendingLinks(ctx context.Context, tx *sql.Tx) error {
 	}
 	return txCreateIndex(ctx, tx, "idx_oauth_pending_links_user_id", "oauth_pending_links", "user_id", false)
 }
+
+type envProviderKey struct{}
+
+// migrateSSOConnections (0024): a table of what each account is connected to,
+// instead of one provider in columns of users. A connection goes to the row of
+// its provider, or to the provider set in the environment. Those of providers
+// that are gone are deleted. When they were made and last used is not known.
+func migrateSSOConnections(ctx context.Context, tx *sql.Tx) error {
+	for _, stmt := range []string{
+		`CREATE TABLE IF NOT EXISTS sso_connections (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			provider_id INTEGER REFERENCES oauth_providers(id) ON DELETE CASCADE,
+			env_provider TEXT,
+			issuer TEXT NOT NULL,
+			subject TEXT NOT NULL,
+			connected_at DATETIME,
+			last_used_at DATETIME,
+			CHECK ((provider_id IS NULL) != (env_provider IS NULL))
+		)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_sso_connections_person
+			ON sso_connections (user_id, COALESCE(provider_id, 0), COALESCE(env_provider, ''))`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_sso_connections_subject
+			ON sso_connections (COALESCE(provider_id, 0), COALESCE(env_provider, ''), issuer, subject)`,
+	} {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	// What waits for a password belongs to a provider's row too. The few that wait
+	// now do not say which, and last 10 minutes at most.
+	if _, err := tx.ExecContext(ctx, "DELETE FROM oauth_pending_links"); err != nil {
+		return err
+	}
+	if err := txAddColumn(ctx, tx, "oauth_pending_links", "provider_id", "INTEGER REFERENCES oauth_providers(id) ON DELETE CASCADE"); err != nil {
+		return err
+	}
+	columns := []string{"oauth_provider", "oauth_provider_id", "oauth_issuer"}
+	for _, column := range columns {
+		if ok, err := txColumnExists(ctx, tx, "users", column); err != nil || !ok {
+			return err
+		}
+	}
+
+	type saved struct {
+		id     int64
+		issuer string
+	}
+	providers := map[string]saved{}
+	if ok, err := txTableExists(ctx, tx, "oauth_providers"); err != nil {
+		return err
+	} else if ok {
+		rows, err := tx.QueryContext(ctx, "SELECT id, name, issuer_url FROM oauth_providers")
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var name string
+			var p saved
+			if err := rows.Scan(&p.id, &name, &p.issuer); err != nil {
+				rows.Close()
+				return err
+			}
+			providers[name] = p
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return err
+		}
+	}
+
+	// An address marked "unknown" was of a provider that is gone. Where two
+	// accounts have one subject, the one with a recorded address signs in today.
+	const connected = `FROM users WHERE oauth_provider = ? AND COALESCE(oauth_provider_id, '') != '' AND COALESCE(oauth_issuer, '') != 'unknown'
+		ORDER BY COALESCE(oauth_issuer, '') = '', id`
+	moved := int64(0)
+	move := func(query string, args ...any) error {
+		res, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO sso_connections (user_id, provider_id, env_provider, issuer, subject) "+query, args...)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		moved += n
+		return err
+	}
+	for name, p := range providers {
+		if err := move("SELECT id, ?, NULL, COALESCE(NULLIF(oauth_issuer, ''), ?), oauth_provider_id "+connected, p.id, NormalizeIssuer(p.issuer), name); err != nil {
+			return err
+		}
+	}
+	env, _ := ctx.Value(envProviderKey{}).([]string)
+	for _, name := range env {
+		if _, replaced := providers[name]; name != "" && !replaced {
+			if err := move("SELECT id, NULL, oauth_provider, COALESCE(oauth_issuer, ''), oauth_provider_id "+connected, name); err != nil {
+				return err
+			}
+		}
+	}
+	var before int64
+	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE COALESCE(oauth_provider, '') != ''").Scan(&before); err != nil {
+		return err
+	}
+	slog.Info("migrate 24: single sign-on connections moved", "moved", moved, "ofRemovedProviders", before-moved)
+
+	if _, err := tx.ExecContext(ctx, "DROP INDEX IF EXISTS idx_users_oauth_provider_id"); err != nil {
+		return err
+	}
+	for _, column := range columns {
+		if _, err := tx.ExecContext(ctx, "ALTER TABLE users DROP COLUMN "+column); err != nil {
+			return err
+		}
+	}
+	return nil
+}

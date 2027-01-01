@@ -218,6 +218,10 @@ body.dark-mode .create-user-button:hover:not(:disabled) {
 
 /* OAuth / SSO Styles */
 
+.providers-failed {
+  margin-top: 20px;
+}
+
 .oauth-divider {
   display: flex;
   align-items: center;
