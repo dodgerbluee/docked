@@ -71,7 +71,7 @@ func (r *Resolver) checkAccountFields(ctx context.Context, exceptID int64, usern
 
 var errUsernameTaken = db.ErrUsernameTaken
 
-// checkNewUsername refuses a name that is too long or, in any mix of upper and
+// checkNewUsername refuses a name that is too long, has control characters or, in any mix of upper and
 // lower case, belongs to another account. An account keeps the name it has.
 func (r *Resolver) checkNewUsername(ctx context.Context, exceptID int64, username string) error {
 	if exceptID != 0 {
@@ -83,6 +83,9 @@ func (r *Resolver) checkNewUsername(ctx context.Context, exceptID int64, usernam
 	}
 	if auth.UsernameTooLong(username) {
 		return fmt.Errorf("Username must be at most %d characters long", auth.MaxUsernameLength)
+	}
+	if auth.UsernameHasControl(username) {
+		return errors.New(auth.UsernameBadCharacter)
 	}
 	taken, err := db.UsernameTaken(ctx, r.DB, username, exceptID)
 	if err != nil {

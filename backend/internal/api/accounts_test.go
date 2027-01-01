@@ -355,8 +355,12 @@ func TestNewNamesMayNotDifferInCaseAlone(t *testing.T) {
 	create := `mutation($n: String!) { createUser(input: {username: $n, password: "long enough"}) { id } }`
 	wantGQLError(t, env.gql(t, admin, create, map[string]any{"n": "MEMBER"}), "taken")
 	wantGQLError(t, env.gql(t, admin, create, map[string]any{"n": strings.Repeat("n", 101)}), "at most 100")
+	for _, name := range []string{"line\nbreak", "zero\x00byte", "right\u202eleft"} {
+		wantGQLError(t, env.gql(t, admin, create, map[string]any{"n": name}), "control characters")
+	}
 	rename := `mutation($n: String!) { updateUsername(input: {newUsername: $n, password: "memberpass"}) { success } }`
 	wantGQLError(t, env.gql(t, member, rename, map[string]any{"n": "Admin"}), "taken")
+	wantGQLError(t, env.gql(t, member, rename, map[string]any{"n": "mem\tber"}), "control characters")
 	mustGQL(t, env.gql(t, member, rename, map[string]any{"n": "Member"}))
 	openRegistration(t, env)
 	wantGQLError(t, env.gqlAs(t, "192.0.2.5", "", `mutation { register(input: {username: "ADMIN", password: "long enough"}) { token } }`, nil), "already exists")

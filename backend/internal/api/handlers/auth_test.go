@@ -362,6 +362,12 @@ func TestCreateUserWithConfigGates(t *testing.T) {
 		t.Fatalf("bad email: code=%d body=%v", code, body)
 	}
 
+	code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
+		map[string]any{"userData": map[string]any{"username": "bob\n", "password": "password123"}}, "")
+	if code != http.StatusBadRequest || body["error"] != auth.UsernameBadCharacter {
+		t.Fatalf("control character: code=%d body=%v", code, body)
+	}
+
 	// Bootstrap window: no instance admin exists, member creation is open.
 	code, body = doJSON(t, h, http.MethodPost, "/api/auth/create-user-with-config",
 		map[string]any{"userData": map[string]any{

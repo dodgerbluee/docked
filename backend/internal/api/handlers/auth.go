@@ -432,6 +432,10 @@ func CreateUserWithConfig(database *sql.DB, secret string) http.HandlerFunc {
 			runnerFail(w, http.StatusBadRequest, fmt.Sprintf("Usernames must be at most %d characters long", auth.MaxUsernameLength))
 			return
 		}
+		if auth.UsernameHasControl(username) {
+			runnerFail(w, http.StatusBadRequest, auth.UsernameBadCharacter)
+			return
+		}
 		if jsLen(password) < auth.MinPasswordLength {
 			runnerFail(w, http.StatusBadRequest, fmt.Sprintf(`Password for "%s" must be at least %d characters long`, username, auth.MinPasswordLength))
 			return
