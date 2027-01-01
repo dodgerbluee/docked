@@ -6,6 +6,7 @@ import FormModal from "../ui/FormModal";
 import Input from "../ui/Input";
 import Select from "../ui/Select";
 import { SettingRow } from "../ui/Settings";
+import StatusBadge from "../ui/StatusBadge";
 import Switch from "../ui/Switch";
 import CallbackAddress from "./CallbackAddress";
 import styles from "./SSOProviderModal.module.css";
@@ -173,13 +174,10 @@ export default function SSOProviderModal({ provider, callback, onSave, onTest, o
           <Button variant="outline" disabled={!issuer || test?.busy} onClick={runTest}>
             Test
           </Button>
-          <span
-            role="status"
-            className={test?.works ? styles.good : test?.works === false ? styles.bad : undefined}
-          >
+          <span role="status" className={test?.works === false ? styles.bad : undefined}>
             {!test && "Tries these settings without saving"}
             {test?.busy && "Testing…"}
-            {test?.works ? "It works" : test?.reason}
+            {test?.works ? <StatusBadge tone="good">It works</StatusBadge> : test?.reason}
           </span>
         </div>
       }
