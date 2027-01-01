@@ -3,7 +3,7 @@
  * Allows selecting an existing token or adding a new one
  */
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useId } from "react";
 import PropTypes from "prop-types";
 import { Plus } from "lucide-react";
 import Select from "react-select";
@@ -20,6 +20,7 @@ const RepositoryTokenSelector = React.memo(function RepositoryTokenSelector({
   onTokenChange,
   loading,
 }) {
+  const inputId = useId();
   const [showAddModal, setShowAddModal] = useState(false);
   const {
     tokens,
@@ -111,9 +112,12 @@ const RepositoryTokenSelector = React.memo(function RepositoryTokenSelector({
 
   return (
     <div className={styles.tokenSelector}>
-      <label className={styles.label}>{getProviderLabel(provider)} access token (optional)</label>
+      <label htmlFor={inputId} className={styles.label}>
+        {getProviderLabel(provider)} access token (optional)
+      </label>
       <div className={styles.tokenSelectWrapper}>
         <Select
+          inputId={inputId}
           value={selectedOption}
           onChange={handleTokenChange}
           options={tokenOptions}

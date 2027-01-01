@@ -61,7 +61,7 @@ const PredefinedOptionsSelector = ({
             {label}
           </label>
           <Select
-            id={id}
+            inputId={id}
             value={selectedOption}
             onChange={onSelectOption}
             options={options}

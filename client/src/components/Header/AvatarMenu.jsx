@@ -77,7 +77,6 @@ const AvatarMenu = ({
         type="button"
         className="avatar-button"
         onClick={() => setOpen((shown) => !shown)}
-        aria-label="Account menu"
         aria-expanded={open}
         aria-controls={menuId}
       >
@@ -86,6 +85,7 @@ const AvatarMenu = ({
           <span className="username-text">{username}</span>
           {userRole && <span className="user-role-text">{userRole}</span>}
         </span>
+        <span className="sr-only"> Account menu</span>
       </button>
       {open && (
         <div className="avatar-menu" id={menuId}>

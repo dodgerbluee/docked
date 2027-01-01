@@ -25,6 +25,24 @@ test("create the first account and sign in", async ({ page, request }) => {
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible();
+  // Two repos, so that the pages have something to show.
+  const added = await page.request.post("/api/user/import-config", {
+    headers: {
+      Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem("authToken"))}`,
+    },
+    data: {
+      trackedApps: [
+        {
+          name: "Example web",
+          source_type: "docker",
+          image_name: "example/web",
+          current_version: "1.2.0",
+        },
+        { name: "Example app", source_type: "github", github_repo: "example/app" },
+      ],
+    },
+  });
+  expect(added.ok()).toBe(true);
   // The welcome of a first visit would cover every page.
   await page.evaluate(() => localStorage.setItem("welcomeModalShown", "true"));
   await page.context().storageState({ path: join(data, "session.json") });
