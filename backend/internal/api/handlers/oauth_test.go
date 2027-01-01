@@ -453,6 +453,36 @@ func TestOAuthCallbackNonceMismatch(t *testing.T) {
 	}
 }
 
+// Without an ID token nothing is checked, so what the userinfo address says is
+// not enough to sign in.
+func TestOAuthCallbackNeedsAnIDToken(t *testing.T) {
+	database := newOAuthTestDB(t)
+	idp := newFakeIdP(t)
+	insertOAuthProvider(t, database, "myidp", idp.srv.URL, 1)
+	if _, err := database.Exec("UPDATE oauth_providers SET scopes = 'profile,email'"); err != nil {
+		t.Fatal(err)
+	}
+	h := newOAuthRouter(database, config.OAuthConfig{})
+	idp.idTokenOverride = func(string) *string { return nil }
+	idp.userInfo = map[string]any{"sub": "oidc-sub-1", "preferred_username": "ssouser"}
+
+	resp := doOAuthGet(t, h, "/auth/oauth/login?provider=myidp", nil)
+	to, _ := url.Parse(resp.Header.Get("Location"))
+	if got := to.Query().Get("scope"); got != "openid profile email" {
+		t.Fatalf("scope = %q, which gets no ID token", got)
+	}
+	state, _, _, cookie := startFlow(t, h, database, "myidp")
+	resp = doOAuthGet(t, h, "/auth/oauth/callback?code=thecode&state="+state, map[string]string{"Cookie": cookie})
+	loc, _ := url.Parse(resp.Header.Get("Location"))
+	if got := loc.Query().Get("error"); !strings.HasPrefix(got, "Sign-in verification failed.") {
+		t.Fatalf("ended at %v", loc)
+	}
+	var users int
+	if err := database.QueryRow("SELECT COUNT(*) FROM users").Scan(&users); err != nil || users != 0 {
+		t.Fatalf("%d accounts made, %v", users, err)
+	}
+}
+
 func TestOAuthCallbackTokenExchangeFailureMessage(t *testing.T) {
 	database := newOAuthTestDB(t)
 	idp := newFakeIdP(t)

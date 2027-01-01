@@ -366,14 +366,12 @@ func OAuthCallback(registry *oauth.Registry, cfg config.OAuthConfig, database *s
 			return
 		}
 
-		var idTokenClaims map[string]any
-		if tokenResponse.IDToken != "" {
-			claims, verr := provider.ValidateIDToken(r.Context(), tokenResponse.IDToken, storedState.Nonce)
-			if verr != nil {
-				redirectErr(catchAllRedirectMessage(verr))
-				return
-			}
-			idTokenClaims = claims
+		// Required: without it, nothing ties the answer to this sign-in (nonce) and
+		// this app (audience).
+		idTokenClaims, err := provider.ValidateIDToken(r.Context(), tokenResponse.IDToken, storedState.Nonce)
+		if err != nil {
+			redirectErr(catchAllRedirectMessage(err))
+			return
 		}
 
 		rawUserInfo := provider.GetUserInfo(r.Context(), tokenResponse.AccessToken)

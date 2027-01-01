@@ -301,6 +301,10 @@ func requestToken(ctx context.Context, client *http.Client, address string, form
 // and the stored nonce. Error strings match Node's ("ID token validation
 // failed: ..." wrapper) because the callback maps on these substrings.
 func (p *Provider) ValidateIDToken(ctx context.Context, rawIDToken, nonce string) (jwt.MapClaims, error) {
+	if rawIDToken == "" {
+		slog.Error("ID token validation failed", "error", "the provider sent no ID token", "provider", p.Name)
+		return nil, errors.New("ID token validation failed: the provider sent none")
+	}
 	discovery, err := p.Discover(ctx)
 	if err != nil {
 		return nil, err
