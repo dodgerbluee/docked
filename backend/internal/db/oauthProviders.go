@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -130,8 +131,8 @@ var (
 	ErrNoAdminLeft = errors.New("No instance admin has a password, so nobody could manage Docked after this change. Set a password for an instance admin first.")
 	// ErrWhichProvider asks what a changed provider has to do with the accounts
 	// connected under its name.
-	ErrWhichProvider = errors.New("Accounts are connected under this short name. Say whether this is the same provider at a new address or a different provider")
-	errManyProviders = errors.New("The accounts under this short name were connected to more than one provider, so they cannot all belong to this one. Choose a different provider.")
+	ErrWhichProvider = errors.New("Accounts are connected under this name. Say whether this is the same provider at a new address or a different provider")
+	errManyProviders = errors.New("The accounts under this name were connected to more than one provider, so they cannot all belong to this one. Choose a different provider.")
 )
 
 // unknownIssuer marks links that never had an issuer, once their name belongs
@@ -218,12 +219,50 @@ func moveError(err error) error {
 	return fmt.Errorf("move identities to the new address: %w", err)
 }
 
-// AddOAuthProvider saves a new provider. Accounts may still be connected under
+var notInName = regexp.MustCompile(`[^a-z0-9]+`)
+
+// nameProvider makes the name of a new provider, which links refer to, from the
+// one on its button. When accounts are connected to its address under a name that
+// no saved provider has, that name is used: with another they would lose their
+// way in.
+func nameProvider(ctx context.Context, tx *sql.Tx, displayName, issuer string) (string, error) {
+	var name string
+	err := tx.QueryRowContext(ctx, `SELECT oauth_provider FROM users
+		WHERE oauth_issuer = ? AND oauth_provider != '' AND oauth_provider NOT IN (SELECT name FROM oauth_providers)
+		GROUP BY oauth_provider ORDER BY COUNT(*) DESC, oauth_provider LIMIT 1`, NormalizeIssuer(issuer)).Scan(&name)
+	if err == nil || !errors.Is(err, sql.ErrNoRows) {
+		return name, err
+	}
+	base := strings.Trim(notInName.ReplaceAllString(strings.ToLower(displayName), "-"), "-")
+	if len(base) > 40 {
+		base = strings.TrimRight(base[:40], "-")
+	}
+	if base == "" {
+		base = "sso"
+	}
+	name = base
+	for n := 2; ; n++ {
+		var taken bool
+		if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM oauth_providers WHERE name = ?)", name).Scan(&taken); err != nil || !taken {
+			return name, err
+		}
+		name = fmt.Sprintf("%s-%d", base, n)
+	}
+}
+
+// AddOAuthProvider saves a new provider. Without a name it gets one, which r has
+// afterwards, also when this fails. Accounts may still be connected under
 // its name, to one that was deleted or is set in the environment. Unless that
 // one had the same address, same has to say whether this is the same provider;
 // nil returns ErrWhichProvider.
 func AddOAuthProvider(ctx context.Context, database *sql.DB, r *OAuthProviderRow, same *bool, env EnvProvider) error {
 	return changeProviders(ctx, database, env, func(tx *sql.Tx) error {
+		if r.Name == "" {
+			var err error
+			if r.Name, err = nameProvider(ctx, tx, r.DisplayName, r.IssuerURL); err != nil {
+				return fmt.Errorf("name the provider: %w", err)
+			}
+		}
 		to := NormalizeIssuer(r.IssuerURL)
 		var here, unrecorded, elsewhere int
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(CASE WHEN oauth_issuer = ?1 THEN 1 END),

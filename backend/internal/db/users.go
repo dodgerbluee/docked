@@ -262,12 +262,20 @@ func UpdateUserPassword(ctx context.Context, database *sql.DB, userID int64, pas
 }
 
 // forgetPending deletes what a session of the account started but did not
-// finish, and where it signed in from. It goes with every change of
-// token_version: whoever held an ended session must not keep a way back in.
+// finish, and where it signed in from. It goes with a new password, role or
+// enabled state: whoever held an ended session must not keep a way back in.
 func forgetPending(ctx context.Context, tx *sql.Tx, userID int64) error {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM runner_enrollment_tokens WHERE user_id = ? AND used = 0", userID); err != nil {
+		return fmt.Errorf("forget what is pending for an account: %w", err)
+	}
+	return forgetSignIns(ctx, tx, userID)
+}
+
+// forgetSignIns deletes the unfinished single sign-on connections of an account
+// and where it signed in from.
+func forgetSignIns(ctx context.Context, tx *sql.Tx, userID int64) error {
 	for _, stmt := range []string{
 		"DELETE FROM oauth_states WHERE link_user_id = ?",
-		"DELETE FROM runner_enrollment_tokens WHERE user_id = ? AND used = 0",
 		"DELETE FROM known_addresses WHERE user_id = ?",
 	} {
 		if _, err := tx.ExecContext(ctx, stmt, userID); err != nil {

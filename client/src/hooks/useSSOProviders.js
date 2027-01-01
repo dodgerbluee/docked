@@ -80,6 +80,7 @@ export function useSSOProviders() {
         const first = gqlError.graphQLErrors?.[0];
         const err = new Error(first?.message || gqlError.message);
         err.code = first?.extensions?.code;
+        err.providerName = first?.extensions?.name;
         throw err;
       }
       requireSuccess(data?.createSSOProvider, "Could not create the provider");
@@ -115,12 +116,14 @@ export function useSSOProviders() {
     [fetchProviders]
   );
 
-  const testConnection = useCallback(async (issuerUrl) => {
+  // Resolves to { works, reason }; works is null when the client ID and secret
+  // could not be checked. An id alone tries the saved settings.
+  const testConnection = useCallback(async (input) => {
     const { data, error: gqlError } = await graphqlClient
-      .mutation(TEST_SSO_PROVIDER_MUTATION, { issuerUrl })
+      .mutation(TEST_SSO_PROVIDER_MUTATION, { input })
       .toPromise();
-    if (gqlError) throw new Error(gqlError.message);
-    return data?.testSSOProvider || { valid: false, error: "No result from test" };
+    if (gqlError) throw new Error(gqlError.graphQLErrors?.[0]?.message || gqlError.message);
+    return data.testSSOProvider;
   }, []);
 
   const updateSettings = useCallback(

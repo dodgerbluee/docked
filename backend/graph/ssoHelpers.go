@@ -2,20 +2,16 @@ package graph
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"net/http"
-	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/vektah/gqlparser/v2/gqlerror"
 
 	"github.com/dockedapp/backend/graph/model"
 	"github.com/dockedapp/backend/internal/db"
+	"github.com/dockedapp/backend/internal/oauth"
 )
 
 // Helpers for the SSO admin resolvers (parity with Node's ssoAdminController).
@@ -23,7 +19,7 @@ import (
 var ssoSlugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
 func isValidSSOSlug(name string) bool {
-	return ssoSlugRe.MatchString(name) && len(name) >= 2 && len(name) <= 50
+	return ssoSlugRe.MatchString(name) && len(name) <= 50
 }
 
 // envProvider is the provider set in the environment.
@@ -35,10 +31,10 @@ func (r *Resolver) envProvider() db.EnvProvider {
 }
 
 // providerError marks the question the form has to ask, so it need not read the
-// text.
-func providerError(err error) error {
+// text. name is the one the answer is about: the form may have left it to us.
+func providerError(err error, name string) error {
 	if errors.Is(err, db.ErrWhichProvider) {
-		return &gqlerror.Error{Message: err.Error(), Extensions: map[string]any{"code": "SAME_PROVIDER"}}
+		return &gqlerror.Error{Message: err.Error(), Extensions: map[string]any{"code": "SAME_PROVIDER", "name": name}}
 	}
 	return err
 }
@@ -49,113 +45,73 @@ func validSSOProviderType(t string) bool {
 
 func ssoProviderToModel(r *db.OAuthProviderRow) *model.SSOProvider {
 	return &model.SSOProvider{
-		ID:           strconv.FormatInt(r.ID, 10),
-		Name:         r.Name,
-		DisplayName:  r.DisplayName,
-		ProviderType: r.ProviderType,
-		ClientID:     r.ClientID,
-		ClientSecret: maskedSecret,
-		IssuerURL:    r.IssuerURL,
-		Scopes:       r.Scopes,
-		AutoRegister: r.AutoRegister == 1,
-		DefaultRole:  r.DefaultRole,
-		Enabled:      r.Enabled == 1,
-		CreatedAt:    parseTime(r.CreatedAt),
-		UpdatedAt:    parseTime(r.UpdatedAt),
+		ID:              strconv.FormatInt(r.ID, 10),
+		Name:            r.Name,
+		DisplayName:     r.DisplayName,
+		ProviderType:    r.ProviderType,
+		ClientID:        r.ClientID,
+		ClientSecret:    maskedSecret,
+		HasClientSecret: r.ClientSecret != "",
+		IssuerURL:       r.IssuerURL,
+		Scopes:          r.Scopes,
+		AutoRegister:    r.AutoRegister == 1,
+		DefaultRole:     r.DefaultRole,
+		Enabled:         r.Enabled == 1,
+		CreatedAt:       parseTime(r.CreatedAt),
+		UpdatedAt:       parseTime(r.UpdatedAt),
 	}
 }
 
-// fetchOIDCDiscovery performs the .well-known/openid-configuration lookup used
-// by testSSOProvider. Returns valid=false with an explanatory error instead of
-// a Go error for expected failures (bad URL, HTTP errors, missing fields).
-func fetchOIDCDiscovery(ctx context.Context, issuerURL string) (*model.SSOProviderTestResult, error) {
-	parsed, err := url.Parse(issuerURL)
-	if err != nil || parsed.Scheme == "" {
-		return &model.SSOProviderTestResult{Valid: false, Error: strPtr("issuerUrl is not a valid URL")}, nil
-	}
-	if parsed.Scheme != "http" && parsed.Scheme != "https" {
-		return &model.SSOProviderTestResult{Valid: false, Error: strPtr("issuerUrl must use http or https")}, nil
-	}
+type callbackURLKey struct{}
 
-	discoveryURL := parsed.JoinPath(".well-known/openid-configuration").String()
+// WithCallbackURL keeps the address a provider would send people back to, so a
+// test uses the one a sign-in does.
+func WithCallbackURL(ctx context.Context, address string) context.Context {
+	return context.WithValue(ctx, callbackURLKey{}, address)
+}
 
-	reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, discoveryURL, nil)
-	if err != nil {
-		return &model.SSOProviderTestResult{Valid: false, Error: strPtr("issuerUrl is not a valid URL")}, nil
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return &model.SSOProviderTestResult{
-			Valid: false,
-			Error: strPtr(fmt.Sprintf("Failed to fetch discovery document: %s", err.Error())),
-		}, nil
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return &model.SSOProviderTestResult{
-			Valid: false,
-			Error: strPtr(fmt.Sprintf("Failed to fetch discovery document: HTTP %d", resp.StatusCode)),
-		}, nil
-	}
-
-	var doc map[string]any
-	if err := json.NewDecoder(resp.Body).Decode(&doc); err != nil {
-		return &model.SSOProviderTestResult{
-			Valid: false,
-			Error: strPtr("Failed to fetch discovery document: invalid JSON"),
-		}, nil
-	}
-
-	str := func(key string) *string {
-		if v, ok := doc[key].(string); ok && v != "" {
-			return &v
+// checkSSOProvider tries settings without saving them. The saved ones stand in
+// for what is left out. The saved secret only goes with the address and client
+// it was saved for.
+func (r *Resolver) checkSSOProvider(ctx context.Context, in model.TestSSOProviderInput) (*model.SSOProviderTestResult, error) {
+	sent := func(v *string) string {
+		if v == nil {
+			return ""
 		}
-		return nil
+		return strings.TrimSpace(*v)
 	}
-	issuer := str("issuer")
-	authz := str("authorization_endpoint")
-	token := str("token_endpoint")
-	userinfo := str("userinfo_endpoint")
-	jwks := str("jwks_uri")
-
-	var missing []string
-	for _, f := range []struct {
-		name string
-		v    *string
-	}{{"authorization_endpoint", authz}, {"token_endpoint", token}, {"issuer", issuer}} {
-		if f.v == nil {
-			missing = append(missing, f.name)
+	issuer, client, secret := sent(in.IssuerURL), sent(in.ClientID), sent(in.ClientSecret)
+	if in.ID != nil {
+		id, err := strconv.ParseInt(*in.ID, 10, 64)
+		if err != nil {
+			return nil, errors.New("invalid provider ID")
 		}
-	}
-	if len(missing) > 0 {
-		return &model.SSOProviderTestResult{
-			Valid: false,
-			Error: strPtr("Discovery document missing fields: " + strings.Join(missing, ", ")),
-			Discovery: &model.OIDCDiscovery{
-				Issuer:    issuer,
-				Endpoints: &model.OIDCDiscoveryEndpoints{Authorization: authz, Token: token, Userinfo: userinfo},
-			},
-		}, nil
-	}
-
-	var scopes []string
-	if list, ok := doc["scopes_supported"].([]any); ok {
-		for _, v := range list {
-			if s, ok := v.(string); ok {
-				scopes = append(scopes, s)
+		saved, err := db.GetOAuthProviderByID(ctx, r.DB, id)
+		if err != nil {
+			return nil, err
+		}
+		if saved == nil {
+			return nil, errors.New("provider not found")
+		}
+		if in.IssuerURL == nil {
+			issuer = saved.IssuerURL
+		}
+		if in.ClientID == nil {
+			client = saved.ClientID
+		}
+		if secret == "" && issuer == saved.IssuerURL && client == saved.ClientID {
+			if secret = saved.ClientSecret; secret == "" {
+				no := false
+				return &model.SSOProviderTestResult{Works: &no,
+					Reason: strPtr("The saved client secret can’t be read any more. Enter it again.")}, nil
 			}
 		}
 	}
-	return &model.SSOProviderTestResult{
-		Valid: true,
-		Discovery: &model.OIDCDiscovery{
-			Issuer: issuer,
-			Endpoints: &model.OIDCDiscoveryEndpoints{
-				Authorization: authz, Token: token, Userinfo: userinfo, Jwks: jwks,
-			},
-			ScopesSupported: scopes,
-		},
-	}, nil
+	callback, _ := ctx.Value(callbackURLKey{}).(string)
+	found := oauth.NewProvider("", "test", "", client, secret, issuer, nil).Check(ctx, callback)
+	result := &model.SSOProviderTestResult{Works: found.Works}
+	if found.Reason != "" {
+		result.Reason = &found.Reason
+	}
+	return result, nil
 }

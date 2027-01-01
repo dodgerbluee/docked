@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -81,6 +82,11 @@ func NewProvider(providerType, name, displayName, clientID, clientSecret, issuer
 	if len(scopes) == 0 {
 		scopes = []string{"openid", "profile", "email"}
 	}
+	// Without openid the provider sends no ID token, and there is no sign-in
+	// without one.
+	if !slices.Contains(scopes, "openid") {
+		scopes = append([]string{"openid"}, scopes...)
+	}
 	if displayName == "" {
 		switch providerType {
 		case "authentik":
@@ -109,40 +115,9 @@ func (p *Provider) Discover(ctx context.Context) (*DiscoveryDoc, error) {
 
 	discoveryURL := buildDiscoveryURL(p.IssuerURL)
 	var doc *DiscoveryDoc
-	err := retry(ctx, 2, func() error {
-		reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		defer cancel()
-		req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, discoveryURL, nil)
-		if err != nil {
-			return err
-		}
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			return err
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return fmt.Errorf("unexpected status %d fetching discovery document", resp.StatusCode)
-		}
-		body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-		if err != nil {
-			return err
-		}
-		var d DiscoveryDoc
-		if err := json.Unmarshal(body, &d); err != nil {
-			return fmt.Errorf("invalid discovery document: %w", err)
-		}
-		for _, f := range []struct{ name, val string }{
-			{"authorization_endpoint", d.AuthorizationEndpoint},
-			{"token_endpoint", d.TokenEndpoint},
-			{"issuer", d.Issuer},
-		} {
-			if f.val == "" {
-				return fmt.Errorf("Discovery document missing required field: %s", f.name)
-			}
-		}
-		doc = &d
-		return nil
+	err := retry(ctx, 2, func() (err error) {
+		doc, err = fetchDiscovery(ctx, http.DefaultClient, discoveryURL)
+		return err
 	})
 	if err != nil {
 		slog.Error("Failed to fetch OIDC discovery", "url", discoveryURL, "error", err.Error())
@@ -157,6 +132,43 @@ func (p *Provider) Discover(ctx context.Context) (*DiscoveryDoc, error) {
 	p.discovery = doc
 	p.fetchedAt = time.Now()
 	return doc, nil
+}
+
+// fetchDiscovery asks once for the discovery document. What is wrong with the
+// answer comes as a problem.
+func fetchDiscovery(ctx context.Context, client *http.Client, address string) (*DiscoveryDoc, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, problem(fmt.Sprintf("it answered with status %d", resp.StatusCode))
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return nil, err
+	}
+	var d DiscoveryDoc
+	if err := json.Unmarshal(body, &d); err != nil {
+		return nil, problem("there are no OpenID Connect settings at this address")
+	}
+	for _, f := range []struct{ name, val string }{
+		{"authorization_endpoint", d.AuthorizationEndpoint},
+		{"token_endpoint", d.TokenEndpoint},
+		{"issuer", d.Issuer},
+	} {
+		if f.val == "" {
+			return nil, problem("its OpenID Connect settings have no " + f.name)
+		}
+	}
+	return &d, nil
 }
 
 func buildDiscoveryURL(issuerURL string) string {
@@ -216,6 +228,20 @@ func (p *Provider) ExchangeCode(ctx context.Context, code, codeVerifier, redirec
 		return nil, err
 	}
 
+	form := p.codeForm(code, codeVerifier, redirectURI)
+	var tok *TokenResponse
+	err = retry(ctx, 2, func() (err error) {
+		tok, err = requestToken(ctx, http.DefaultClient, discovery.TokenEndpoint, form)
+		return err
+	})
+	if err != nil {
+		slog.Error("OAuth code exchange failed", "error", err.Error())
+		return nil, fmt.Errorf("Token exchange failed: %w", err)
+	}
+	return tok, nil
+}
+
+func (p *Provider) codeForm(code, codeVerifier, redirectURI string) url.Values {
 	form := url.Values{}
 	form.Set("grant_type", "authorization_code")
 	form.Set("code", code)
@@ -223,46 +249,50 @@ func (p *Provider) ExchangeCode(ctx context.Context, code, codeVerifier, redirec
 	form.Set("client_id", p.ClientID)
 	form.Set("client_secret", p.ClientSecret)
 	form.Set("code_verifier", codeVerifier)
+	return form
+}
 
-	var tok TokenResponse
-	var detail string
-	err = retry(ctx, 2, func() error {
-		reqCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		defer cancel()
-		req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, discovery.TokenEndpoint, strings.NewReader(form.Encode()))
-		if err != nil {
-			return err
-		}
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			return err
-		}
-		defer resp.Body.Close()
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			var e struct {
-				Error            string `json:"error"`
-				ErrorDescription string `json:"error_description"`
-			}
-			_ = json.Unmarshal(body, &e)
-			detail = e.ErrorDescription
-			if detail == "" {
-				detail = e.Error
-			}
-			if detail == "" {
-				detail = fmt.Sprintf("unexpected status %d", resp.StatusCode)
-			}
-			return errors.New(detail)
-		}
-		return json.Unmarshal(body, &tok)
-	})
+// refusal is a token endpoint that answered, and said no.
+type refusal struct {
+	status       int
+	code, detail string
+}
+
+func (r *refusal) Error() string { return r.detail }
+
+// requestToken asks the token endpoint once.
+func requestToken(ctx context.Context, client *http.Client, address string, form url.Values) (*TokenResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, address, strings.NewReader(form.Encode()))
 	if err != nil {
-		if detail == "" {
-			detail = err.Error()
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		var e struct {
+			Error            string `json:"error"`
+			ErrorDescription string `json:"error_description"`
 		}
-		slog.Error("OAuth code exchange failed", "error", detail)
-		return nil, fmt.Errorf("Token exchange failed: %s", detail)
+		_ = json.Unmarshal(body, &e)
+		detail := e.ErrorDescription
+		if detail == "" {
+			detail = e.Error
+		}
+		if detail == "" {
+			detail = fmt.Sprintf("unexpected status %d", resp.StatusCode)
+		}
+		return nil, &refusal{status: resp.StatusCode, code: e.Error, detail: detail}
+	}
+	var tok TokenResponse
+	if err := json.Unmarshal(body, &tok); err != nil {
+		return nil, err
 	}
 	return &tok, nil
 }

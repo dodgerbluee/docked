@@ -74,7 +74,7 @@ func (c smallQueries) Add(ctx context.Context, query string, doc *ast.QueryDocum
 // passwordFields check or hash a password of the caller, and may wait.
 var passwordFields = map[string]bool{
 	"login": true, "register": true, "updatePassword": true, "updateUsername": true,
-	"updateProfile": true, "deleteAccount": true,
+	"updateProfile": true, "deleteAccount": true, "disconnectSSO": true,
 }
 
 // adminFields do so only when they are given the caller's password.
@@ -518,6 +518,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 
 			ctx = auth.ContextWithUserID(ctx, userID)
 			ctx = auth.ContextWithRawToken(ctx, raw)
+			ctx = graph.WithCallbackURL(ctx, handlers.CallbackURL(req))
 			next.ServeHTTP(w, req.WithContext(ctx))
 		})
 	}

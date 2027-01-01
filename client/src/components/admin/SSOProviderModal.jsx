@@ -2,16 +2,14 @@ import React, { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { useFormValues } from "../../hooks/useFormValues";
 import Button from "../ui/Button";
-import Checkbox from "../ui/Checkbox";
 import FormModal from "../ui/FormModal";
 import Input from "../ui/Input";
 import Select from "../ui/Select";
+import { SettingRow } from "../ui/Settings";
+import Switch from "../ui/Switch";
+import CallbackAddress from "./CallbackAddress";
 import styles from "./SSOProviderModal.module.css";
 
-const TYPES = [
-  { value: "authentik", label: "Authentik" },
-  { value: "generic_oidc", label: "Other OpenID Connect provider" },
-];
 // The names the provider table stores.
 const ROLES = [
   { value: "Member", label: "Member" },
@@ -38,15 +36,33 @@ const plainIssuer = (address) =>
     .replace(/\/\.well-known\/openid-configuration$/, "")
     .replace(/\/+$/, "");
 
+function StepHead({ number, title, children }) {
+  return (
+    <div className={styles.stepHead}>
+      <span className={styles.number} aria-hidden="true">
+        {number}
+      </span>
+      <div>
+        <h3>{title}</h3>
+        {children && <p>{children}</p>}
+      </div>
+    </div>
+  );
+}
+
+StepHead.propTypes = {
+  number: PropTypes.number.isRequired,
+  title: PropTypes.string.isRequired,
+  children: PropTypes.node,
+};
+
 /**
  * The client secret is sent to whatever address is entered here, so a changed
  * address needs the secret again; the server insists on it too.
  */
-export default function SSOProviderModal({ provider, onSave, onTest, onClose }) {
+export default function SSOProviderModal({ provider, callback, onSave, onTest, onClose }) {
   const { values, setValue, bind, isDirty } = useFormValues({
-    name: provider?.name || "",
     displayName: provider?.displayName || "",
-    providerType: provider?.providerType || "authentik",
     issuerUrl: provider?.issuerUrl || "",
     clientId: provider?.clientId || "",
     clientSecret: "",
@@ -57,56 +73,68 @@ export default function SSOProviderModal({ provider, onSave, onTest, onClose }) 
     move: "",
     currentPassword: "",
   });
-  const [test, setTest] = useState(null); // { busy } | { ok } | { error }
+  const [test, setTest] = useState(null); // { busy } | { works, reason }
   const issuer = values.issuerUrl.trim();
+  const clientId = values.clientId.trim();
+  const clientSecret = values.clientSecret.trim();
   const moved = Boolean(provider) && issuer !== provider.issuerUrl;
-  // For a new provider only the server knows that accounts are connected to an
-  // earlier one with its short name.
-  const [earlier, setEarlier] = useState(false);
+  // For a new provider only the server knows that accounts are connected under the
+  // name it would get. The answer is about that name, whatever the button says by
+  // then.
+  const [earlier, setEarlier] = useState(null);
   const asks = provider
     ? moved && plainIssuer(issuer) !== plainIssuer(provider.issuerUrl || "")
-    : earlier;
+    : Boolean(earlier);
+
+  const unreadable = provider?.hasClientSecret === false;
 
   // As the server decides it: a session alone must not choose who vouches for
   // people at sign-in. A new name or turning it off needs nothing.
-  const needsOwnPassword =
-    !provider ||
-    moved ||
-    values.providerType !== provider.providerType ||
-    values.clientId.trim() !== provider.clientId ||
-    Boolean(values.clientSecret.trim()) ||
-    values.defaultRole !== provider.defaultRole ||
-    (values.enabled && !provider.enabled);
+  const changesClient =
+    !provider || moved || clientId !== provider.clientId || Boolean(clientSecret);
+  const turnsOn = Boolean(provider) && values.enabled && !provider.enabled;
+  const changesRole = Boolean(provider) && values.defaultRole !== provider.defaultRole;
+  const needsOwnPassword = changesClient || turnsOn || changesRole;
+  // Asked for next to what needs it.
+  const underSwitches = needsOwnPassword && !changesClient;
+  let purpose = "change the role of new accounts";
+  if (!provider) purpose = "add a provider";
+  else if (changesClient) purpose = "change where people sign in";
+  else if (turnsOn) purpose = "turn a provider on";
 
-  // A result belongs to the address it was asked for; editing the field
-  // retires both a shown result and one still on its way.
-  const issuerRef = useRef(issuer);
+  // A result belongs to the settings it was asked for; editing them retires both
+  // a shown result and one still on its way.
+  const tried = JSON.stringify([issuer, clientId, clientSecret]);
+  const triedRef = useRef(tried);
   useEffect(() => {
-    issuerRef.current = issuer;
+    triedRef.current = tried;
     setTest(null);
-  }, [issuer]);
+  }, [tried]);
 
   const runTest = async () => {
     setTest({ busy: true });
     let result;
     try {
-      const { valid, error } = await onTest(issuer);
-      result = valid ? { ok: true } : { error: error || "The provider did not answer." };
+      result = await onTest({
+        ...(provider && { id: provider.id }),
+        issuerUrl: issuer,
+        clientId,
+        ...(clientSecret && { clientSecret }),
+      });
     } catch (err) {
-      result = { error: err.message };
+      result = { works: false, reason: err.message };
     }
-    if (issuerRef.current === issuer) setTest(result);
+    if (triedRef.current === tried) setTest(result);
   };
 
   const save = async () => {
     try {
       await onSave({
-        ...(!provider && { name: values.name.trim() }),
+        ...(earlier && { name: earlier }),
         displayName: values.displayName.trim(),
-        providerType: values.providerType,
         issuerUrl: issuer,
-        clientId: values.clientId.trim(),
-        ...(values.clientSecret.trim() && { clientSecret: values.clientSecret.trim() }),
+        clientId,
+        ...(clientSecret && { clientSecret }),
         scopes: values.scopes.trim(),
         defaultRole: values.defaultRole,
         autoRegister: values.autoRegister,
@@ -115,105 +143,145 @@ export default function SSOProviderModal({ provider, onSave, onTest, onClose }) 
         ...(needsOwnPassword && { currentPassword: values.currentPassword }),
       });
     } catch (err) {
-      if (err.code === "SAME_PROVIDER") setEarlier(true);
+      if (err.code === "SAME_PROVIDER") setEarlier(err.providerName);
       throw err;
     }
   };
 
+  const ownPassword = needsOwnPassword && (
+    <Input
+      label="Your current password"
+      type="password"
+      autoComplete="current-password"
+      required
+      helperText={`Needed to ${purpose}`}
+      {...bind("currentPassword")}
+    />
+  );
+
   return (
     <FormModal
       title={provider ? `Edit ${provider.displayName}` : "Add provider"}
+      description="A sign-in service that speaks OpenID Connect."
+      size="lg"
       isDirty={isDirty}
       onClose={onClose}
       onSubmit={save}
-      submitLabel={provider ? "Save" : "Add provider"}
+      submitLabel={provider ? "Save provider" : "Add provider"}
+      extra={
+        <div className={styles.test}>
+          <Button variant="outline" disabled={!issuer || test?.busy} onClick={runTest}>
+            Test
+          </Button>
+          <span
+            role="status"
+            className={test?.works ? styles.good : test?.works === false ? styles.bad : undefined}
+          >
+            {!test && "Tries these settings without saving"}
+            {test?.busy && "Testing…"}
+            {test?.works ? "It works" : test?.reason}
+          </span>
+        </div>
+      }
     >
-      <Input
-        label="Name"
-        required
-        helperText="Shown on the sign-in button."
-        {...bind("displayName")}
-      />
-      {!provider && (
-        <Input
-          label="Short name"
-          required
-          pattern="[a-z0-9][a-z0-9_\-]*"
-          helperText="Lower-case letters, numbers, - and _. It cannot change later."
-          {...bind("name")}
-        />
-      )}
-      <Select label="Type" options={TYPES} {...bind("providerType")} />
-      <Input
-        label="Issuer address"
-        type="url"
-        required
-        placeholder="https://auth.example.com/application/o/docked/"
-        {...bind("issuerUrl")}
-      />
-      <div className={styles.test}>
-        <Button variant="outline" size="sm" disabled={!issuer || test?.busy} onClick={runTest}>
-          {test?.busy ? "Testing…" : "Test"}
-        </Button>
-        <span role="status" className={test?.error ? styles.bad : styles.good}>
-          {test?.ok && "The provider answered."}
-          {test?.error}
-        </span>
+      <div className={styles.steps}>
+        <section className={`${styles.step} ${styles.filled}`}>
+          <StepHead number={1} title="Set up at your provider">
+            {provider
+              ? "The app there needs this address"
+              : "Create an app there with this address"}
+          </StepHead>
+          <CallbackAddress address={callback} />
+          <Input label="Scopes" helperText="Separated by commas" {...bind("scopes")} />
+        </section>
+        <section className={styles.step}>
+          <StepHead number={2} title="Bring back from your provider">
+            It shows these once the app exists
+          </StepHead>
+          <Input
+            label="Address"
+            type="url"
+            required
+            placeholder="https://auth.example.com/application/o/docked/"
+            helperText={
+              provider
+                ? "The issuer URL. A new one needs the client secret again."
+                : "The issuer URL from your provider"
+            }
+            {...bind("issuerUrl")}
+          />
+          {asks && (
+            <Select
+              label={provider ? "What is at the new address?" : "What is this provider?"}
+              required
+              options={MOVES}
+              helperText={MOVE_NOTES[values.move]}
+              {...bind("move")}
+            />
+          )}
+          <Input label="Client ID" required autoComplete="off" {...bind("clientId")} />
+          <Input
+            label="Client secret"
+            type="password"
+            autoComplete="new-password"
+            required={!provider || moved || unreadable}
+            helperText={
+              provider &&
+              (unreadable
+                ? "The saved one can’t be read any more. Enter it again."
+                : "Saved. Leave blank to keep it.")
+            }
+            {...bind("clientSecret")}
+          />
+        </section>
       </div>
-      {asks && (
-        <Select
-          label={provider ? "What is at the new address?" : "What is this provider?"}
-          required
-          options={MOVES}
-          helperText={MOVE_NOTES[values.move]}
-          {...bind("move")}
-        />
-      )}
-      <Input label="Client ID" required autoComplete="off" {...bind("clientId")} />
-      <Input
-        label="Client secret"
-        type="password"
-        autoComplete="off"
-        required={!provider || moved}
-        helperText={
-          provider &&
-          (moved
-            ? "Enter the secret again to use a new address."
-            : "Saved. Leave blank to keep it.")
-        }
-        {...bind("clientSecret")}
-      />
-      <Input label="Scopes" helperText="Separated by commas." {...bind("scopes")} />
-      <Checkbox
-        label="Create accounts for new people"
-        helperText="Anyone the provider lets in gets an account here. Off, only people who connected their account can use it."
-        checked={values.autoRegister}
-        onChange={(checked) => setValue("autoRegister", checked)}
-      />
-      {values.autoRegister && (
-        <Select label="Role of new accounts" options={ROLES} {...bind("defaultRole")} />
-      )}
-      <Checkbox
-        label="Show on the sign-in page"
-        checked={values.enabled}
-        onChange={(checked) => setValue("enabled", checked)}
-      />
-      {needsOwnPassword && (
-        <Input
-          label="Your current password"
-          type="password"
-          autoComplete="current-password"
-          required
-          helperText="Your own, to confirm that this change comes from you."
-          {...bind("currentPassword")}
-        />
-      )}
+      <section className={`${styles.step} ${styles.last}`}>
+        <StepHead number={3} title="Finish here" />
+        <div className={styles.columns}>
+          <Input
+            label="Name on the button"
+            required
+            placeholder="Home login"
+            {...bind("displayName")}
+          />
+          {!underSwitches && ownPassword}
+        </div>
+        <div className={`${styles.columns} ${styles.switches}`}>
+          <div>
+            <SettingRow
+              title="Create accounts"
+              detail="Anyone your provider lets in gets an account"
+            >
+              <Switch
+                label="Create accounts"
+                checked={values.autoRegister}
+                onChange={(checked) => setValue("autoRegister", checked)}
+              />
+            </SettingRow>
+            {values.autoRegister && (
+              <Select label="Role of new accounts" options={ROLES} {...bind("defaultRole")} />
+            )}
+          </div>
+          <div>
+            <SettingRow title="On" detail="Show it on the sign-in page">
+              <Switch
+                label="On"
+                checked={values.enabled}
+                onChange={(checked) => setValue("enabled", checked)}
+              />
+            </SettingRow>
+          </div>
+        </div>
+        {underSwitches && ownPassword}
+      </section>
     </FormModal>
   );
 }
 
 SSOProviderModal.propTypes = {
   provider: PropTypes.object,
+  /** Where the provider sends people back to. */
+  callback: PropTypes.string.isRequired,
   onSave: PropTypes.func.isRequired,
   onTest: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,

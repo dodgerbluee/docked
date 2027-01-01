@@ -4,6 +4,7 @@ import { graphqlClient } from "../../graphql/client";
 import {
   CREATE_USER_MUTATION,
   DELETE_USER_MUTATION,
+  DISCONNECT_USER_SSO_MUTATION,
   UPDATE_USER_MUTATION,
   USER_STATS_QUERY,
 } from "../../graphql/queries";
@@ -11,11 +12,14 @@ import { useFormValues } from "../../hooks/useFormValues";
 import { formatDate } from "../../utils/batchFormatters";
 import { toast } from "../../utils/toast";
 import { PASSWORD_HINT, validatePassword, validateUsername } from "../../utils/validation";
+import Button from "../ui/Button";
 import Checkbox from "../ui/Checkbox";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import FormModal from "../ui/FormModal";
 import Input from "../ui/Input";
 import Select from "../ui/Select";
+import { SettingRow, SettingRows } from "../ui/Settings";
+import styles from "./UserModal.module.css";
 
 const ROLES = [
   { value: "MEMBER", label: "Member" },
@@ -26,6 +30,8 @@ const ROLES = [
 export default function UserModal({ user, isYou, onSaved, onClose }) {
   const [repos, setRepos] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [connected, setConnected] = useState(Boolean(user?.ssoProvider));
+  const [disconnecting, setDisconnecting] = useState(false);
   const [typedName, setTypedName] = useState("");
   const { values, setValue, bind, isDirty } = useFormValues({
     username: user?.username || "",
@@ -99,6 +105,20 @@ export default function UserModal({ user, isYou, onSaved, onClose }) {
     onClose();
   };
 
+  const disconnect = async () => {
+    const { data, error } = await graphqlClient
+      .mutation(DISCONNECT_USER_SSO_MUTATION, { userId: String(user.id) })
+      .toPromise();
+    if (error || !data?.disconnectUserSSO?.success) {
+      throw new Error(
+        error?.graphQLErrors?.[0]?.message || error?.message || "It could not be disconnected."
+      );
+    }
+    setConnected(false);
+    toast.success(`Single sign-on is disconnected for ${user.username}.`);
+    onSaved();
+  };
+
   return (
     <>
       <FormModal
@@ -134,6 +154,31 @@ export default function UserModal({ user, isYou, onSaved, onClose }) {
           }
           {...bind("password")}
         />
+        {user && !isYou && connected && (
+          <div className={styles.row}>
+            <SettingRows>
+              <SettingRow
+                title="Single sign-on"
+                badge="Connected"
+                badgeTone="good"
+                detail={
+                  user.hasPassword
+                    ? "They can also sign in with their password"
+                    : "Set a password first, or they can’t get in"
+                }
+              >
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!user.hasPassword}
+                  onClick={() => setDisconnecting(true)}
+                >
+                  Disconnect
+                </Button>
+              </SettingRow>
+            </SettingRows>
+          </div>
+        )}
         <Select label="Role" options={ROLES} {...bind("role")} />
         <Checkbox
           label="Instance admin"
@@ -160,6 +205,17 @@ export default function UserModal({ user, isYou, onSaved, onClose }) {
           />
         )}
       </FormModal>
+      {user && (
+        <ConfirmDialog
+          isOpen={disconnecting}
+          onClose={() => setDisconnecting(false)}
+          onConfirm={disconnect}
+          title={`Disconnect single sign-on for ${user.name || user.username}?`}
+          message="They are signed out and sign in with their password. They can connect again with that password. To keep someone out, disable the account instead."
+          confirmText="Disconnect"
+          busyText="Disconnecting…"
+        />
+      )}
       {user && (
         <ConfirmDialog
           isOpen={deleting}

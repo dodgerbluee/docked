@@ -22,6 +22,7 @@ export default function FormModal({
   danger,
   deleteLabel,
   onDelete,
+  extra,
   children,
 }) {
   const [busy, setBusy] = useState(false);
@@ -64,6 +65,7 @@ export default function FormModal({
           danger={danger}
           deleteLabel={deleteLabel}
           onDelete={onDelete}
+          extra={extra}
         />
       </form>
     </Modal>
@@ -83,5 +85,7 @@ FormModal.propTypes = {
   danger: PropTypes.bool,
   deleteLabel: PropTypes.string,
   onDelete: PropTypes.func,
+  /** Goes before Cancel in the action row, such as a Test button. */
+  extra: PropTypes.node,
   children: PropTypes.node,
 };

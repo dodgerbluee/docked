@@ -1,10 +1,10 @@
 import React, { useState } from "react";
+import { Copy } from "lucide-react";
 import { API_BASE_URL } from "../../utils/api";
 import { useSSOProviders } from "../../hooks/useSSOProviders";
 import { toast } from "../../utils/toast";
 import Button from "../ui/Button";
 import ConfirmDialog from "../ui/ConfirmDialog";
-import CopyField from "../ui/CopyField";
 import LoadError from "../ui/LoadError";
 import LoadingSpinner from "../ui/LoadingSpinner";
 import { SettingRow, SettingRows, SettingSection } from "../ui/Settings";
@@ -13,6 +13,19 @@ import SSOProviderModal from "./SSOProviderModal";
 
 const CALLBACK_PATH = "/api/auth/oauth/callback";
 
+const stateOf = ({ enabled, hasClientSecret }) => {
+  if (hasClientSecret === false) return { badge: "Error", badgeTone: "bad" };
+  return enabled ? { badge: "On", badgeTone: "good" } : { badge: "Off", badgeTone: "neutral" };
+};
+
+const aboutProvider = ({ autoRegister, hasClientSecret }) => {
+  if (hasClientSecret === false)
+    return "Its client secret can’t be read any more. Press Edit and enter it again.";
+  return autoRegister
+    ? "New people get an account the first time they sign in"
+    : "New people need an account first";
+};
+
 /** Who can get in, and how. */
 export default function SignInTab() {
   const sso = useSSOProviders();
@@ -20,6 +33,7 @@ export default function SignInTab() {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(null);
   const close = () => setDialog(null);
+  const callback = `${API_BASE_URL || window.location.origin}${CALLBACK_PATH}`;
 
   if (sso.loading) return <LoadingSpinner size="md" message="Loading sign-in settings…" />;
 
@@ -38,13 +52,24 @@ export default function SignInTab() {
   const test = async (provider) => {
     setTesting(provider.id);
     try {
-      const result = await sso.testConnection(provider.issuerUrl);
-      if (!result.valid) throw new Error(result.error || "The provider did not answer.");
-      toast.success(`${provider.displayName} answered.`);
+      const { works, reason } = await sso.testConnection({ id: provider.id });
+      if (works) toast.success(`${provider.displayName} works`);
+      else if (works === null) toast.info(`${provider.displayName}: ${reason}`);
+      else toast.error(`${provider.displayName}: ${reason}`);
     } catch (err) {
       toast.error(`${provider.displayName}: ${err.message}`);
     } finally {
       setTesting(null);
+    }
+  };
+
+  const copyCallback = async () => {
+    try {
+      await navigator.clipboard.writeText(callback);
+      toast.success("Callback address copied");
+    } catch {
+      // Browsers only offer the clipboard on https and localhost.
+      toast.error("Could not copy. Select the address and copy it yourself.");
     }
   };
 
@@ -88,7 +113,6 @@ export default function SignInTab() {
 
       <SettingSection
         title="Single sign-on"
-        description="OpenID Connect providers. While none is saved here, one set in the environment is used."
         action={
           <Button size="sm" onClick={() => setDialog({ kind: "edit" })}>
             Add provider
@@ -102,15 +126,20 @@ export default function SignInTab() {
         )}
         <SettingRows>
           {sso.providers.length === 0 && !sso.error && (
-            <SettingRow title="No providers" detail="People sign in with a password." />
+            <SettingRow detail="Add an OpenID Connect provider, such as Authentik, Keycloak or Okta, so people can sign in with it." />
           )}
           {sso.providers.map((provider) => (
             <SettingRow
               key={provider.id}
               title={provider.displayName}
-              badge={provider.enabled ? "On" : "Off"}
-              badgeTone={provider.enabled ? "good" : "neutral"}
-              detail={provider.issuerUrl}
+              {...stateOf(provider)}
+              detail={
+                <>
+                  {provider.issuerUrl}
+                  <br />
+                  {aboutProvider(provider)}
+                </>
+              }
             >
               <Button
                 variant="outline"
@@ -140,20 +169,21 @@ export default function SignInTab() {
             title="Callback address"
             detail={
               <>
-                Allow this address at the provider.
-                <CopyField
-                  label="Callback address"
-                  value={`${API_BASE_URL || window.location.origin}${CALLBACK_PATH}`}
-                />
+                Enter it at your provider: <code>{callback}</code>
               </>
             }
-          />
+          >
+            <Button variant="outline" size="sm" icon={Copy} onClick={copyCallback}>
+              Copy
+            </Button>
+          </SettingRow>
         </SettingRows>
       </SettingSection>
 
       {dialog?.kind === "edit" && (
         <SSOProviderModal
           provider={dialog.provider}
+          callback={callback}
           onTest={sso.testConnection}
           onClose={close}
           onSave={async (input) => {
@@ -184,7 +214,7 @@ export default function SignInTab() {
         onClose={close}
         onConfirm={() => sso.deleteProvider(dialog.provider.id)}
         title={`Remove ${dialog?.provider?.displayName}?`}
-        message="Nobody can sign in with it any more. Accounts that have no password need one from an admin."
+        message="People who sign in with it need a password instead, which you can set in Users. Their accounts stay. To pause it, turn it off in Edit."
         confirmText="Remove provider"
         busyText="Removing…"
       />

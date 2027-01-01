@@ -393,7 +393,8 @@ func newTestEnvCfg(t *testing.T, seed bool, oauthCfg config.OAuthConfig) *testEn
 }
 
 type gqlError struct {
-	Message string `json:"message"`
+	Message    string         `json:"message"`
+	Extensions map[string]any `json:"extensions"`
 }
 
 type gqlResp struct {

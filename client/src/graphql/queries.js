@@ -132,9 +132,17 @@ export const DELETE_ACCOUNT_MUTATION = /* GraphQL */ `
   }
 `;
 
+export const DISCONNECT_USER_SSO_MUTATION = /* GraphQL */ `
+  mutation DisconnectUserSSO($userId: ID!) {
+    disconnectUserSSO(userId: $userId) {
+      success
+    }
+  }
+`;
+
 export const DISCONNECT_SSO_MUTATION = /* GraphQL */ `
-  mutation DisconnectSSO {
-    disconnectSSO {
+  mutation DisconnectSSO($currentPassword: String!) {
+    disconnectSSO(currentPassword: $currentPassword) {
       success
       message
     }
@@ -1198,7 +1206,7 @@ export const SSO_PROVIDERS_QUERY = /* GraphQL */ `
       displayName
       providerType
       clientId
-      clientSecret
+      hasClientSecret
       issuerUrl
       scopes
       autoRegister
@@ -1247,20 +1255,10 @@ export const DELETE_SSO_PROVIDER_MUTATION = /* GraphQL */ `
 `;
 
 export const TEST_SSO_PROVIDER_MUTATION = /* GraphQL */ `
-  mutation TestSSOProvider($issuerUrl: String!) {
-    testSSOProvider(issuerUrl: $issuerUrl) {
-      valid
-      error
-      discovery {
-        issuer
-        endpoints {
-          authorization
-          token
-          userinfo
-          jwks
-        }
-        scopesSupported
-      }
+  mutation TestSSOProvider($input: TestSSOProviderInput!) {
+    testSSOProvider(input: $input) {
+      works
+      reason
     }
   }
 `;

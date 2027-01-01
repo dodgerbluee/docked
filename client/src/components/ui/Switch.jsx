@@ -2,7 +2,7 @@ import React from "react";
 import PropTypes from "prop-types";
 import styles from "./Switch.module.css";
 
-/** An on/off control that saves the moment it is pressed. */
+/** An on/off control. On a page it saves the moment it is pressed; in a form, with the form. */
 export default function Switch({ checked, onChange, label, disabled = false }) {
   return (
     <button

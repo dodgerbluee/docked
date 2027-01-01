@@ -63,6 +63,12 @@ func (r *Resolver) trackWork() func() {
 	return func() { once.Do(r.BG.Done) }
 }
 
+// passwordSignsIn reports whether a user who has a password can sign in with it.
+// Like Login, it exempts instance admins from password sign-in being off.
+func (r *Resolver) passwordSignsIn(ctx context.Context, user *db.UserRow) bool {
+	return user.InstanceAdmin == 1 || r.localLoginAllowed(ctx)
+}
+
 // localLoginAllowed reports whether password login/registration may run.
 // With SSO enabled and local login disabled, only the SSO path is open —
 // the setting is admin-togglable at runtime, so the DB row overrides the
