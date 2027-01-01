@@ -68,7 +68,9 @@
   box-shadow: 0 4px 12px var(--shadow);
 }
 
+/* The button shows the name already, except on phones. */
 .avatar-menu-identity {
+  display: none;
   margin-bottom: 4px;
   padding: 12px;
   border-bottom: 1px solid var(--border-color);
@@ -139,5 +141,9 @@
 
   .avatar-button .avatar-identity {
     display: none;
+  }
+
+  .avatar-menu-identity {
+    display: block;
   }
 }
