@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dockedapp/backend/internal/config"
 	"github.com/dockedapp/backend/internal/limit"
 )
 
@@ -89,13 +90,27 @@ func RateLimit(l *RateLimiter, tooManyRequests func(http.ResponseWriter)) func(h
 // behind such a proxy keeps working, but anyone in those networks could have
 // written them: the peer is kept as Via and has a limit of its own. The headers
 // of any other peer are ignored.
+//
+// X-Forwarded-Host and X-Forwarded-Proto decide the address sign-in providers
+// and runners are sent to. They stay from any proxy on a private network, and
+// are removed from a visitor on the internet.
 func RealIPFrom(trusted []*net.IPNet, likely ...*net.IPNet) func(http.Handler) http.Handler {
-	var once sync.Once
+	var once, onceHost sync.Once
+	nearby := append(config.PrivateNetworks(), &net.IPNet{IP: net.IPv4(100, 64, 0, 0).To4(), Mask: net.CIDRMask(10, 32)}) // Tailscale and such
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			client := limit.Client{Address: ClientKeyFromRequest(r)}
 			peer := net.ParseIP(client.Address)
 			sure := peer != nil && ipInNetworks(peer, trusted)
+			if !sure && peer != nil && !ipInNetworks(peer, nearby) && !ipInNetworks(peer, likely) &&
+				(r.Header.Get("X-Forwarded-Host") != "" || r.Header.Get("X-Forwarded-Proto") != "") {
+				r.Header.Del("X-Forwarded-Host")
+				r.Header.Del("X-Forwarded-Proto")
+				onceHost.Do(func() {
+					slog.Warn("ignored the forwarded host and protocol of a public address; if it is your reverse proxy, add it to TRUSTED_PROXIES",
+						"address", client.Address)
+				})
+			}
 			if sure || (peer != nil && ipInNetworks(peer, likely)) {
 				if ip := forwardedFor(r); ip != nil {
 					if !sure {
