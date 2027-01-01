@@ -9,7 +9,7 @@ import (
 )
 
 // Open opens the SQLite database at path and configures it for concurrent
-// read access alongside the Node.js backend (WAL mode, 5-second busy timeout).
+// read access alongside the Node.js backend (WAL mode, 10-second busy timeout).
 func Open(path string) (*sql.DB, error) {
 	// modernc.org/sqlite applies PRAGMAs only through the _pragma query
 	// parameter (the _journal_mode/_busy_timeout form is mattn/go-sqlite3
@@ -26,7 +26,7 @@ func Open(path string) (*sql.DB, error) {
 	// secure_delete overwrites what is deleted or replaced, so an old value of a
 	// credential does not stay in the file.
 	dsn := fmt.Sprintf(
-		"file:%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=cache_size(-8000)&_pragma=secure_delete(ON)",
+		"file:%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(10000)&_pragma=cache_size(-8000)&_pragma=secure_delete(ON)",
 		path,
 	)
 
@@ -126,7 +126,7 @@ func Open(path string) (*sql.DB, error) {
 // statement-prefix allowlist cannot enforce this (WITH ... INSERT and PRAGMA
 // writes slip through string checks), so arbitrary SQL runs here instead.
 func OpenReadOnly(path string) (*sql.DB, error) {
-	dsn := fmt.Sprintf("file:%s?mode=ro&_pragma=busy_timeout(5000)", path)
+	dsn := fmt.Sprintf("file:%s?mode=ro&_pragma=busy_timeout(10000)", path)
 	database, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite read-only: %w", err)
