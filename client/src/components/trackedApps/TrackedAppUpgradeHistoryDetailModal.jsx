@@ -75,7 +75,7 @@ function TrackedAppUpgradeHistoryDetailModal({ upgrade, isOpen, onClose }) {
           )}
           <div className={styles.statusContent}>
             <div className={styles.statusTitle}>
-              {upgrade.status === "success" ? "Upgrade Successful" : "Upgrade Failed"}
+              {upgrade.status === "success" ? "Upgrade successful" : "Upgrade failed"}
             </div>
             <div className={styles.statusSubtitle}>{upgrade.app_name}</div>
           </div>
@@ -115,7 +115,7 @@ function TrackedAppUpgradeHistoryDetailModal({ upgrade, isOpen, onClose }) {
             </h3>
             <div className={styles.imageComparison}>
               <div className={styles.imageBox}>
-                <div className={styles.imageBoxHeader}>Previous Version</div>
+                <div className={styles.imageBoxHeader}>Previous version</div>
                 <div className={styles.imageBoxContent}>
                   <div className={styles.imageName}>{upgrade.old_version}</div>
                   {upgrade.old_tag && upgrade.old_tag !== upgrade.old_version && (
@@ -134,7 +134,7 @@ function TrackedAppUpgradeHistoryDetailModal({ upgrade, isOpen, onClose }) {
               </div>
               <div className={styles.arrow}>→</div>
               <div className={styles.imageBox}>
-                <div className={styles.imageBoxHeader}>New Version</div>
+                <div className={styles.imageBoxHeader}>New version</div>
                 <div className={styles.imageBoxContent}>
                   <div className={styles.imageName}>{upgrade.new_version}</div>
                   {upgrade.new_tag && upgrade.new_tag !== upgrade.new_version && (

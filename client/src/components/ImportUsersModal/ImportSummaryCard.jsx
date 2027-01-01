@@ -24,7 +24,7 @@ function ImportSummaryCard({ users, instanceAdminUsers, skippedUsers }) {
     <div className={styles.summaryCard}>
       <div className={styles.summaryHeader}>
         <CheckCircle2 className={styles.icon} size={20} />
-        <h3 className={styles.summaryTitle}>Import Summary</h3>
+        <h3 className={styles.summaryTitle}>Import summary</h3>
       </div>
 
       <div className={styles.summaryContent}>

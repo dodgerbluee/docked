@@ -492,13 +492,13 @@ function PreviewTab({ intent, previewData, loading, error, onRetry }) {
           {statusCounts.would_upgrade > 0 && (
             <div className={`${styles.counter} ${styles.counterDryRun}`}>
               <span className={styles.counterNumber}>{statusCounts.would_upgrade}</span>
-              <span className={styles.counterLabel}>Would Upgrade</span>
+              <span className={styles.counterLabel}>Would upgrade</span>
             </div>
           )}
           {statusCounts.dry_run > 0 && (
             <div className={`${styles.counter} ${styles.counterDryRun}`}>
               <span className={styles.counterNumber}>{statusCounts.dry_run}</span>
-              <span className={styles.counterLabel}>Would Upgrade</span>
+              <span className={styles.counterLabel}>Would upgrade</span>
             </div>
           )}
           {statusCounts.upgraded > 0 && (
@@ -1043,7 +1043,7 @@ function IntentDetailModal({
           <div className={styles.footerRight}>
             <button type="button" className={styles.editButton} onClick={() => onEdit(intent)}>
               <Pencil size={16} className={styles.editButtonIcon} />
-              <span className={styles.editButtonText}>Edit Intent</span>
+              <span className={styles.editButtonText}>Edit intent</span>
             </button>
             <Button variant="ghost" size="sm" onClick={onClose}>
               Close

@@ -137,9 +137,9 @@ const HistoryTab = React.memo(function HistoryTab({ onTriggerBatch, onTriggerTra
                 <table className={styles.table}>
                   <thead>
                     <tr>
-                      <th className={styles.tableHeader}>Job Type</th>
-                      <th className={styles.tableHeader}>Next Run</th>
-                      <th className={styles.tableHeader}>Last Run</th>
+                      <th className={styles.tableHeader}>Job type</th>
+                      <th className={styles.tableHeader}>Next run</th>
+                      <th className={styles.tableHeader}>Last run</th>
                       <th className={styles.tableHeader}>Interval</th>
                       <th className={styles.tableHeader}>Actions</th>
                     </tr>
@@ -246,7 +246,7 @@ const HistoryTab = React.memo(function HistoryTab({ onTriggerBatch, onTriggerTra
             <div className={styles.runHistorySection}>
               <div className={styles.runHistoryHeader}>
                 <HistoryIcon size={18} className={styles.runHistoryIcon} />
-                <h4 className={styles.runHistoryTitle}>All Runs</h4>
+                <h4 className={styles.runHistoryTitle}>All runs</h4>
               </div>
               {recentRuns.length === 0 ? (
                 <EmptyState

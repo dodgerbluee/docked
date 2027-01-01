@@ -41,7 +41,7 @@ function InstanceAdminVerificationStep({
 
   return (
     <TokenVerificationStep
-      title="Instance Admin Verification"
+      title="Instance admin verification"
       icon={Shield}
       user={user}
       tokenLabel="Verification Token"

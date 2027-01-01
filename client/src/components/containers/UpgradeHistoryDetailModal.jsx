@@ -66,7 +66,7 @@ function UpgradeHistoryDetailModal({ upgrade, isOpen, onClose }) {
           )}
           <div className={styles.statusContent}>
             <div className={styles.statusTitle}>
-              {upgrade.status === "success" ? "Upgrade Successful" : "Upgrade Failed"}
+              {upgrade.status === "success" ? "Upgrade successful" : "Upgrade failed"}
             </div>
             <div className={styles.statusSubtitle}>{upgrade.container_name}</div>
           </div>
@@ -120,7 +120,7 @@ function UpgradeHistoryDetailModal({ upgrade, isOpen, onClose }) {
             </h3>
             <div className={styles.imageComparison}>
               <div className={styles.imageBox}>
-                <div className={styles.imageBoxHeader}>Previous Image</div>
+                <div className={styles.imageBoxHeader}>Previous image</div>
                 <div className={styles.imageBoxContent}>
                   <div className={styles.imageName}>{upgrade.old_image}</div>
                   {upgrade.old_version && (
@@ -139,7 +139,7 @@ function UpgradeHistoryDetailModal({ upgrade, isOpen, onClose }) {
               </div>
               <div className={styles.arrow}>→</div>
               <div className={styles.imageBox}>
-                <div className={styles.imageBoxHeader}>New Image</div>
+                <div className={styles.imageBoxHeader}>New image</div>
                 <div className={styles.imageBoxContent}>
                   <div className={styles.imageName}>{upgrade.new_image}</div>
                   {upgrade.new_version && (

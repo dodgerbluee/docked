@@ -141,7 +141,7 @@ function UpgradeHistoryTab() {
             <History size={20} className={styles.statIcon} />
             <div className={styles.statContent}>
               <div className={styles.statValue}>{stats.total_upgrades || 0}</div>
-              <div className={styles.statLabel}>Total Upgrades</div>
+              <div className={styles.statLabel}>Total upgrades</div>
             </div>
           </div>
           <div className={styles.statCard}>
@@ -165,7 +165,7 @@ function UpgradeHistoryTab() {
               <Clock size={20} className={styles.statIcon} />
               <div className={styles.statContent}>
                 <div className={styles.statValue}>{formatDuration(stats.avg_duration_ms)}</div>
-                <div className={styles.statLabel}>Avg Duration</div>
+                <div className={styles.statLabel}>Avg duration</div>
               </div>
             </div>
           )}

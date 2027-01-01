@@ -132,7 +132,7 @@ const DatabaseRecordsView = forwardRef(({ rawDatabaseRecords, searchQuery = "" }
     return (
       <div className={styles.databaseRecordsView}>
         <div className={styles.dataSection}>
-          <div className={styles.dataHeader}>Database Records</div>
+          <div className={styles.dataHeader}>Database records</div>
           <p>No database records available.</p>
         </div>
       </div>
@@ -142,7 +142,7 @@ const DatabaseRecordsView = forwardRef(({ rawDatabaseRecords, searchQuery = "" }
   return (
     <div className={styles.databaseRecordsView}>
       <div className={styles.dataSection}>
-        <div className={styles.dataHeader}>Raw Database Records</div>
+        <div className={styles.dataHeader}>Raw database records</div>
         <p className={styles.dataDescription}>
           Raw records from database tables. Use this to debug update detection and see the actual
           state of your data.

@@ -34,7 +34,7 @@ function RegistrationCodeStep({
 
   return (
     <TokenVerificationStep
-      title="First User Registration"
+      title="First user registration"
       icon={Key}
       token={null}
       tokenLabel="Registration Code"

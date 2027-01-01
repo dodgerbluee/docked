@@ -210,7 +210,7 @@ export default function AppsHistoryTab({ runners }) {
             <History size={20} className={styles.statIcon} />
             <div className={styles.statContent}>
               <div className={styles.statValue}>{stats.total}</div>
-              <div className={styles.statLabel}>Total Runs</div>
+              <div className={styles.statLabel}>Total runs</div>
             </div>
           </div>
           <div className={styles.statCard}>

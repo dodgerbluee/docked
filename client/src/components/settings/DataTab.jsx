@@ -93,7 +93,7 @@ const DataTab = React.memo(function DataTab() {
         <div className={styles.headerWrapper}>
           <div className={styles.header}>
             <div className={styles.headerTitle}>
-              <h3 className={styles.title}>Source Data</h3>
+              <h3 className={styles.title}>Source data</h3>
               {lastPulledInfo && (
                 <div className={styles.lastPulledInfo}>
                   {lastPulledInfo.lastSourcePull && (

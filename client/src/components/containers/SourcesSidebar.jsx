@@ -213,8 +213,8 @@ const SourcesSidebar = React.memo(function SourcesSidebar({
             <button
               className={`${styles.sidebarItem} ${styles.manageIntentsButton}`}
               onClick={onManageSources}
-              title="Manage Sources"
-              aria-label="Manage Sources"
+              title="Manage sources"
+              aria-label="Manage sources"
             >
               <Settings size={16} aria-hidden="true" />
               <span>Sources</span>
@@ -224,8 +224,8 @@ const SourcesSidebar = React.memo(function SourcesSidebar({
             <button
               className={`${styles.sidebarItem} ${styles.manageIntentsButton}`}
               onClick={onManageIntents}
-              title="Manage Intents"
-              aria-label="Manage Intents"
+              title="Manage intents"
+              aria-label="Manage intents"
             >
               <Zap size={16} aria-hidden="true" />
               <span>Intents</span>

@@ -400,7 +400,7 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
             <div className={styles.progressIconContainer}>
               <Loader2 size={48} className={styles.spinner} />
             </div>
-            <h3 className={styles.title}>Upgrading Container</h3>
+            <h3 className={styles.title}>Upgrading container</h3>
             <p className={styles.containerName}>{containerName}</p>
             <div className={styles.stepsContainer}>
               {steps.map((step, index) => {
@@ -478,7 +478,7 @@ const UpgradeProgressModal = React.memo(function UpgradeProgressModal({
             <div className={styles.iconContainer}>
               <AlertCircle size={48} className={styles.errorIcon} />
             </div>
-            <h3 className={styles.title}>Upgrade Failed</h3>
+            <h3 className={styles.title}>Upgrade failed</h3>
             <p className={styles.message}>
               Failed to upgrade <strong>{containerName}</strong>
             </p>
