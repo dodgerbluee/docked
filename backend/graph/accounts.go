@@ -333,7 +333,8 @@ func (r *Resolver) removeAccount(ctx context.Context, id int64) error {
 		return errors.New("user not found")
 	}
 	if err := os.RemoveAll(fmt.Sprintf("%s/avatars/%d", getDataDir(), id)); err != nil {
-		return fmt.Errorf("the account is deleted, but its pictures are not: %w", err)
+		slog.Error("could not remove the pictures of a deleted account", "userID", id, "error", err.Error())
+		return errors.New("The account is deleted, but its pictures are not. The server log says why.")
 	}
 	return nil
 }

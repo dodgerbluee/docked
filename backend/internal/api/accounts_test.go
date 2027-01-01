@@ -1044,3 +1044,16 @@ func TestOwnChangesAreRefusedWithoutAPassword(t *testing.T) {
 		})
 	}
 }
+
+func TestDatabaseErrorsStayInTheLog(t *testing.T) {
+	env := newTestEnv(t, true)
+	admin := env.token(t, env.adminID, "admin")
+	if _, err := env.database.Exec("DROP TABLE settings"); err != nil {
+		t.Fatal(err)
+	}
+	r := env.gql(t, admin, `mutation { setAllowRegistration(allowed: true) { success } }`, nil)
+	wantGQLError(t, r, "Something went wrong on the server")
+	if r.hasErrorContaining("settings") || r.hasErrorContaining("SQL") {
+		t.Errorf("the answer shows the database: %+v", r.Errors)
+	}
+}

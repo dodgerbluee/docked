@@ -358,6 +358,7 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 	srv.AddTransport(transport.POST{})
 	srv.AddTransport(transport.MultipartForm{})
 	srv.SetQueryCache(smallQueries{lru.New[*ast.QueryDocument](maxCachedQueries)})
+	srv.SetErrorPresenter(graph.PresentError)
 	srv.Use(extension.Introspection{})
 	srv.Use(extension.AutomaticPersistedQuery{
 		Cache: lru.New[string](100),
@@ -742,6 +743,11 @@ func spaHandler(dir string) http.HandlerFunc {
 			candidate := filepath.Join(dir, filepath.Clean("/"+r.URL.Path))
 			if st, err := os.Stat(candidate); err == nil {
 				if !st.IsDir() {
+					if strings.HasPrefix(r.URL.Path, "/assets/") {
+						// The build puts a hash of the content in these names.
+						w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+						w.Header().Del("Pragma")
+					}
 					fileServer.ServeHTTP(w, r)
 					return
 				}
