@@ -1,8 +1,10 @@
 #!/bin/sh
 # Earlier images ran as root, so files in an existing volume belong to root.
-# Hand them to the docked user, then run without root. Where that is not
-# possible, the server runs as root like the earlier images did, and says so:
-# an update must not stop an installation that worked.
+# Hand the ones Docked writes to the docked user, by name, then run without root.
+# People keep other things in these folders too (a compose file, .env, another
+# container's data), and those never change owner. Where that is not possible, the
+# server runs as root like the earlier images did, and says so: an update must not
+# stop an installation that worked.
 #
 # A container started with its own user (`--user`, or `user:` in a compose file)
 # is left alone.
@@ -26,8 +28,23 @@ logs="${LOGS_DIR:-/app/logs}"
 database="${DATABASE_PATH:-$data/users.db}"
 folder="$(dirname "$database")"
 
-# -h changes a symbolic link itself, never the file it points to.
-give() { chown -h docked:docked "$@" 2>/dev/null; }
+# own_files <folder> <name>...: root's regular files with these names, directly in
+# the folder. Links are not followed, and a PostgreSQL folder is never entered.
+own_files() {
+  dir="$1"
+  shift
+  if [ -L "$dir" ] || [ ! -d "$dir" ] || [ -e "$dir/PG_VERSION" ]; then return 0; fi
+  for pattern; do
+    find "$dir" -xdev -mindepth 1 -maxdepth 1 -type f -user 0 -name "$pattern" \
+      -exec chown -h docked:docked {} + 2>/dev/null
+  done
+}
+# own_folder <folder> <name>...: a subfolder Docked itself made, and its files.
+own_folder() {
+  if [ -L "$1" ] || [ ! -d "$1" ] || [ -e "$1/PG_VERSION" ]; then return 0; fi
+  find "$1" -xdev -maxdepth 0 -user 0 -exec chown -h docked:docked {} + 2>/dev/null
+  own_files "$@"
+}
 # writes <folder> [command to run it with]: opening a file is the only sure test,
 # since a read-only file system still looks writable to root.
 writes() {
@@ -37,29 +54,39 @@ writes() {
 }
 can_write() { writes "$1" su-exec docked; }
 
-for dir in "$data" "$logs"; do
-  mkdir -p "$dir" 2>/dev/null
-  find "$dir" ! -user docked -exec chown -h docked:docked {} + 2>/dev/null
-done
+mkdir -p "$data" "$logs" "$folder" 2>/dev/null
+# These folders may be links themselves.
+data="$(readlink -f "$data" || echo "$data")"
+logs="$(readlink -f "$logs" || echo "$logs")"
+folder="$(readlink -f "$folder" || echo "$folder")"
+name="$(basename "$database")"
+database="$folder/$name"
 
-# DATABASE_PATH can be in a folder that other apps use too, so only what Docked
-# keeps there changes hands, and the folder itself only when it has to: SQLite
-# needs to create files beside the database.
-mkdir -p "$folder" 2>/dev/null
-can_write "$folder" || give "$folder"
-for file in "$database" "$database-wal" "$database-shm" "$database-journal" \
-  "$folder/jwt_secret" "$folder/encryption_key" "$folder/backups" "$folder"/backups/docked-*.db; do
-  if [ -e "$file" ] || [ -L "$file" ]; then give "$file"; fi
+# What Docked writes. A folder changes hands only when it has to: SQLite needs to
+# create files beside the database.
+for dir in "$data" "$logs" "$folder"; do
+  can_write "$dir" || chown -h docked:docked "$dir" 2>/dev/null
 done
+own_files "$folder" "$name" "$name-wal" "$name-shm" "$name-journal" jwt_secret encryption_key
+own_folder "$folder/backups" 'docked-*.db' 'unfinished-*'
+own_files "$logs" combined.log combined.log.1
+if [ ! -L "$data/avatars" ]; then
+  own_folder "$data/avatars"
+  for dir in "$data"/avatars/*; do # one for each account
+    own_folder "$dir" avatar.jpg
+    own_folder "$dir/recent" '*.jpg'
+  done
+fi
 
 # What root cannot write either, such as a read-only file system, is no reason to
 # stay root.
-for dir in "$data" "$logs" "$folder" "$folder/backups"; do
+for dir in "$data" "$logs" "$folder" "$folder/backups" "$data/avatars"; do
   if [ -d "$dir" ] && ! can_write "$dir" && writes "$dir"; then
     run_as_root "the user docked (10001) cannot write to $dir. Make that user the owner of the folder and the files in it." "$@"
   fi
 done
-for file in "$database" "$database-wal" "$database-shm" "$folder/jwt_secret" "$folder/encryption_key"; do
+for file in "$database" "$database-wal" "$database-shm" "$folder/jwt_secret" "$folder/encryption_key" \
+  "$logs/combined.log"; do
   if [ -f "$file" ] && ! su-exec docked sh -c '[ -r "$1" ] && : >>"$1"' sh "$file" 2>/dev/null &&
     sh -c ': >>"$1"' sh "$file" 2>/dev/null; then
     run_as_root "the user docked (10001) cannot use $file. Make that user its owner." "$@"
