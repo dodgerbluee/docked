@@ -38,12 +38,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `openid` is always among the scopes sent to a sign-in provider.
 - An instance admin can disconnect someone's single sign-on in **Admin > Users**, which also signs them out.
 - While password sign-in is off, single sign-on can only be disconnected for instance admins, who can still sign in with a password.
+- A single sign-on without an ID token from the provider is refused.
+- An API session ends 7 days after its sign-in, however often it is refreshed.
+- `X-Forwarded-Host` and `X-Forwarded-Proto` are ignored when they come from a public address that is not in `TRUSTED_PROXIES`.
+- Sign-ins, account changes and refusals are in the server log. Runner install keys and single sign-on codes are not.
+- An error inside the server says so without details; the server log has them.
+- New usernames may not contain control characters. A profile picture is a JPEG, PNG or GIF of at most 512 by 512 pixels.
+- The container only hands over Docked's own files at startup, not everything in the data folder. If it cannot, it says so and runs as root, as before.
+- Startup names settings that are neither on nor off, such as `HTTPS=ja`.
+- The runner installer works on 32-bit ARM.
+- The database enforces its foreign keys.
+- **Settings > Your data** can import what it exports: repos, batch schedule and preferences. Sources and webhooks have to be added again, because their keys and addresses are not in the file.
+- The server log on the Admin page refreshes every 2 seconds.
+- An app intent asks before it runs until the run has started, and says why when it does not start.
 
 ### Upgrade note
 
 The first start saves a copy of the database in `backups/` beside it. This needs free space for three times the size of `users.db`; if the copy does not fit, Docked does not start and changes nothing. Earlier versions cannot read the upgraded database; restore that copy to go back. A copy from before tokens were encrypted still holds them as plain text.
 
 Behind a reverse proxy, set `TRUSTED_PROXIES` to its address. Without it, failed sign-ins by anyone slow down everyone whose browser is not known yet. No browser is known right after the upgrade, so open Docked once in each browser that is still signed in.
+
+Rows that belong to something deleted long ago are removed during the upgrade; the copy still has them. If a broken link is left that Docked cannot repair, it starts without enforcing foreign keys and logs which table it is.
+
+A reverse proxy that reaches Docked from a public address must be in `TRUSTED_PROXIES`, or single sign-on gets the wrong callback address. Proxies on a private network need no change for this.
 
 Two things stay as they were:
 
