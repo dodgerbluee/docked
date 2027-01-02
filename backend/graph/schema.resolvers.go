@@ -2394,10 +2394,10 @@ func (r *mutationResolver) TestDiscordWebhook(ctx context.Context, id string) (*
 	if err != nil {
 		return nil, fmt.Errorf("discord request failed: %w", err)
 	}
-	if status >= 200 && status < 300 {
-		return &model.SuccessResult{Success: true}, nil
+	if err := discordRefusal(status); err != nil {
+		return nil, err
 	}
-	return nil, fmt.Errorf("discord returned HTTP %d", status)
+	return &model.SuccessResult{Success: true}, nil
 }
 
 // TestDiscordWebhookURL is the resolver for the testDiscordWebhookUrl field.
@@ -2413,10 +2413,10 @@ func (r *mutationResolver) TestDiscordWebhookURL(ctx context.Context, webhookURL
 	if err != nil {
 		return nil, fmt.Errorf("discord request failed: %w", err)
 	}
-	if status >= 200 && status < 300 {
-		return &model.SuccessResult{Success: true}, nil
+	if err := discordRefusal(status); err != nil {
+		return nil, err
 	}
-	return nil, fmt.Errorf("discord returned HTTP %d", status)
+	return &model.SuccessResult{Success: true}, nil
 }
 
 // SaveRepositoryToken is the resolver for the saveRepositoryToken field.

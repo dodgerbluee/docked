@@ -40,3 +40,17 @@ it("tails Go JSON logs by byte offset newest first, until it is paused", async (
   fireEvent.click(screen.getByText("Errors"));
   expect(screen.getByText("No errors in the last 500 lines.")).toBeInTheDocument();
 });
+
+it("says which request a line is about", async () => {
+  const line = { msg: "request", level: "INFO", time: "2026-01-01T01:00:00Z" };
+  const request = { method: "POST", path: "/graphql", operation: "AddWebhook", status: 200 };
+  graphqlClient.query.mockReturnValue({
+    toPromise: async () => ({
+      data: { logs: { logs: JSON.stringify({ ...line, ...request }), fileSize: 70 } },
+    }),
+  });
+  await act(async () => {
+    render(<LogsTab />);
+  });
+  expect(screen.getByText("POST /graphql AddWebhook 200")).toBeInTheDocument();
+});

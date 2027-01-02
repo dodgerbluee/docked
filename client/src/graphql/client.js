@@ -1,4 +1,4 @@
-import { createClient, fetchExchange, subscriptionExchange } from "urql";
+import { createClient, fetchExchange, mapExchange, subscriptionExchange } from "urql";
 import { createClient as createWsClient } from "graphql-ws";
 import { isCookieSession } from "../utils/session";
 
@@ -30,6 +30,14 @@ function buildClient(ws) {
   return createClient({
     url: "/graphql",
     exchanges: [
+      // urql puts "[GraphQL]" before the server's own words, and people read them.
+      mapExchange({
+        onError: (error) => {
+          if (error.graphQLErrors.length > 0) {
+            error.message = error.graphQLErrors.map(({ message }) => message).join("\n");
+          }
+        },
+      }),
       subscriptionExchange({
         // graphql-ws's subscribe() returns an unsubscribe fn; urql expects an
         // observable-ish { subscribe(sink) => { unsubscribe } } adapter.

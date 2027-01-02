@@ -37,7 +37,6 @@ const UserFormStep = ({
     <form onSubmit={onSubmit} className={styles.form} noValidate>
       <div className={styles.formFields}>
         <Input
-          id="username"
           label="Username"
           type="text"
           value={formData.username}
@@ -52,7 +51,6 @@ const UserFormStep = ({
         />
 
         <Input
-          id="email"
           label="Email"
           type="email"
           value={formData.email}
@@ -64,7 +62,6 @@ const UserFormStep = ({
         />
 
         <Input
-          id="password"
           label="Password"
           type="password"
           value={formData.password}
@@ -78,7 +75,6 @@ const UserFormStep = ({
         />
 
         <Input
-          id="confirmPassword"
           label="Confirm password"
           type="password"
           value={formData.confirmPassword}
