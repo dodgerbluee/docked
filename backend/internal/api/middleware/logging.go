@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"log/slog"
 	"maps"
@@ -76,6 +77,16 @@ func queryNames(u *url.URL) string {
 	return strings.Join(slices.Sorted(maps.Keys(u.Query())), ",")
 }
 
+type operationKey struct{}
+
+// NameOperation records which GraphQL operation a request ran, for its log
+// line: the path is the same for all of them.
+func NameOperation(ctx context.Context, name string) {
+	if operation, ok := ctx.Value(operationKey{}).(*string); ok {
+		*operation = name
+	}
+}
+
 // Logger logs every request at INFO level. When debug logging is active
 // (slog default level <= Debug) it also logs the request ID and latency
 // at DEBUG level for easier tracing.
@@ -85,17 +96,24 @@ func Logger(next http.Handler) http.Handler {
 		path := loggedPath(r.URL.Path)
 		rw := &requestLogger{ResponseWriter: w, status: http.StatusOK}
 
+		var operation string
+		r = r.WithContext(context.WithValue(r.Context(), operationKey{}, &operation))
+
 		next.ServeHTTP(rw, r)
 
 		latency := time.Since(start)
 		reqID := middleware.GetReqID(r.Context())
 
-		slog.Info("request",
+		fields := []any{
 			"method", r.Method,
 			"path", path,
 			"status", rw.status,
 			"latency_ms", latency.Milliseconds(),
-		)
+		}
+		if operation != "" {
+			fields = append(fields, "operation", operation)
+		}
+		slog.Info("request", fields...)
 
 		slog.Debug("request detail",
 			"request_id", reqID,

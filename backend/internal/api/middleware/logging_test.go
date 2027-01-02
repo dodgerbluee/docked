@@ -65,3 +65,18 @@ func TestLoggerKeepsSecretsOut(t *testing.T) {
 		t.Errorf("the handlers saw %s", got)
 	}
 }
+
+func TestLoggerNamesTheOperation(t *testing.T) {
+	var log bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(before) })
+
+	handler := Logger(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		NameOperation(r.Context(), "AddWebhook")
+	}))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/graphql", nil))
+	if !strings.Contains(log.String(), `"operation":"AddWebhook"`) {
+		t.Errorf("the log lacks the operation: %s", log.String())
+	}
+}

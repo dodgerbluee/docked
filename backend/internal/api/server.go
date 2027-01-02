@@ -378,7 +378,11 @@ func NewServer(cfg *config.Config, database *sql.DB, hub *events.Hub, syncSvc *i
 		reject := func(msg string) graphql.ResponseHandler {
 			return graphql.OneShot(graphql.ErrorResponse(ctx, "%s", msg))
 		}
-		if ctx.Value(wsConnectionCtxKey{}) != nil {
+		if ctx.Value(wsConnectionCtxKey{}) == nil {
+			if op := graphql.GetOperationContext(ctx).Operation; op != nil {
+				apimiddleware.NameOperation(ctx, op.Name[:min(len(op.Name), 80)])
+			}
+		} else {
 			// A dead session must not keep the socket (and its other live
 			// subscriptions) around: cancel the connection context so the
 			// transport tears the whole websocket down.

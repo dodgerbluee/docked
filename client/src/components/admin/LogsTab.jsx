@@ -292,6 +292,13 @@ function LogsTab() {
           }
         }
 
+        // Every request has the same message, so say which one it was.
+        const { method, path, status, operation } = metadata;
+        const summary =
+          message === "request" && method && path
+            ? [method, path, operation, status].filter(Boolean).join(" ")
+            : message || "";
+
         const metaKeys = Object.keys(metadata).filter((key) => {
           const value = metadata[key];
           return (
@@ -359,7 +366,7 @@ function LogsTab() {
                 <span className={styles.logBracket}>]</span>
               </span>
               {contextStr && <span className={styles.logContext}>{contextStr}</span>}
-              <span className={styles.logMessage}>{message || ""}</span>
+              <span className={styles.logMessage}>{summary}</span>
             </div>
             {isExpanded && metaKeys.length > 0 && (
               <div className={styles.logMetadata}>

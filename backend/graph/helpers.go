@@ -1260,6 +1260,21 @@ func discordWebhookPost(webhookURL string, payload any) (int, []byte, error) {
 	data, _ := io.ReadAll(resp.Body)
 	return resp.StatusCode, data, nil
 }
+
+// discordRefusal says what to do about an answer from Discord that is not a success.
+func discordRefusal(status int) error {
+	switch {
+	case status >= 200 && status < 300:
+		return nil
+	case status == http.StatusUnauthorized || status == http.StatusNotFound:
+		return errors.New("Discord does not know this webhook. Copy its address from Discord again.")
+	case status == http.StatusTooManyRequests:
+		return errors.New("Discord is getting too many messages. Try again in a minute.")
+	default:
+		return fmt.Errorf("Discord answered with error %d. Try again later.", status)
+	}
+}
+
 func httpGetWithHeader(url, header, value string) (int, []byte, error) {
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
